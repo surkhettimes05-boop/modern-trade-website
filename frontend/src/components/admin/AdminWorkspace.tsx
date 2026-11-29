@@ -47,6 +47,7 @@ import {
 } from "@/components/admin/ProductCatalogTools";
 import { CategoryEditButton } from "@/components/admin/CategoryCatalogTools";
 import { OpeningStockButton } from "@/components/admin/OpeningStockTools";
+import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
 
 type FormField = {
   name: string;
@@ -1661,6 +1662,7 @@ function SettingsPage() {
           </div>
         ))}
       </div>
+      <CheckoutControlPanel />
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
         Environment variables, database credentials, signing secrets, and
         private provider keys are intentionally excluded from the administration

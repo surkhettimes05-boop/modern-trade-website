@@ -1,0 +1,97 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { resilientFetch } from "@/lib/resilientFetch";
+import { useStaffSession } from "@/components/StaffSessionProvider";
+
+type ReadinessCheck = { key: string; label: string; ready: boolean; detail: string };
+type CheckoutControl = { enabled: boolean; readiness: ReadinessCheck[]; error?: string };
+
+function csrfToken() {
+  return decodeURIComponent(document.cookie.split("; ").find((entry) => entry.startsWith("csrf_token="))?.split("=").slice(1).join("=") || "");
+}
+
+export function CheckoutControlPanel() {
+  const { session } = useStaffSession();
+  const canChange = session?.scope?.type === "GLOBAL" && (
+    session?.role?.key === "platform_admin" || session?.capabilities?.includes("system.manage")
+  );
+  const [status, setStatus] = useState<CheckoutControl | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const refresh = useCallback(async () => {
+    try {
+      const response = await resilientFetch("/api/admin/checkout-control", { credentials: "include", cache: "no-store" });
+      const body = await response.json() as CheckoutControl;
+      if (!response.ok) throw new Error(body.error || "Could not load checkout status");
+      setStatus(body);
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load checkout status");
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refresh(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [refresh]);
+
+  async function changeCheckout() {
+    if (!status || !canChange) return;
+    const enabled = !status.enabled;
+    const action = enabled ? "OPEN CHECKOUT" : "CLOSE CHECKOUT";
+    if (!window.confirm(enabled
+      ? "Open website cash-on-delivery checkout for customers now? Real orders can be placed immediately."
+      : "Close website checkout now? New orders will be refused.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await resilientFetch("/api/admin/checkout-control", {
+        method: "PATCH",
+        credentials: "include",
+        cache: "no-store",
+        headers: { "content-type": "application/json", "x-csrf-token": csrfToken() },
+        body: JSON.stringify({ enabled, confirmation: action }),
+      });
+      const body = await response.json() as CheckoutControl;
+      if (!response.ok) {
+        if (body.readiness) setStatus({ enabled: body.enabled, readiness: body.readiness });
+        throw new Error(body.error || "Could not change checkout status");
+      }
+      setStatus(body);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not change checkout status");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const ready = Boolean(status?.readiness.length && status.readiness.every((check) => check.ready));
+  return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="font-semibold text-slate-950">Website checkout</h2>
+        <p className="mt-1 text-sm text-slate-600">Cash on delivery orders. This switch affects customers immediately and can be closed again here.</p>
+      </div>
+      <strong className={`rounded-full px-3 py-1 text-sm ${status?.enabled ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"}`}>
+        {status ? status.enabled ? "Open" : "Closed" : "Checking…"}
+      </strong>
+    </div>
+    <ul className="mt-5 space-y-2 text-sm">
+      {status?.readiness.map((check) => <li key={check.key} className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-2">
+        <span>{check.ready ? "✓" : "○"} {check.label}</span>
+        <span className={check.ready ? "text-emerald-800" : "text-amber-900"}>{check.detail}</span>
+      </li>)}
+    </ul>
+    {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+    <div className="mt-5 flex flex-wrap items-center gap-3">
+      {canChange && <button type="button" onClick={() => void changeCheckout()} disabled={!status || busy || (!status.enabled && !ready)} className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+        {busy ? "Saving…" : status?.enabled ? "Close website checkout" : "Open website checkout"}
+      </button>}
+      <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800">Refresh checks</button>
+    </div>
+    {!canChange && <p className="mt-3 text-sm text-slate-600">A global system administrator can change checkout status.</p>}
+    {!ready && <p className="mt-3 text-sm text-amber-900">Complete the checks above before opening checkout. SMS delivery and a real order should be tested before launch.</p>}
+  </section>;
+}

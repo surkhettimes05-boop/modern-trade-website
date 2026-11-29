@@ -11,8 +11,8 @@ import {
   isBrowseOnly,
   isCreatorPortalEnabled,
   isMembershipPortalEnabled,
-  isWebsiteCheckoutEnabled,
 } from "@/lib/publicLaunch";
+import { getWebCheckoutEnabled } from "@/lib/webCheckoutStatus";
 
 const inter = localFont({
   src: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
@@ -54,7 +54,7 @@ export default async function RootLayout({
 }) {
   const { products, categories, stores, offers, campaigns } = await getCatalog();
   const browseOnly = isBrowseOnly();
-  const webCheckoutEnabled = isWebsiteCheckoutEnabled();
+  const webCheckoutEnabled = await getWebCheckoutEnabled();
   const membershipPortalEnabled = isMembershipPortalEnabled();
   const creatorPortalEnabled = isCreatorPortalEnabled();
   const organization = {

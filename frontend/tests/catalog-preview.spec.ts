@@ -253,4 +253,36 @@ test.describe('public catalogue preview', () => {
     await expect(page.locator('.product-card .illustrative-badge')).toHaveCount(0);
     await expect(page.locator('.product-card img').first()).toHaveAttribute('src', /placeholder-product\.svg/);
   });
+
+  test('admin checkout switch opens and closes the preview without a code change', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop', 'One switch test is enough for the shared QA database');
+    test.skip(!process.env.QA_BOOTSTRAP_ADMIN_PASSWORD, 'Requires isolated QA staff credentials');
+    await page.unroute('**/api/public/**');
+    await page.goto('/staff-login');
+    await page.getByLabel('Username').fill('admin');
+    await page.getByLabel('Password').fill(process.env.QA_BOOTSTRAP_ADMIN_PASSWORD!);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.goto('/admin/settings');
+    await expect(page.getByRole('heading', { name: 'Website checkout' })).toBeVisible();
+    const open = page.getByRole('button', { name: 'Open website checkout' });
+    await expect(open).toBeEnabled();
+    try {
+      page.once('dialog', (dialog) => dialog.accept());
+      await open.click();
+      await expect(page.getByRole('button', { name: 'Close website checkout' })).toBeVisible();
+      await page.goto('/checkout');
+      await expect(page).toHaveURL(/\/checkout$/);
+      await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
+    } finally {
+      await page.goto('/admin/settings');
+      const close = page.getByRole('button', { name: 'Close website checkout' });
+      if (await close.isVisible()) {
+        page.once('dialog', (dialog) => dialog.accept());
+        await close.click();
+        await expect(page.getByRole('button', { name: 'Open website checkout' })).toBeVisible();
+      }
+    }
+    await page.goto('/checkout');
+    await expect(page).toHaveURL(/\/launch-info$/);
+  });
 });

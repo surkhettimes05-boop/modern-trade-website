@@ -13,6 +13,11 @@ import {
   previewProductImport,
   type ProductImportPreview,
 } from "../services/productCatalogAdminService.js";
+import {
+  setWebCheckoutOpen,
+  webCheckoutOpen,
+  webCheckoutReadiness,
+} from "../services/webCheckoutControlService.js";
 
 type AdminActor = {
   id: string;
@@ -119,6 +124,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
     const capability =
       resource === "roles"
         ? "roles.manage"
+        : resource === "checkout-control"
+          ? "settings.manage"
         : resource === "stores"
           ? `stores.${request.method === "GET" ? "read" : "manage"}`
           : resource === "inventory" && request.method !== "GET"
@@ -138,6 +145,41 @@ export async function adminRoutes(fastify: FastifyInstance) {
         requestId: request.id,
       });
     }
+  });
+
+  fastify.get("/checkout-control", async () => ({
+    enabled: await webCheckoutOpen(),
+    readiness: await webCheckoutReadiness(),
+  }));
+
+  fastify.patch("/checkout-control", async (request, reply) => {
+    const user = actor(request);
+    if (!isPrivileged(user) || user.scopeType !== "GLOBAL") {
+      return reply.status(403).send({ error: "Global system administrator required" });
+    }
+    const body = z.object({
+      enabled: z.boolean(),
+      confirmation: z.string(),
+    }).strict().parse(request.body);
+    if (body.confirmation !== (body.enabled ? "OPEN CHECKOUT" : "CLOSE CHECKOUT")) {
+      return reply.status(400).send({ error: "Confirm the checkout action" });
+    }
+    const result = await setWebCheckoutOpen({
+      enabled: body.enabled,
+      actorId: user.id,
+      actorRole: user.roleKey,
+      actorCapabilities: user.capabilities,
+      ipAddress: request.ip,
+      userAgent: request.headers["user-agent"],
+      correlationId: request.id,
+    });
+    if (result.enabled !== body.enabled) {
+      return reply.status(409).send({
+        error: "Checkout prerequisites are incomplete",
+        ...result,
+      });
+    }
+    return result;
   });
 
   fastify.get("/context/stores", async (request, reply) => {

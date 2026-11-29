@@ -65,11 +65,21 @@ async function resolveCustomerProductStore(
   return assignment.fulfillment_store_id;
 }
 import { MARKET } from "../config/market.js";
+import { webCheckoutOpen } from "../services/webCheckoutControlService.js";
 
 // Validation schemas
 const langSchema = z.enum(["en", "ne"]).optional().default("en");
 
 export async function publicRoutes(fastify: FastifyInstance) {
+  fastify.get("/checkout-status", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    try {
+      return { enabled: await webCheckoutOpen() };
+    } catch {
+      return reply.status(503).send({ enabled: false });
+    }
+  });
+
   // Get published content page
   fastify.get("/pages/:slug", async (request, reply) => {
     const { slug } = request.params as { slug: string };
