@@ -47,6 +47,8 @@ test.describe('public catalogue preview', () => {
     await page.goto('/shop');
     const productCards = page.locator('.product-card');
     await expect(productCards.first()).toBeVisible();
+    await expect(productCards.first().locator('.illustrative-badge')).toHaveText('Illustrative photo');
+    await expect(productCards.first().locator('img')).toHaveAttribute('src', /soybean\.webp/);
     const stockLabels = page.locator('.product-card .stock');
     await expect(stockLabels.first()).toHaveText('Indicative price · Stock not yet confirmed');
     for (const stockLabel of await stockLabels.all()) {
@@ -214,5 +216,41 @@ test.describe('public catalogue preview', () => {
     await expect(page.locator('.product-card h3').first()).toHaveText('Chana Dal');
     await page.getByLabel('Sort by').selectOption('low');
     await expect(page.locator('.product-card h3').first()).toHaveText('Soybean');
+  });
+
+  test('uses an admin product image ahead of the temporary illustration', async ({ page, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
+    await page.route('**/api/public/products**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{
+      id: 'preview-soybean', name: 'Soybean', sku: 'PUL-015', category_name: 'Pulses',
+      price: 60, image_url: '/placeholder-product.svg', availability_status: 'AVAILABLE',
+    }]) }));
+    await page.goto('/shop');
+    await expect(page.locator('.product-card').first()).toBeVisible();
+    await expect(page.locator('.product-card .illustrative-badge')).toHaveCount(0);
+    await expect(page.locator('.product-card img').first()).toHaveAttribute('src', /placeholder-product\.svg/);
+  });
+
+  test('replaces the known incorrect sugar import until its admin image changes', async ({ page, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
+    const badSugarImage = 'https://res.cloudinary.com/zpbmmcl8/image/upload/v1791803665/pasalho/products/product-1791803663-0b337a7b-0679-466a-8b01-530a236d100b.jpg';
+    await page.route('**/api/public/products**', async (route) => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify([{
+        id: 'preview-sugar', name: 'Sugar 1 kg', sku: 'SUGAR001', category_name: 'Essentials',
+        price: 120, image_url: badSugarImage, availability_status: 'AVAILABLE',
+      }]),
+    }));
+    await page.goto('/shop');
+    await expect(page.locator('.product-card .illustrative-badge')).toHaveText('Illustrative photo');
+    await expect(page.locator('.product-card img').first()).toHaveAttribute('src', /sugar\.webp/);
+
+    await page.route('**/api/public/products**', async (route) => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify([{
+        id: 'preview-sugar', name: 'Sugar 1 kg', sku: 'SUGAR001', category_name: 'Essentials',
+        price: 120, image_url: '/placeholder-product.svg', availability_status: 'AVAILABLE',
+      }]),
+    }));
+    await page.reload();
+    await expect(page.locator('.product-card .illustrative-badge')).toHaveCount(0);
+    await expect(page.locator('.product-card img').first()).toHaveAttribute('src', /placeholder-product\.svg/);
   });
 });

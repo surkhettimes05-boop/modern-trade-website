@@ -1,3 +1,5 @@
+import { illustrativeProductImages, incorrectImportedImageUrls } from './illustrativeProductImages';
+
 export type Product = {
   id: string;
   slug: string;
@@ -8,6 +10,7 @@ export type Product = {
   categoryId?: string;
   description: string;
   image: string;
+  imageIllustrative?: boolean;
   price: number;
   originalPrice?: number;
   rating: number;
@@ -152,7 +155,11 @@ export const openingProducts: Product[] = [
 ];
 export function mapProduct(row: Record<string, unknown>): Product {
   const name = String(row.name || 'Product');
-  const image = String(row.image_url || (Array.isArray(row.images) ? row.images[0] : '') || '/placeholder-product.svg');
+  const sku = String(row.sku || '');
+  const importedImage = String(row.image_url || (Array.isArray(row.images) ? row.images[0] : '') || '');
+  const uploadedImage = importedImage === incorrectImportedImageUrls[sku] ? '' : importedImage;
+  const illustrativeImage = !uploadedImage ? illustrativeProductImages[sku] : undefined;
+  const image = String(uploadedImage || illustrativeImage || '/placeholder-product.svg');
   const packSize = String(row.pack_size || '').trim();
   const baseUnit = String(row.unit || '').trim();
   const unit = packSize && !baseUnit.toLowerCase().includes(packSize.toLowerCase())
@@ -163,7 +170,7 @@ export function mapProduct(row: Record<string, unknown>): Product {
   const description = /^(?:test catalog\s*\/\s*stock import|test catalog|stock import)$/i.test(rawDescription)
     ? 'Detailed product information is being verified by PASALHO.'
     : rawDescription;
-  return { id: String(row.id), slug: slugify(name), sku: row.sku ? String(row.sku) : undefined, name, brand: String(row.brand || 'Brand not specified'), category: String(row.category_name || 'Everyday essentials'), categoryId: row.category_id ? String(row.category_id) : undefined, description, image, price: Number(row.price || 0), originalPrice: row.original_price ? Number(row.original_price) : undefined, rating: Number(row.rating || 0), reviews: Number(row.review_count || 0), availability: String(row.availability_status || 'OUT_OF_STOCK').replaceAll('_', ' '), tags: row.is_featured ? ['Featured'] : [], unit: unit || undefined, specifications: { SKU: String(row.sku || '—'), Pack: String(row.pack_size || '—'), Department: String(row.category_name || 'Everyday essentials') }, createdAt: row.created_at ? String(row.created_at) : undefined, featured: row.is_featured === true };
+  return { id: String(row.id), slug: slugify(name), sku: row.sku ? String(row.sku) : undefined, name, brand: String(row.brand || 'Brand not specified'), category: String(row.category_name || 'Everyday essentials'), categoryId: row.category_id ? String(row.category_id) : undefined, description, image, imageIllustrative: Boolean(illustrativeImage), price: Number(row.price || 0), originalPrice: row.original_price ? Number(row.original_price) : undefined, rating: Number(row.rating || 0), reviews: Number(row.review_count || 0), availability: String(row.availability_status || 'OUT_OF_STOCK').replaceAll('_', ' '), tags: row.is_featured ? ['Featured'] : [], unit: unit || undefined, specifications: { SKU: String(row.sku || '—'), Pack: String(row.pack_size || '—'), Department: String(row.category_name || 'Everyday essentials') }, createdAt: row.created_at ? String(row.created_at) : undefined, featured: row.is_featured === true };
 }
 
 

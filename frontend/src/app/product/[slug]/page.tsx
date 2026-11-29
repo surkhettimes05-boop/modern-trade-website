@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ? `${product.name} is listed in PASALHO's Birendranagar catalogue. Place a cash-on-delivery order online; current price, stock, and fulfilment are checked at checkout.`
       : `${product.name} is listed in the PASALHO catalogue preview for Birendranagar, Surkhet. Send a manual WhatsApp request; price, stock, and fulfilment require store confirmation.`
     : description.length >= 70 ? description : `${description}${description ? ' ' : ''}Shop ${product.name} from ${product.brand} with Pasalho in Birendranagar, Surkhet. Check current NPR pricing and store availability.`;
-  return buildMetadata({ title: product.name, description: metaDescription, path: `/product/${product.slug}`, image: product.image });
+  return buildMetadata({ title: product.name, description: metaDescription, path: `/product/${product.slug}`, image: product.imageIllustrative ? undefined : product.image });
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -36,7 +36,7 @@ export default async function ProductPage({ params }: Props) {
   const related = products.filter((item) => item.id !== product.id && (item.categoryId === product.categoryId || item.category === product.category)).slice(0, 5);
   const productSchema = {
     '@context': 'https://schema.org', '@type': 'Product', '@id': `${absoluteUrl(`/product/${product.slug}`)}#product`,
-    name: product.name, description: product.description, image: [absoluteUrl(product.image)], sku: product.sku,
+    name: product.name, description: product.description, image: product.imageIllustrative ? undefined : [absoluteUrl(product.image)], sku: product.sku,
     ...(product.brand !== 'Brand not specified' ? { brand: { '@type': 'Brand', name: product.brand } } : {}), category: product.category,
     ...(!browseOnly ? { offers: { '@type': 'Offer', url: absoluteUrl(`/product/${product.slug}`), priceCurrency: SITE.currency, price: product.price, availability: product.availability.toLowerCase().includes('out') ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition' } } : {}),
   };

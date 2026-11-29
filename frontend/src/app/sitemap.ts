@@ -22,6 +22,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...staticPages.map(({ path, ...entry }) => ({ url: absoluteUrl(path), ...entry })),
     ...categories.map((category) => ({ url: absoluteUrl(`/category/${category.slug}`), changeFrequency: 'weekly' as const, priority: 0.8, images: category.image ? [absoluteUrl(category.image)] : undefined })),
-    ...products.map((product) => ({ url: absoluteUrl(`/product/${product.slug}`), changeFrequency: 'weekly' as const, priority: 0.7, images: [absoluteUrl(product.image)] })),
+    ...products.map((product) => ({ url: absoluteUrl(`/product/${product.slug}`), changeFrequency: 'weekly' as const, priority: 0.7, images: product.imageIllustrative ? undefined : [absoluteUrl(product.image)] })),
   ];
 }

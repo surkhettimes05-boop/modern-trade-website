@@ -102,6 +102,7 @@
 .whatsapp-enquiry:hover{background:#0b7554}
 .category-card-placeholder{display:grid;place-items:center;padding:18px;background:linear-gradient(135deg,#e8f2df,#f6f3eb)!important;color:#075d43;text-align:center}
 .category-card-placeholder strong{font-size:clamp(16px,2vw,23px);line-height:1.2;overflow-wrap:anywhere}
+.illustrative-badge{position:absolute;right:10px;bottom:10px;border-radius:5px;background:rgba(255,255,255,.94);color:#075d43;padding:5px 8px;font-size:11px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .product-scroll{grid-auto-columns:minmax(220px,260px)}
 @media(max-width:800px){
   body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}

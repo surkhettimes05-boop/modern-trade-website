@@ -26,10 +26,10 @@ export function ProductGallery({ product }: { product: Product }) {
 
   return <div className="gallery">
     <button ref={triggerRef} className="gallery-main" onClick={() => setZoom(true)} aria-label="Zoom product image">
-      <Image src={product.image} fill priority sizes="(max-width:800px) 100vw, 50vw" alt={product.name} /><span>Click to zoom</span>
+      <Image src={product.image} fill priority sizes="(max-width:800px) 100vw, 50vw" alt={product.imageIllustrative ? `Illustrative ingredient photo for ${product.name}` : product.name} /><span>Click to zoom</span>
     </button>
     {zoom && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Product image preview" onClick={() => setZoom(false)}>
-      <Image src={product.image} width={900} height={900} alt={product.name} />
+      <Image src={product.image} width={900} height={900} alt={product.imageIllustrative ? `Illustrative ingredient photo for ${product.name}` : product.name} />
       <button ref={closeRef} aria-label="Close" onClick={() => setZoom(false)}>Close</button>
     </div>}
   </div>;
@@ -44,6 +44,7 @@ export function BuyBox({ product }: { product: Product }) {
   const unavailable = isUnavailable(product);
   return <div className="buy-box">
     <span className="brand">{product.brand}</span><h1>{product.name}</h1>
+    {product.imageIllustrative && <p className="text-sm text-slate-600">Illustrative ingredient photo. Actual brand and packaging may differ.</p>}
     {!browseOnly && <div className="pdp-rating">★ {product.rating || '—'} <a href="#reviews">{product.reviews} reviews</a></div>}
     <div className="pdp-price"><strong>{memberEligible ? formatPrice(Number(memberPrice.appliedUnitPrice)) : formatPrice(product.price)}</strong>{memberEligible ? <><del>{formatPrice(Number(memberPrice.regularUnitPrice))}</del><span>{membership.tier_key === 'FOUNDING_1000' ? 'Founding 1,000 price' : 'Member price'}</span><small className="block">Save {formatPrice(Number(memberPrice.savingPerUnit))} per unit</small>{memberPrice.promotionSnapshot && <small className="block text-slate-500">{memberPrice.promotionSnapshot.name}</small>}</> : !browseOnly && product.originalPrice && <><del>{formatPrice(product.originalPrice)}</del><span>Save {save}%</span></>}</div>
     <small>{browseOnly ? `Indicative price · ${product.unit || 'Pack information pending'}` : `Inclusive of all taxes · ${product.unit}`}</small>
