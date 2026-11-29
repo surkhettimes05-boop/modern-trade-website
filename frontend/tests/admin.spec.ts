@@ -249,57 +249,11 @@ test.describe("admin workspace", () => {
     ).toBeVisible();
   });
 
-  test("edits a draft member-price promotion and clears its stale preview", async ({
-    page,
-  }) => {
-    const pricingSession = {
-      ...session,
-      capabilities: [...session.capabilities, "pricing.read", "pricing.write", "pricing.approve"],
-    };
-    const promotion = {
-      id: "50000000-0000-4000-8000-000000000001",
-      organization_id: session.organization.id,
-      name: "Member tea price",
-      status: "DRAFT",
-      starts_at: "2026-12-01T00:00:00Z",
-      ends_at: "2026-12-31T00:00:00Z",
-      reason: "Approved launch test",
-      version: 1,
-      products: [{ sku: "TEA-01", member_price: "95.00" }],
-      tiers: ["REGISTERED_MEMBER"],
-      channels: ["WEB"],
-    };
-    await mockAdmin(page, pricingSession);
-    let updateBody: Record<string, unknown> | undefined;
-    let currentPromotion = promotion;
-    await page.route("**/api/admin/member-pricing/promotions**", async (route) => {
-      const request = route.request();
-      if (request.method() === "PUT") {
-        updateBody = request.postDataJSON() as Record<string, unknown>;
-        currentPromotion = { ...promotion, name: "Updated member tea price", version: 2 };
-        return route.fulfill({
-          json: { promotion: currentPromotion },
-        });
-      }
-      if (request.method() === "POST") {
-        return route.fulfill({
-          json: { valid: true, promotion: { version: 1 }, issues: [] },
-        });
-      }
-      return route.fulfill({ json: { items: [currentPromotion] } });
-    });
+  test("retired member pricing page is unavailable to staff", async ({ page }) => {
+    await mockAdmin(page, { ...session, capabilities: [...session.capabilities, "pricing.read"] });
     await page.goto("/admin/member-pricing");
-    await page.getByRole("button", { name: "Preview" }).click();
-    await expect(page.getByText(/Preview passed/)).toBeVisible();
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByLabel("Promotion name").fill("Updated member tea price");
-    await page.getByRole("button", { name: "Save draft" }).click();
-    await expect(page.getByRole("status")).toContainText("updated");
-    expect(updateBody).toMatchObject({
-      name: "Updated member tea price",
-      reason: "Approved launch test",
-      products: [{ sku: "TEA-01", member_price: "95.00" }],
-    });
-    await expect(page.getByRole("button", { name: "Activate" })).toBeDisabled();
+    await expect(page.getByText("Unknown administration page")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Member pricing" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Preview" })).toHaveCount(0);
   });
 });
