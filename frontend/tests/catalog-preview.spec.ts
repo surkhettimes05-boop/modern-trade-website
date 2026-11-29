@@ -274,13 +274,24 @@ test.describe('public catalogue preview', () => {
       await page.goto('/checkout');
       await expect(page).toHaveURL(/\/checkout$/);
       await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
-    } finally {
       await page.goto('/admin/settings');
       const close = page.getByRole('button', { name: 'Close website checkout' });
-      if (await close.isVisible()) {
-        page.once('dialog', (dialog) => dialog.accept());
-        await close.click();
-        await expect(page.getByRole('button', { name: 'Open website checkout' })).toBeVisible();
+      await expect(close).toBeVisible();
+      page.once('dialog', (dialog) => dialog.accept());
+      await close.click();
+      await expect(page.getByRole('button', { name: 'Open website checkout' })).toBeVisible();
+    } finally {
+      // Restore the shared QA database even if an assertion fails mid-flow.
+      const statusResponse = await page.request.get('/api/public/checkout-status');
+      const status = await statusResponse.json() as { enabled?: boolean };
+      if (status.enabled) {
+        const cookies = await page.context().cookies();
+        const csrf = cookies.find((cookie) => cookie.name === 'csrf_token')?.value || '';
+        const response = await page.request.patch('/api/admin/checkout-control', {
+          headers: { 'x-csrf-token': csrf },
+          data: { enabled: false, confirmation: 'CLOSE CHECKOUT' },
+        });
+        expect(response.ok(), 'QA cleanup should close checkout').toBe(true);
       }
     }
     await page.goto('/checkout');
