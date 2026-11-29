@@ -38,6 +38,7 @@ import {
 } from "@/components/admin/AdminPrimitives";
 import { useAdminShell } from "@/components/admin/AdminShellContext";
 import { CampaignsPage } from "@/components/admin/CampaignsPage";
+import { MemberPricingPage } from "@/components/admin/MemberPricingPage";
 import { useStaffSession } from "@/components/StaffSessionProvider";
 import { resilientFetch } from "@/lib/resilientFetch";
 import {
@@ -1681,6 +1682,8 @@ export function AdminWorkspace() {
     return hasCapability("settings.manage") ? <SettingsPage /> : <Forbidden />;
   if (key === "content/campaigns")
     return hasCapability("content.read") ? <CampaignsPage /> : <Forbidden />;
+  if (key === "member-pricing")
+    return hasCapability("pricing.read") ? <MemberPricingPage /> : <Forbidden />;
   const direct = resources[key];
   if (direct)
     return hasCapability(direct.capability) ? (

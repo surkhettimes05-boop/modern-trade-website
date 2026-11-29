@@ -4,9 +4,12 @@ import { isBrowseOnly, isClosedCustomerRoute, isStaffManagementApi, isWebCheckou
 import { getWebCheckoutEnabled } from './lib/webCheckoutStatus';
 
 export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  if (/^\/(?:membership|founders|loyalty)(?:\/|$)/.test(pathname)) {
+    return NextResponse.redirect(new URL('/launch-info', request.url), 307);
+  }
   if (!isBrowseOnly()) return NextResponse.next();
 
-  const pathname = request.nextUrl.pathname;
   const needsCheckoutStatus = /^\/(?:checkout|account)(?:\/|$)/.test(pathname) ||
     (isWebCheckoutApi(pathname, request.method) && !isStaffManagementApi(pathname));
   const webCheckoutEnabled = needsCheckoutStatus ? await getWebCheckoutEnabled() : false;
