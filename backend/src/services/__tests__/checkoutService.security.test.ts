@@ -128,7 +128,7 @@ describe("checkout query batching", () => {
         };
       }
       if (sql.includes("FROM customers")) {
-        return { rows: [{ phone_normalized: "+9779812345678" }], rowCount: 1 };
+        return { rows: [{ identity_reference: "+9779812345678" }], rowCount: 1 };
       }
       if (sql.includes("p.name_en")) {
         return {

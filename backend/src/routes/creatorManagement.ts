@@ -6,8 +6,9 @@ import { validatePhone } from "../utils/phoneNormalization.js";
 
 const createSchema = z.object({
   display_name: z.string().trim().min(2).max(120),
-  contact_phone: z.string().trim().min(10).max(20).refine(validatePhone, "A valid Nepal mobile number is required for creator OTP login."),
-  contact_email: z.preprocess((value) => value === "" ? undefined : value, z.string().trim().email().optional()),
+  contact_phone: z.preprocess((value) => value === "" ? undefined : value,
+    z.string().trim().min(10).max(20).refine(validatePhone, "Enter a valid Nepal contact number.").optional()),
+  contact_email: z.string().trim().email(),
 });
 
 function slugBase(value: string) {
@@ -194,6 +195,8 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
     const result = await query(
       `SELECT c.id, c.creator_code, c.display_name, c.contact_phone,
               c.contact_email, c.status, c.referral_slug, c.created_at,
+              EXISTS (SELECT 1 FROM creator_external_identities i
+                       WHERE i.creator_id = c.id AND i.provider = 'FIREBASE_GOOGLE') AS google_linked,
               (SELECT COUNT(*)::int FROM creator_referral_visits v WHERE v.creator_id = c.id) AS scans,
               (SELECT COUNT(*)::int FROM creator_customer_attributions a WHERE a.creator_id = c.id) AS registered_customers,
               (SELECT COUNT(DISTINCT p.customer_id)::int FROM creator_purchase_events p WHERE p.creator_id = c.id) AS purchasing_customers,
@@ -203,10 +206,10 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
          FROM creators c
         ORDER BY purchasing_customers DESC, attributed_spend_npr::numeric DESC, c.created_at DESC`,
     );
-    const apiBase = process.env.PUBLIC_API_BASE_URL || "";
+    const websiteBase = process.env.CUSTOMER_WEB_URL || process.env.CORS_ORIGIN || "";
     return {
       items: result.rows.map((row, index) => {
-        const referralPath = "/api/public/creators/" + row.referral_slug + "/visit";
+        const referralPath = "/r/" + row.referral_slug;
         const purchasingCustomers = Number(row.purchasing_customers ?? 0);
         const creatorLevel =
           purchasingCustomers >= 150 ? "ELITE" :
@@ -217,7 +220,7 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
           rank: index + 1,
           creator_level: creatorLevel,
           referral_path: referralPath,
-          referral_url: apiBase ? new URL(referralPath, apiBase).toString() : null,
+          referral_url: websiteBase ? new URL(referralPath, websiteBase).toString() : null,
         };
       }),
     };
@@ -239,9 +242,9 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
                  status, referral_slug, created_at`,
       [creatorCode, input.display_name, input.contact_phone ?? null, input.contact_email ?? null, referralSlug, actor],
     );
-    const apiBase = process.env.PUBLIC_API_BASE_URL || "";
-    const referralPath = `/api/public/creators/${referralSlug}/visit`;
-    const referralUrl = apiBase ? new URL(referralPath, apiBase).toString() : null;
+    const websiteBase = process.env.CUSTOMER_WEB_URL || process.env.CORS_ORIGIN || "";
+    const referralPath = `/r/${referralSlug}`;
+    const referralUrl = websiteBase ? new URL(referralPath, websiteBase).toString() : null;
     return reply.status(201).send({
       creator: created.rows[0],
       referral_url: referralUrl,
@@ -253,11 +256,11 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
   fastify.patch("/creators/:id/contact", async (request, reply) => {
     const params = z.object({ id: z.string().uuid() }).parse(request.params);
     const input = z.object({
-      contact_phone: z.string().trim().min(10).max(20).refine(validatePhone, "A valid Nepal mobile number is required."),
-      contact_email: z.preprocess((value) => value === "" ? null : value, z.string().trim().email().nullable().optional()),
-    }).parse(request.body);
+      contact_phone: z.string().trim().min(10).max(20).refine(validatePhone, "Enter a valid Nepal contact number.").optional(),
+      contact_email: z.string().trim().email().optional(),
+    }).refine((value) => Boolean(value.contact_phone || value.contact_email)).parse(request.body);
     const updated = await query(
-      `UPDATE creators SET contact_phone = $2, contact_email = COALESCE($3, contact_email),
+      `UPDATE creators SET contact_phone = COALESCE($2, contact_phone), contact_email = COALESCE($3, contact_email),
           updated_at = NOW()
         WHERE id = $1
         RETURNING id, creator_code, display_name, contact_phone, contact_email, status`,

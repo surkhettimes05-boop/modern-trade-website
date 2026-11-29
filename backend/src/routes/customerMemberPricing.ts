@@ -84,19 +84,23 @@ function sendPricingError(reply: FastifyReply, error: unknown) {
 
 async function customerPhoneReference(customerReference: string) {
   const result = await query(
-    `SELECT phone_normalized
-       FROM customers
-      WHERE id = $1`,
+    `SELECT COALESCE(c.phone_normalized,
+              (SELECT 'google:' || i.provider_subject
+                 FROM customer_external_identities i
+                WHERE i.customer_id = c.id AND i.provider = 'FIREBASE_GOOGLE'
+                  AND i.email_verified = TRUE
+                ORDER BY i.created_at, i.id LIMIT 1)) AS identity_reference
+       FROM customers c WHERE c.id = $1`,
     [customerReference],
   );
-  if (!result.rowCount || typeof result.rows[0].phone_normalized !== "string") {
+  if (!result.rowCount || typeof result.rows[0].identity_reference !== "string") {
     throw new MemberPricingQuoteError(
       "CUSTOMER_MISMATCH",
       "The authenticated customer is not available for pricing.",
       409,
     );
   }
-  return String(result.rows[0].phone_normalized);
+  return String(result.rows[0].identity_reference);
 }
 
 export async function customerMemberPricingRoutes(fastify: FastifyInstance) {

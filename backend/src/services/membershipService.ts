@@ -167,7 +167,7 @@ export class MembershipService {
       if (customerRow.verification_status !== "VERIFIED") {
         throw new MembershipServiceError(
           "OTP_REQUIRED",
-          "OTP verification is required before enrollment",
+          "Verified customer sign-in is required before enrollment",
         );
       }
       let normalizedPhone: string;
@@ -179,13 +179,21 @@ export class MembershipService {
       } catch {
         normalizedPhone = "";
       }
-      if (
-        !normalizedPhone ||
-        normalizedPhone !== customerRow.phone_normalized
-      ) {
+      let googleIdentityVerified = false;
+      if (!normalizedPhone) {
+        const googleIdentity = await client.query(
+          `SELECT 1 FROM customer_external_identities
+            WHERE customer_id = $1 AND provider = 'FIREBASE_GOOGLE'
+              AND email_verified = TRUE LIMIT 1`,
+          [customerId],
+        );
+        googleIdentityVerified = Boolean(googleIdentity.rowCount);
+      }
+      if ((!normalizedPhone && !googleIdentityVerified) ||
+          (normalizedPhone && normalizedPhone !== customerRow.phone_normalized)) {
         throw new MembershipServiceError(
           "CUSTOMER_IDENTITY_INVALID",
-          "Customer phone identity is not normalized",
+          "Customer does not have a verified Google or phone identity",
         );
       }
       if (!customerRow.home_store_id) {

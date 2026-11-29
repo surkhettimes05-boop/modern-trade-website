@@ -190,13 +190,18 @@ export class CheckoutService {
       );
 
       const customerIdentity = await client.query(
-        `SELECT phone_normalized
-           FROM customers
-          WHERE id = $1 AND status = 'ACTIVE'
-            AND verification_status = 'VERIFIED'`,
+        `SELECT COALESCE(c.phone_normalized,
+                  (SELECT 'google:' || i.provider_subject
+                     FROM customer_external_identities i
+                    WHERE i.customer_id = c.id AND i.provider = 'FIREBASE_GOOGLE'
+                      AND i.email_verified = TRUE
+                    ORDER BY i.created_at, i.id LIMIT 1)) AS identity_reference
+           FROM customers c
+          WHERE c.id = $1 AND c.status = 'ACTIVE'
+            AND c.verification_status = 'VERIFIED'`,
         [input.customerId],
       );
-      if (!customerIdentity.rowCount) {
+      if (!customerIdentity.rowCount || !customerIdentity.rows[0].identity_reference) {
         throw new MemberPricingQuoteError(
           "CUSTOMER_NOT_AVAILABLE",
           "The authenticated customer is not available for checkout.",
@@ -209,7 +214,7 @@ export class CheckoutService {
         storeReference: fulfillmentStoreId,
         customerReference: input.customerId,
         customerPhoneReference: String(
-          customerIdentity.rows[0].phone_normalized,
+          customerIdentity.rows[0].identity_reference,
         ),
         items: canonicalItems.map((item) => {
           if (!item.sku) {

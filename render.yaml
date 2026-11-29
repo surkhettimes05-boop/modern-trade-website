@@ -118,6 +118,11 @@ services:
         value: "false"
       - key: ENABLE_REAL_CUSTOMER_ORDERS
         value: "false"
+      # Firebase ID tokens for Google-only website accounts are verified by
+      # the backend against this project. Match the frontend Firebase config.
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      # Optional SMS support for other channels; website launch uses Google.
       - key: SMS_PROVIDER
         value: twilio_verify
       - key: TWILIO_ACCOUNT_SID

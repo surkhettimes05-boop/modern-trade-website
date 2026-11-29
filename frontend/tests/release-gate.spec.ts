@@ -117,6 +117,8 @@ test.describe("release browser gate", () => {
     expect(productName).toBeTruthy();
     await page.goto(href!, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: productName!, exact: true })).toBeVisible({ timeout: 12_000 });
+    await page.getByRole("button", { name: /zoom product image/i }).focus();
+    await expect(page.getByRole("button", { name: /zoom product image/i })).toBeFocused();
     await page.getByRole("button", { name: /zoom product image/i }).click();
     await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -125,8 +127,8 @@ test.describe("release browser gate", () => {
     await page.goto("/account/dashboard");
     await expect(page).toHaveURL(/\/account(?:\?next=\/account\/dashboard)?$/);
     await page.goto("/account");
-    await page.getByLabel(/phone/i).focus();
-    await expect(page.getByLabel(/phone/i)).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Pasalho Account" })).toBeVisible();
+    await expect(page.getByLabel(/phone/i)).toHaveCount(0);
   });
 
   test("loyalty is active and fails closed without a verified customer session", async ({ page }) => {
@@ -184,13 +186,18 @@ test("complete Pasalho COD order flow reconciles inventory and payment", async (
     localStorage.setItem("pasalho-location-dismissed", "1");
   });
   await page.context().clearCookies();
-  await page.goto("/account?next=/shop");
-  await page.getByLabel("Phone Number").fill(phone);
-  await page.getByRole("button", { name: "Send OTP" }).click();
-  await expect(page.getByLabel("Enter OTP")).toBeVisible();
-  await page.getByLabel("Enter OTP").fill(otp);
-  await page.getByRole("button", { name: "Verify & Login" }).click();
-  await expect(page).toHaveURL(/\/shop$/);
+  // The local QA backend keeps a restricted demo OTP fixture. Production web
+  // customers use Google; authenticate the fixture through the API so the COD
+  // test still verifies inventory and order reconciliation.
+  const requested = await page.request.post('/api/auth/otp/request', {
+    data: { phone, purpose: 'LOGIN' },
+  });
+  expect(requested.ok()).toBe(true);
+  const verified = await page.request.post('/api/auth/otp/verify', {
+    data: { phone, otp_code: otp, purpose: 'LOGIN' },
+  });
+  expect(verified.ok()).toBe(true);
+  await page.goto('/shop');
 
   await expect(page.getByText("Loading products...")).toHaveCount(0, { timeout: 12_000 });
   const product = page.locator(".product-card").first();

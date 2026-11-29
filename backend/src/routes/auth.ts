@@ -16,6 +16,7 @@ import {
 } from "../services/firebaseIdentityService.js";
 import {
   findCustomerByFirebaseGoogleSubject,
+  findOrCreateFirebaseGoogleCustomer,
   linkFirebaseGoogleIdentityToCustomer,
   touchFirebaseGoogleIdentity,
 } from "../services/firebaseCustomerIdentityService.js";
@@ -335,26 +336,23 @@ export async function authRoutes(fastify: FastifyInstance) {
       try {
         const body = schema.parse(request.body);
         const identity = await verifyFirebaseGoogleIdToken(body.credential);
-        const linked = await findCustomerByFirebaseGoogleSubject(identity.subject);
-
-        if (!linked) {
-          return {
-            success: true,
-            requires_phone_verification: true,
-            google_profile: {
-              email: identity.email,
-              preferred_name: identity.displayName,
-            },
-          };
+        if (!identity.emailVerified || !identity.email) {
+          return reply.status(401).send({ error: "A verified Google email is required" });
         }
-
-        const customer = await customerService.findById(linked.customer_id);
+        const referralToken = (request as any).cookies?.pasalho_creator_referral;
+        const result = await findOrCreateFirebaseGoogleCustomer(
+          identity,
+          typeof referralToken === "string" ? referralToken : undefined,
+        );
+        const customer = await customerService.findById(result.customerId);
         if (!customer) {
           reply.status(403);
           return { error: "This Google account is not linked to an active customer" };
         }
-
-        await touchFirebaseGoogleIdentity(identity.subject, identity);
+        reply.clearCookie("pasalho_creator_referral", { path: "/" });
+        if (!result.created) {
+          await touchFirebaseGoogleIdentity(identity.subject, identity);
+        }
         await createCustomerWebSession(request, reply, customer.id);
 
         return {

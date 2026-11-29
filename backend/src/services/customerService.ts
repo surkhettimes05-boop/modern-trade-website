@@ -7,8 +7,8 @@ import {
 
 interface Customer {
   id: string;
-  phone_normalized: string;
-  phone_masked: string;
+  phone_normalized: string | null;
+  phone_masked: string | null;
   preferred_name?: string;
   email?: string;
   language: string;

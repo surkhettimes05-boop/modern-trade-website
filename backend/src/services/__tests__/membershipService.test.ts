@@ -150,6 +150,29 @@ describe("Pasalho membership foundation", () => {
     expect(membership.customer_id).toBe(CUSTOMERS[0]);
   });
 
+  it("enrolls a Google-verified customer without an SMS phone identity", async () => {
+    await query(
+      "UPDATE customers SET phone_normalized = NULL, phone_hash = NULL, phone_masked = NULL WHERE id = $1",
+      [CUSTOMERS[0]],
+    );
+    await query(
+      `INSERT INTO customer_external_identities
+         (customer_id, provider, provider_subject, email, email_verified)
+       VALUES ($1, 'FIREBASE_GOOGLE', 'membership-google-qa', 'member@example.invalid', TRUE)
+       ON CONFLICT (provider, provider_subject) DO UPDATE SET
+         customer_id = EXCLUDED.customer_id, email_verified = TRUE`,
+      [CUSTOMERS[0]],
+    );
+    try {
+      const membership = await service.enrollCustomer(CUSTOMERS[0]);
+      expect(membership.status).toBe("ACTIVE");
+    } finally {
+      await query(
+        "DELETE FROM customer_external_identities WHERE provider_subject = 'membership-google-qa'",
+      );
+    }
+  });
+
   it("does not return another customer's membership", async () => {
     await service.enrollCustomer(CUSTOMERS[0]);
 

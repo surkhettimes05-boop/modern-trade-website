@@ -1,8 +1,17 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { query } from "../database/connection.js";
 import { OTPService } from "../services/otpService.js";
+import {
+  FirebaseIdentityConfigurationError,
+  InvalidFirebaseIdTokenError,
+  verifyFirebaseGoogleIdToken,
+} from "../services/firebaseIdentityService.js";
+import {
+  CreatorGoogleAccessError,
+  findOrLinkCreatorGoogleIdentity,
+} from "../services/creatorGoogleIdentityService.js";
 import { normalizePhone, validatePhone } from "../utils/phoneNormalization.js";
 
 const otp = new OTPService();
@@ -32,10 +41,44 @@ async function currentCreator(request: FastifyRequest) {
   return result.rows[0] ?? null;
 }
 
+async function startCreatorSession(request: FastifyRequest, reply: FastifyReply, creatorId: string) {
+  const token = randomBytes(32).toString("base64url");
+  const csrf = randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
+  await query(
+    `INSERT INTO creator_portal_sessions (creator_id, token_hash, expires_at, ip_address, user_agent)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [creatorId, digest(token), expiresAt, (request as any).ip ?? null, request.headers["user-agent"] ?? null],
+  );
+  const options = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", expires: expiresAt };
+  reply.setCookie(SESSION_COOKIE, token, options);
+  reply.setCookie(CSRF_COOKIE, csrf, { ...options, httpOnly: false });
+  return { success: true, expires_at: expiresAt.toISOString() };
+}
+
 export async function creatorPortalRoutes(fastify: FastifyInstance) {
   fastify.addHook("onSend", async (_request, reply) => {
     reply.header("cache-control", "private, no-store");
     reply.header("vary", "Cookie");
+  });
+
+  fastify.post("/google", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async (request, reply) => {
+    const parsed = z.object({ credential: z.string().min(100).max(10000) }).safeParse(request.body);
+    if (!parsed.success) return reply.status(400).send({ error: "A Google credential is required." });
+    try {
+      const identity = await verifyFirebaseGoogleIdToken(parsed.data.credential);
+      if (!identity.emailVerified || !identity.email) {
+        return reply.status(401).send({ error: "A verified Google email is required." });
+      }
+      const creatorId = await findOrLinkCreatorGoogleIdentity(identity);
+      return await startCreatorSession(request, reply, creatorId);
+    } catch (error) {
+      if (error instanceof FirebaseIdentityConfigurationError) return reply.status(503).send({ error: "Google sign-in is not configured." });
+      if (error instanceof InvalidFirebaseIdTokenError) return reply.status(401).send({ error: "Google sign-in could not be verified." });
+      if (error instanceof CreatorGoogleAccessError) return reply.status(error.statusCode).send({ error: error.message });
+      request.log.error({ error }, "Creator Google sign-in failed");
+      return reply.status(500).send({ error: "Creator sign-in failed." });
+    }
   });
 
   fastify.post("/otp/request", { config: { rateLimit: { max: 4, timeWindow: "15 minutes" } } }, async (request, reply) => {
@@ -66,30 +109,19 @@ export async function creatorPortalRoutes(fastify: FastifyInstance) {
     const verified = await otp.verifyOTP({ phone: parsed.data.phone, otp_code: parsed.data.otp_code, purpose: "CREATOR_LOGIN", ip_address: (request as any).ip });
     if (!verified.valid) return reply.status(401).send({ error: "Invalid or expired code." });
 
-    const token = randomBytes(32).toString("base64url");
-    const csrf = randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
-    await query(
-      `INSERT INTO creator_portal_sessions (creator_id, token_hash, expires_at, ip_address, user_agent)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [creator.rows[0].id, digest(token), expiresAt, (request as any).ip ?? null, request.headers["user-agent"] ?? null],
-    );
-    const options = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", expires: expiresAt };
-    reply.setCookie(SESSION_COOKIE, token, options);
-    reply.setCookie(CSRF_COOKIE, csrf, { ...options, httpOnly: false });
-    return { success: true, expires_at: expiresAt.toISOString() };
+    return startCreatorSession(request, reply, String(creator.rows[0].id));
   });
 
   fastify.get("/me", async (request, reply) => {
     const creator = await currentCreator(request);
     if (!creator) return reply.status(401).send({ error: "Creator login required." });
-    const referralPath = "/api/public/creators/" + encodeURIComponent(creator.referral_slug) + "/visit";
-    const apiBase = process.env.PUBLIC_API_BASE_URL || "";
+    const referralPath = "/r/" + encodeURIComponent(creator.referral_slug);
+    const websiteBase = process.env.CUSTOMER_WEB_URL || process.env.CORS_ORIGIN || "";
     return { creator: {
       id: creator.id, code: creator.creator_code, name: creator.display_name,
       phone_masked: String(creator.contact_phone ?? "").replace(/.(?=.{4})/g, "•"),
       referral_slug: creator.referral_slug,
-      referral_url: apiBase ? new URL(referralPath, apiBase).toString() : referralPath,
+      referral_url: websiteBase ? new URL(referralPath, websiteBase).toString() : referralPath,
     } };
   });
 
