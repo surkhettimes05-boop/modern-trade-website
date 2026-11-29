@@ -256,4 +256,52 @@ test.describe("admin workspace", () => {
     await expect(page.getByRole("link", { name: "Member pricing" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Preview" })).toHaveCount(0);
   });
+
+  test("adds a creator with a Google email and shows the sign-in link", async ({ page }) => {
+    await mockAdmin(page, {
+      ...session,
+      capabilities: [...session.capabilities, "system.manage"],
+    });
+    await page.context().addCookies([{
+      name: "csrf_token",
+      value: "creator-test-csrf",
+      url: "http://127.0.0.1:3032",
+    }]);
+    let creator: Record<string, unknown> | null = null;
+    let submitted: Record<string, unknown> | null = null;
+    await page.route("**/api/creators", async (route) => {
+      if (route.request().method() === "POST") {
+        expect(route.request().headers()["x-csrf-token"]).toBe("creator-test-csrf");
+        submitted = route.request().postDataJSON() as Record<string, unknown>;
+        creator = {
+          id: "50000000-0000-4000-8000-000000000001",
+          creator_code: "PAS-TEST",
+          display_name: submitted.display_name,
+          contact_email: submitted.contact_email,
+          status: "ACTIVE",
+          google_linked: false,
+          referral_url: "https://pasalho.example/r/test-creator",
+        };
+        return route.fulfill({ status: 201, json: { creator } });
+      }
+      return route.fulfill({ json: { items: creator ? [creator] : [] } });
+    });
+    await page.route("**/api/creator-analytics?*", (route) => route.fulfill({ json: {
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      metrics: {}, channels: [], daily: [], leaderboard: [],
+      profitability: { available: false, purchases_missing_cogs: 0, scope: "" },
+    } }));
+    await page.route("**/api/creator-payouts", (route) => route.fulfill({ json: { eligible: [], settlements: [] } }));
+
+    await page.goto("/admin/marketing/creators");
+    await expect(page.getByRole("heading", { name: "Creator Programme" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Invite a creator" })).toBeVisible();
+    await page.getByRole("textbox", { name: "Creator name" }).fill("Maya Creator");
+    await page.getByRole("textbox", { name: "Google account email" }).fill("maya@example.com");
+    await page.getByRole("button", { name: "Add creator" }).click();
+    await expect(page.getByRole("status")).toContainText("Creator added");
+    expect(submitted).toMatchObject({ display_name: "Maya Creator", contact_email: "maya@example.com" });
+    await expect(page.getByRole("link", { name: "creator sign-in page" })).toHaveAttribute("href", "/creator");
+    await expect(page.getByRole("textbox", { name: "Verified Google email" })).toHaveValue("maya@example.com");
+  });
 });
