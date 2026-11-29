@@ -48,7 +48,7 @@ export function createWhatsAppReference(now = new Date()) {
   const suffix = crypto
     .randomUUID()
     .replaceAll("-", "")
-    .slice(0, 6)
+    .slice(0, 16)
     .toUpperCase();
   return `WA-${date}-${suffix}`;
 }

@@ -17,7 +17,7 @@ test.describe('public catalogue preview', () => {
       const path = new URL(route.request().url()).pathname;
       const response = path.endsWith('/products') ? [{
         id: 'preview-soybean', name: 'Soybean', sku: 'PUL-015', category_name: 'Pulses',
-        description: 'Test catalog / stock import', price: 60, original_price: 80,
+        description: 'Test catalog / stock import', price: 60, original_price: 80, pack_size: '1 kg', unit: 'pack',
         availability_status: 'AVAILABLE',
       }] : path.endsWith('/categories') ? [{ id: 'pulses', name: 'Pulses', slug: 'pulses' }]
         : path.endsWith('/stores') ? [{ id: 'store-1', name: 'PASALHO Birendranagar' }]
@@ -112,10 +112,11 @@ test.describe('public catalogue preview', () => {
     const href = await page.getByRole('link', { name: /Open WhatsApp/ }).getAttribute('href');
     expect(href).toMatch(/^https:\/\/wa\.me\/9779822403262\?text=/);
     const message = new URL(href!).searchParams.get('text') || '';
-    expect(message).toMatch(/WA-\d{6}-[A-F0-9]{6}/);
+    expect(message).toMatch(/WA-\d{6}-[A-F0-9]{16}/);
     expect(message).toContain('QA Pasalho Customer');
     expect(message).toContain('9912345678');
     expect(message).toContain('Soybean');
+    expect(message).toContain('Soybean (1 kg pack)');
     expect(message).toContain('Ward 6, Birendranagar, Surkhet');
     expect(message).toContain('Please confirm stock, final price, delivery charge');
     await expect(page.getByText(/must press Send/i)).toBeVisible();
