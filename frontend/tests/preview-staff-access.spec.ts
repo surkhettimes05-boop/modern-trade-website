@@ -9,6 +9,7 @@ import {
 
 test('production preview keeps staff pages reachable without opening customer routes', () => {
   expect(isBrowseOnly({ ...process.env, VERCEL_ENV: 'production' })).toBe(true);
+  expect(isBrowseOnly({ ...process.env, VERCEL_ENV: 'preview' })).toBe(true);
 
   for (const path of ['/staff-login', '/admin', '/admin/content/campaigns', '/operations/dashboard']) {
     expect(isStaffManagementRoute(path)).toBe(true);
