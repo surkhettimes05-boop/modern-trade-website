@@ -117,6 +117,8 @@ test.describe("release browser gate", () => {
     expect(productName).toBeTruthy();
     await page.goto(href!, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: productName!, exact: true })).toBeVisible({ timeout: 12_000 });
+    await page.getByRole("button", { name: /zoom product image/i }).focus();
+    await expect(page.getByRole("button", { name: /zoom product image/i })).toBeFocused();
     await page.getByRole("button", { name: /zoom product image/i }).click();
     await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -125,8 +127,8 @@ test.describe("release browser gate", () => {
     await page.goto("/account/dashboard");
     await expect(page).toHaveURL(/\/account(?:\?next=\/account\/dashboard)?$/);
     await page.goto("/account");
-    await page.getByLabel(/phone/i).focus();
-    await expect(page.getByLabel(/phone/i)).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Pasalho Account" })).toBeVisible();
+    await expect(page.getByLabel(/phone/i)).toHaveCount(0);
   });
 
   test("loyalty is active and fails closed without a verified customer session", async ({ page }) => {
