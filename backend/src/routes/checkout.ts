@@ -13,7 +13,8 @@ import { DeliveryZoneService } from "../services/deliveryZoneService.js";
 import { AddressService } from "../services/addressService.js";
 import { CartValidationService } from "../services/cartValidationService.js";
 import { MemberPricingQuoteError } from "../services/memberPricingQuoteService.js";
-import { realCustomerOrdersEnabled } from "../config/releaseFeatures.js";
+import { realCustomerOrdersEnabled, webCustomerOrdersEnabled } from "../config/releaseFeatures.js";
+import { webCheckoutOpen } from "../services/webCheckoutControlService.js";
 
 const checkout = new CheckoutService();
 const deliveryZones = new DeliveryZoneService();
@@ -242,7 +243,15 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
 
   const createCodCheckout = (channel: "WEB" | "APP") =>
     async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!realCustomerOrdersEnabled()) {
+    let ordersEnabled = channel === "APP" ? realCustomerOrdersEnabled() : true;
+    if (channel === "WEB") {
+      try {
+        ordersEnabled = webCustomerOrdersEnabled(await webCheckoutOpen());
+      } catch {
+        ordersEnabled = webCustomerOrdersEnabled(false);
+      }
+    }
+    if (!ordersEnabled) {
       return reply.status(503).send({
         error: "Customer orders are disabled until production verification is complete.",
         code: "CUSTOMER_ORDERS_DISABLED",

@@ -4,13 +4,12 @@ import { usePathname } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SkipLink from "@/components/SkipLink";
-import { MobileNav } from "@/components/CommerceClient";
+import { MobileNav, useShop } from "@/components/CommerceClient";
 import WhatsAppOrderShortcut from "@/components/WhatsAppOrderShortcut";
 
 export default function RouteChrome({
   children,
   browseOnly = false,
-  webCheckoutEnabled = false,
   membershipPortalEnabled = false,
   creatorPortalEnabled = false,
 }: {
@@ -21,6 +20,7 @@ export default function RouteChrome({
   creatorPortalEnabled?: boolean;
 }) {
   const pathname = usePathname();
+  const { webCheckoutEnabled } = useShop();
   const isStaffWorkspace =
     pathname.startsWith("/admin") || pathname.startsWith("/operations");
 

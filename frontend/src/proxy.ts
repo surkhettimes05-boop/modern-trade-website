@@ -1,18 +1,24 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { isBrowseOnly, isClosedCustomerRoute, shouldBlockBrowseOnlyMutation } from './lib/publicLaunch';
+import { isBrowseOnly, isClosedCustomerRoute, isStaffManagementApi, isWebCheckoutApi, shouldBlockBrowseOnlyMutation } from './lib/publicLaunch';
+import { getWebCheckoutEnabled } from './lib/webCheckoutStatus';
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   if (!isBrowseOnly()) return NextResponse.next();
 
-  if (shouldBlockBrowseOnlyMutation(request.nextUrl.pathname, request.method)) {
+  const pathname = request.nextUrl.pathname;
+  const needsCheckoutStatus = /^\/(?:checkout|account)(?:\/|$)/.test(pathname) ||
+    (isWebCheckoutApi(pathname, request.method) && !isStaffManagementApi(pathname));
+  const webCheckoutEnabled = needsCheckoutStatus ? await getWebCheckoutEnabled() : false;
+
+  if (shouldBlockBrowseOnlyMutation(pathname, request.method, process.env, webCheckoutEnabled)) {
     return NextResponse.json({
       code: 'CATALOG_ONLY',
       error: 'Website checkout and customer account changes are currently unavailable. You can prepare a WhatsApp order request or register through the Founding 1,000 form.',
     }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  if (isClosedCustomerRoute(request.nextUrl.pathname)) {
+  if (isClosedCustomerRoute(pathname, process.env, webCheckoutEnabled)) {
     return NextResponse.redirect(new URL('/launch-info', request.url), 307);
   }
 

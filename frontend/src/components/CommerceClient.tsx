@@ -16,9 +16,31 @@ type PricingQuote = { quoteId: string; channel: 'WEB'; items: PricingQuoteItem[]
 type ShopContext = { browseOnly: boolean; webCheckoutEnabled: boolean; items: CartItem[]; products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[]; selectedStore: Store | null; setSelectedStore: (store: Store) => void; add: (product: Product) => void; change: (id: string, delta: number) => void; clear: () => void; drawer: boolean; setDrawer: (value: boolean) => void; loading: boolean; catalogAvailable: boolean; authenticated: boolean | null; membership: Membership | null; displayPrices: Record<string, DisplayPrice>; pricingQuote: PricingQuote | null; pricingQuoteNeedsConfirmation: boolean; requirePricingQuoteConfirmation: () => void; confirmPricingQuote: () => void; pricingBusy: boolean; pricingError: string; refreshPricingQuote: () => Promise<PricingQuote>; reloadMemberPricing: () => Promise<void> };
 const Ctx = createContext<ShopContext | null>(null);
 
-export function CommerceProvider({ children, browseOnly = false, webCheckoutEnabled = false, initialProducts = [], initialCategories = [], initialStores = [], initialOffers = [], initialCampaigns = [] }: { children: React.ReactNode; browseOnly?: boolean; webCheckoutEnabled?: boolean; initialProducts?: Product[]; initialCategories?: StorefrontCategory[]; initialStores?: Store[]; initialOffers?: Offer[]; initialCampaigns?: Campaign[] }) {
+export function CommerceProvider({ children, browseOnly = false, webCheckoutEnabled: initialWebCheckoutEnabled = false, initialProducts = [], initialCategories = [], initialStores = [], initialOffers = [], initialCampaigns = [] }: { children: React.ReactNode; browseOnly?: boolean; webCheckoutEnabled?: boolean; initialProducts?: Product[]; initialCategories?: StorefrontCategory[]; initialStores?: Store[]; initialOffers?: Offer[]; initialCampaigns?: Campaign[] }) {
+  const [webCheckoutEnabled, setWebCheckoutEnabled] = useState(initialWebCheckoutEnabled);
   const [products, setProducts] = useState<Product[]>(initialProducts); const [categories, setCategories] = useState<StorefrontCategory[]>(initialCategories); const [stores, setStores] = useState<Store[]>(initialStores); const [offers, setOffers] = useState<Offer[]>(initialOffers); const [campaigns, setCampaigns] = useState<Campaign[]>(initialCampaigns); const [loading, setLoading] = useState(!(initialProducts.length && initialCategories.length)); const [catalogAvailable, setCatalogAvailable] = useState(Boolean(initialProducts.length || initialCategories.length || initialStores.length)); const [items, setItems] = useState<CartItem[]>([]); const [drawer, setDrawer] = useState(false); const [selectedStore, setSelectedStoreState] = useState<Store | null>(initialStores.find((store) => !store.is_temporarily_closed) || null); const [hydrated, setHydrated] = useState(false);
   const [authenticated, setAuthenticated] = useState<boolean | null>(browseOnly && !webCheckoutEnabled ? false : null);
+  useEffect(() => {
+    if (!browseOnly) return;
+    const controller = new AbortController();
+    const refresh = async () => {
+      try {
+        const response = await resilientFetch('/api/public/checkout-status', { cache: 'no-store', signal: controller.signal });
+        const body: unknown = response.ok ? await response.json() : null;
+        if (!controller.signal.aborted) {
+          const enabled = Boolean(body && typeof body === 'object' && (body as { enabled?: unknown }).enabled === true);
+          setWebCheckoutEnabled(enabled);
+          if (!enabled) setAuthenticated(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) { setWebCheckoutEnabled(false); setAuthenticated(false); }
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 15_000);
+    window.addEventListener('focus', refresh);
+    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, [browseOnly]);
   const [membership, setMembership] = useState<Membership | null>(null);
   const [displayPrices, setDisplayPrices] = useState<Record<string, DisplayPrice>>({});
   const [pricingQuote, setPricingQuote] = useState<PricingQuote | null>(null);
@@ -28,7 +50,7 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
   const quoteRequestId = useRef(0);
   const csrf = () => decodeURIComponent(document.cookie.match(/(?:^|; )customer_csrf=([^;]+)/)?.[1] || '');
   const reloadMemberPricing = useCallback(async () => {
-    if (browseOnly || authenticated !== true || !selectedStore || !products.length) {
+    if ((browseOnly && !webCheckoutEnabled) || authenticated !== true || !selectedStore || !products.length) {
       setMembership(null);
       setDisplayPrices({});
       return;
@@ -63,7 +85,7 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
       setDisplayPrices({});
       setPricingError(error instanceof Error ? error.message : 'Member pricing is temporarily unavailable.');
     }
-  }, [authenticated, browseOnly, products, selectedStore]);
+  }, [authenticated, browseOnly, webCheckoutEnabled, products, selectedStore]);
   const requestPricingQuote = useCallback(async (signal?: AbortSignal) => {
     if (authenticated !== true || !selectedStore || !items.length) {
       throw new Error('Sign in, choose a store, and add products before requesting a quote.');

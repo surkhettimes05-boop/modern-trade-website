@@ -72,3 +72,10 @@ export function realCustomerOrdersEnabled(
     env.ENABLE_REAL_CUSTOMER_ORDERS === "true"
   );
 }
+
+export function webCustomerOrdersEnabled(
+  adminSwitchOpen: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return env.NODE_ENV !== "production" || adminSwitchOpen;
+}

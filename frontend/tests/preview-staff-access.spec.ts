@@ -63,3 +63,18 @@ test('membership and approved creator portal open only with their production fla
   expect(shouldBlockBrowseOnlyMutation('/api/creator-portal/logout', 'POST', creator)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/creator-portal/overview', 'POST', creator)).toBe(true);
 });
+
+test('the backend checkout state opens customer routes and mutations together', () => {
+  const production = { ...process.env, VERCEL_ENV: 'production' };
+  expect(isClosedCustomerRoute('/checkout', production, false)).toBe(true);
+  expect(isClosedCustomerRoute('/checkout', production, true)).toBe(false);
+  expect(isClosedCustomerRoute('/account', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/checkout/cod', 'POST', production, false)).toBe(true);
+  expect(shouldBlockBrowseOnlyMutation('/api/checkout/cod', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/auth/otp/request', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/auth/logout', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/customer-pricing/web/prices', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/consent/withdraw', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/addresses/123e4567-e89b-12d3-a456-426614174000', 'PUT', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/other-mutation', 'POST', production, true)).toBe(true);
+});

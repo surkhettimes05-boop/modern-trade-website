@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { isCreatorPortalEnabled, isMembershipPortalEnabled, isWebsiteCheckoutEnabled } from '@/lib/publicLaunch';
+import { isCreatorPortalEnabled, isMembershipPortalEnabled } from '@/lib/publicLaunch';
+import { getWebCheckoutEnabled } from '@/lib/webCheckoutStatus';
 import { FOUNDING_FORM_URL } from '@/lib/founding';
 
 export const metadata = {
@@ -7,8 +8,8 @@ export const metadata = {
   description: 'Browse the PASALHO catalogue while customer registration and ordering are prepared.',
 };
 
-export default function LaunchInfo() {
-  const webCheckoutEnabled = isWebsiteCheckoutEnabled();
+export default async function LaunchInfo() {
+  const webCheckoutEnabled = await getWebCheckoutEnabled();
   const membershipEnabled = isMembershipPortalEnabled();
   const creatorEnabled = isCreatorPortalEnabled();
   return (

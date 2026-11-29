@@ -2,6 +2,7 @@ import {
   PILOT_FEATURES,
   memberPricingEnabled,
   realCustomerOrdersEnabled,
+  webCustomerOrdersEnabled,
   validatePilotFeatureEnvironment,
 } from "../releaseFeatures.js";
 
@@ -61,5 +62,11 @@ describe("pilot feature controls", () => {
       }),
     ).toBe(true);
     expect(realCustomerOrdersEnabled({ NODE_ENV: "test" })).toBe(true);
+  });
+
+  it("uses the admin switch for production website orders", () => {
+    expect(webCustomerOrdersEnabled(false, { NODE_ENV: "production" })).toBe(false);
+    expect(webCustomerOrdersEnabled(true, { NODE_ENV: "production" })).toBe(true);
+    expect(webCustomerOrdersEnabled(false, { NODE_ENV: "qa" })).toBe(true);
   });
 });
