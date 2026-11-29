@@ -17,7 +17,6 @@ const cols: Record<string, FooterLink[]> = {
   'About Pasalho': [
     { label: 'Our story', href: '/about' }, { label: 'Sustainability', href: '/about' },
     { label: 'Quality promise', href: '/about' }, { label: 'Our community', href: '/about' },
-    { label: 'Founding 1,000', href: '/founders' },
   ],
   Corporate: [
     { label: 'Investors', href: '/about' }, { label: 'Newsroom', href: '/about' },
@@ -53,19 +52,17 @@ const previewCols: Record<string, FooterLink[]> = {
   ],
   'About PASALHO': [
     { label: 'Our story', href: '/about' },
-    { label: 'Founding 1,000', href: '/founders' },
     { label: 'Privacy', href: '/privacy' },
     { label: 'Terms', href: '/terms' },
   ],
 };
 
-export default function Footer({ browseOnly = false, webCheckoutEnabled = false, membershipPortalEnabled = false, creatorPortalEnabled = false }: { browseOnly?: boolean; webCheckoutEnabled?: boolean; membershipPortalEnabled?: boolean; creatorPortalEnabled?: boolean }) {
+export default function Footer({ browseOnly = false, webCheckoutEnabled = false, creatorPortalEnabled = false }: { browseOnly?: boolean; webCheckoutEnabled?: boolean; creatorPortalEnabled?: boolean }) {
   const links = browseOnly ? {
     ...previewCols,
-    ...(membershipPortalEnabled || creatorPortalEnabled ? {
+    ...(creatorPortalEnabled ? {
       'PASALHO programmes': [
-        ...(membershipPortalEnabled ? [{ label: 'Membership', href: '/membership' }] : []),
-        ...(creatorPortalEnabled ? [{ label: 'Creator portal sign in', href: '/creator' }] : []),
+        { label: 'Creator portal sign in', href: '/creator' },
       ],
     } : {}),
   } : cols;

@@ -36,17 +36,15 @@ export function ProductGallery({ product }: { product: Product }) {
 }
 
 export function BuyBox({ product }: { product: Product }) {
-  const { add, displayPrices, membership, browseOnly, webCheckoutEnabled } = useShop();
+  const { add, browseOnly, webCheckoutEnabled } = useShop();
   const [quantity, setQuantity] = useState(1);
   const save = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
-  const memberPrice = product.sku ? displayPrices[product.sku] : undefined;
-  const memberEligible = membership?.status === 'ACTIVE' && Boolean(membership.tier_key) && memberPrice && Number(memberPrice.appliedUnitPrice) < Number(memberPrice.regularUnitPrice);
   const unavailable = isUnavailable(product);
   return <div className="buy-box">
     <span className="brand">{product.brand}</span><h1>{product.name}</h1>
     {product.imageIllustrative && <p className="text-sm text-slate-600">Illustrative ingredient photo. Actual brand and packaging may differ.</p>}
     {!browseOnly && <div className="pdp-rating">★ {product.rating || '—'} <a href="#reviews">{product.reviews} reviews</a></div>}
-    <div className="pdp-price"><strong>{memberEligible ? formatPrice(Number(memberPrice.appliedUnitPrice)) : formatPrice(product.price)}</strong>{memberEligible ? <><del>{formatPrice(Number(memberPrice.regularUnitPrice))}</del><span>{membership.tier_key === 'FOUNDING_1000' ? 'Founding 1,000 price' : 'Member price'}</span><small className="block">Save {formatPrice(Number(memberPrice.savingPerUnit))} per unit</small>{memberPrice.promotionSnapshot && <small className="block text-slate-500">{memberPrice.promotionSnapshot.name}</small>}</> : !browseOnly && product.originalPrice && <><del>{formatPrice(product.originalPrice)}</del><span>Save {save}%</span></>}</div>
+    <div className="pdp-price"><strong>{formatPrice(product.price)}</strong>{!browseOnly && product.originalPrice && <><del>{formatPrice(product.originalPrice)}</del><span>Save {save}%</span></>}</div>
     <small>{browseOnly ? `Indicative price · ${product.unit || 'Pack information pending'}` : `Inclusive of all taxes · ${product.unit}`}</small>
     <div className="availability"><b>{browseOnly ? 'Stock confirmation pending' : `● ${product.availability}`}</b><span>{browseOnly ? 'Displayed store stock has not been independently reconfirmed' : 'Based on your selected store'}</span></div>
     {browseOnly && !webCheckoutEnabled ? <>

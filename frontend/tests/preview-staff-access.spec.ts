@@ -16,12 +16,12 @@ test('production preview keeps staff pages reachable without opening customer ro
     expect(isClosedCustomerRoute(path)).toBe(false);
   }
 
-  for (const path of ['/checkout', '/account', '/membership', '/creator', '/r/example']) {
+  for (const path of ['/checkout', '/account', '/membership', '/founders', '/loyalty', '/creator', '/r/example']) {
     expect(isClosedCustomerRoute(path)).toBe(true);
     expect(isStaffManagementRoute(path)).toBe(false);
   }
 
-  for (const path of ['/cart', '/whatsapp-order', '/founders']) {
+  for (const path of ['/cart', '/whatsapp-order']) {
     expect(isClosedCustomerRoute(path)).toBe(false);
     expect(isStaffManagementRoute(path)).toBe(false);
   }
@@ -40,7 +40,7 @@ test('only staff API namespaces may mutate during preview', () => {
   }
 });
 
-test('membership and approved creator portal open only with their production flags', () => {
+test('membership remains closed while the approved creator portal can open', () => {
   const production = { ...process.env, VERCEL_ENV: 'production' };
   expect(isClosedCustomerRoute('/membership', production)).toBe(true);
   expect(isClosedCustomerRoute('/creator', production)).toBe(true);
@@ -48,14 +48,14 @@ test('membership and approved creator portal open only with their production fla
     ...production,
     NEXT_PUBLIC_ENABLE_MEMBERSHIP: 'true',
     NEXT_PUBLIC_ENABLE_CREATOR_PORTAL: 'true',
-  })).toBe(false);
+  })).toBe(true);
   expect(isClosedCustomerRoute('/founders/claim', production)).toBe(true);
 
   const membership = { ...production, NEXT_PUBLIC_ENABLE_MEMBERSHIP: 'true' };
-  expect(isClosedCustomerRoute('/membership', membership)).toBe(false);
-  expect(isClosedCustomerRoute('/account', membership)).toBe(false);
-  expect(shouldBlockBrowseOnlyMutation('/api/membership/enroll', 'POST', membership)).toBe(false);
-  expect(shouldBlockBrowseOnlyMutation('/api/auth/google', 'POST', membership)).toBe(false);
+  expect(isClosedCustomerRoute('/membership', membership)).toBe(true);
+  expect(isClosedCustomerRoute('/account', membership)).toBe(true);
+  expect(shouldBlockBrowseOnlyMutation('/api/membership/enroll', 'POST', membership)).toBe(true);
+  expect(shouldBlockBrowseOnlyMutation('/api/auth/google', 'POST', membership)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/auth/otp/request', 'POST', membership)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/membership/admin', 'POST', membership)).toBe(true);
 

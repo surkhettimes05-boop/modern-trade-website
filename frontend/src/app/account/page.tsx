@@ -44,7 +44,7 @@ export default function AccountPage() {
     <section className="w-full max-w-md rounded-xl bg-white p-8 shadow-md">
       <h1 className="text-center text-2xl font-bold">Pasalho Account</h1>
       <p className="mb-6 mt-2 text-center text-sm text-gray-600">
-        Continue with Google to join membership, manage your account and place orders when checkout is open.
+        Continue with Google to manage your account and place orders when checkout is open.
       </p>
       {googleConfigured
         ? <FirebaseGoogleSignInButton disabled={loading} onCredential={signIn} onError={setError} />

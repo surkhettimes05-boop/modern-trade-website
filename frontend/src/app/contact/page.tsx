@@ -6,7 +6,7 @@ export default function ContactPage() {
   return <div className="shell page max-w-4xl">
     <p className="eyebrow">CONTACT PASALHO</p>
     <h1 className="text-4xl font-bold">We’re here to help</h1>
-    <p className="mt-3 max-w-2xl text-lg text-slate-700">Ask about our catalogue, Founding 1000, or the planned Birendranagar store. Our team will respond when available.</p>
+    <p className="mt-3 max-w-2xl text-lg text-slate-700">Ask about our catalogue or the planned Birendranagar store. Our team will respond when available.</p>
     <div className="mt-8 grid gap-5 sm:grid-cols-2">
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <MessageCircle className="text-emerald-800" aria-hidden="true" /><h2 className="mt-4 text-xl font-bold">WhatsApp enquiry</h2>

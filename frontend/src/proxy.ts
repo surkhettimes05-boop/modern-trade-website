@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
   if (shouldBlockBrowseOnlyMutation(pathname, request.method, process.env, webCheckoutEnabled)) {
     return NextResponse.json({
       code: 'CATALOG_ONLY',
-      error: 'Website checkout and customer account changes are currently unavailable. You can prepare a WhatsApp order request or register through the Founding 1,000 form.',
+      error: 'Website checkout and customer account changes are currently unavailable. You can prepare a WhatsApp order request.',
     }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 

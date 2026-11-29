@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { ArrowRight, CheckCircle2, MapPin, PackageCheck, ShieldCheck, Store, Tags, Truck } from 'lucide-react';
 import { LocationPicker, ProductCard, useShop } from '@/components/CommerceClient';
-import { FOUNDING_FORM_URL } from '@/lib/founding';
 
 const hero = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1800&q=90';
 const fallbackTiles = [
@@ -37,16 +36,16 @@ export default function Home() {
     ? `${Number(heroCampaign.promotion.discount_value).toLocaleString('en-NP')}% OFF eligible items${heroCampaign.promotion.minimum_order_value ? ` · min. ${heroCampaign.promotion.minimum_order_value} NPR` : ''}${heroCampaign.promotion.maximum_discount_amount ? ` · up to ${heroCampaign.promotion.maximum_discount_amount} NPR` : ''}`
     : null;
   const heroTitle = browseOnly ? 'PASALHO is coming to Birendranagar.' : heroCampaign?.title_en || 'Fresh groceries, closer to home.';
-  const heroDescription = browseOnly ? 'Browse our grocery catalogue and apply for Founding 1000. Store location and opening details will be announced.' : heroCampaign?.description_en || (selectedStore
+  const heroDescription = browseOnly ? 'Browse our grocery catalogue. Store location and opening details will be announced.' : heroCampaign?.description_en || (selectedStore
     ? `Browse the PASALHO catalogue from ${selectedStore.name}. Choose what you need and check local availability.`
     : 'Choose a nearby PASALHO store to explore groceries, household essentials, and local offers.');
   const tiles = [
     {
-      eyebrow: browseOnly ? 'PASALHO COMMUNITY' : 'CURRENT OFFER',
-      title: browseOnly ? 'Founding 1,000' : offerCampaign?.title_en || legacyOffer?.title || 'Weekly offers',
-      description: browseOnly ? 'Register through our official opening community form.' : offerCampaign?.description_en || legacyOffer?.description || 'See the latest PASALHO offers and campaign details.',
-      image: browseOnly ? null : offerCampaign?.banner_image_url || offerCampaign?.image_url || legacyOffer?.banner_image_url || legacyOffer?.image_url || fallbackTiles[0],
-      href: browseOnly ? '/founders' : '/offers',
+      eyebrow: 'CURRENT OFFER',
+      title: offerCampaign?.title_en || legacyOffer?.title || 'Weekly offers',
+      description: offerCampaign?.description_en || legacyOffer?.description || 'See the latest PASALHO offers and campaign details.',
+      image: offerCampaign?.banner_image_url || offerCampaign?.image_url || legacyOffer?.banner_image_url || legacyOffer?.image_url || fallbackTiles[0],
+      href: '/offers',
       tone: 'lime',
     },
     {
@@ -84,14 +83,14 @@ export default function Home() {
         <h1>{heroTitle}</h1>
         <p>{heroDescription}</p>
         <div className="quick-hero-actions">
-          {browseOnly ? <><a className="quick-hero-cta" href={FOUNDING_FORM_URL} target="_blank" rel="noopener noreferrer">Join Founding 1000</a><Link className="quick-hero-secondary" href="/shop">Browse products</Link></> : <><Link className="quick-hero-cta" href={heroCampaign?.cta_url || '/shop'}>{heroCampaign?.cta_text_en || 'Shop groceries'}</Link><Link className="quick-hero-secondary" href="/stores">Find a store</Link></>}
+          {browseOnly ? <><Link className="quick-hero-cta" href="/shop">Browse products</Link><Link className="quick-hero-secondary" href="/stores">Store updates</Link></> : <><Link className="quick-hero-cta" href={heroCampaign?.cta_url || '/shop'}>{heroCampaign?.cta_text_en || 'Shop groceries'}</Link><Link className="quick-hero-secondary" href="/stores">Find a store</Link></>}
         </div>
-        <div className="quick-hero-note"><CheckCircle2 size={16} /> {browseOnly ? 'Join opens our official registration form in a new tab.' : 'Local delivery and store pickup'}</div>
+        <div className="quick-hero-note"><CheckCircle2 size={16} /> {browseOnly ? 'Browse the catalogue while opening details are prepared.' : 'Local delivery and store pickup'}</div>
       </div>
     </section>
 
     <section className="quick-promos shell" aria-label="Explore PASALHO">
-      {tiles.filter((tile) => !browseOnly || tile.eyebrow !== 'PASALHO COMMUNITY').map((tile) => <Link href={tile.href} className={`quick-promo quick-promo-${tile.tone}`} key={`${tile.eyebrow}-${tile.title}`}>
+      {tiles.filter((tile) => !browseOnly || tile.eyebrow !== 'CURRENT OFFER').map((tile) => <Link href={tile.href} className={`quick-promo quick-promo-${tile.tone}`} key={`${tile.eyebrow}-${tile.title}`}>
         {tile.image && <Image src={tile.image} alt="" fill unoptimized sizes="(max-width: 700px) 80vw, 25vw" />}
         <span className="quick-promo-eyebrow">{tile.eyebrow}</span>
         <div className="quick-promo-copy"><h2>{tile.title}</h2><p>{tile.description}</p><b>Explore <ArrowRight size={15} /></b></div>

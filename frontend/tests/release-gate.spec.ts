@@ -131,11 +131,10 @@ test.describe("release browser gate", () => {
     await expect(page.getByLabel(/phone/i)).toHaveCount(0);
   });
 
-  test("loyalty is active and fails closed without a verified customer session", async ({ page }) => {
+  test("loyalty enrollment is unavailable on the public website", async ({ page }) => {
     await page.goto("/loyalty", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: "Pasalho Rewards" })).toBeVisible();
-    await expect(page.getByText("Sign in with your Nepal mobile number and OTP to view loyalty.", { exact: true })).toBeVisible();
-    await expect(page.getByText(/coming soon/i)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/launch-info/);
+    await expect(page.getByText(/membership|rewards|founding 1,000/i)).toHaveCount(0);
   });
 
   test("staff pages reject a request without a staff session cookie", async ({

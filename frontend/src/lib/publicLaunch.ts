@@ -4,10 +4,6 @@ export function isBrowseOnly(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.VERCEL_ENV === 'production' || env.VERCEL_ENV === 'preview' || env.PASALHO_BROWSE_ONLY === 'true';
 }
 
-export function isMembershipPortalEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.NEXT_PUBLIC_ENABLE_MEMBERSHIP === 'true';
-}
-
 export function isCreatorPortalEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.NEXT_PUBLIC_ENABLE_CREATOR_PORTAL === 'true';
 }
@@ -17,10 +13,7 @@ export function isClosedCustomerRoute(
   env: NodeJS.ProcessEnv = process.env,
   webCheckoutEnabled = false,
 ): boolean {
-  if (pathname === '/founders') return false;
   if (webCheckoutEnabled && /^\/(?:checkout|account)(?:\/|$)/.test(pathname)) return false;
-  if (isMembershipPortalEnabled(env) && /^\/account(?:\/|$)/.test(pathname)) return false;
-  if (isMembershipPortalEnabled(env) && /^\/membership(?:\/|$)/.test(pathname)) return false;
   if (isCreatorPortalEnabled(env) && /^\/creator(?:\/|$)/.test(pathname)) return false;
   if (isCreatorPortalEnabled(env) && /^\/r(?:\/|$)/.test(pathname)) return false;
   return /^\/(?:checkout|account|membership|creator|founders|loyalty|r)(?:\/|$)/.test(pathname);
@@ -51,10 +44,6 @@ export function shouldBlockBrowseOnlyMutation(
   webCheckoutEnabled = false,
 ): boolean {
   const webCheckoutApi = isWebCheckoutApi(pathname, method);
-  const membershipApi = isMembershipPortalEnabled(env) &&
-    method === 'POST' && pathname === '/api/membership/enroll';
-  const membershipAuthApi = isMembershipPortalEnabled(env) &&
-    method === 'POST' && /^\/api\/auth\/(?:google|logout)$/.test(pathname);
   const creatorPortalApi = isCreatorPortalEnabled(env) &&
     method === 'POST' &&
     /^\/api\/creator-portal\/(?:google|logout)$/.test(pathname);
@@ -62,8 +51,6 @@ export function shouldBlockBrowseOnlyMutation(
     !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
     !isStaffManagementApi(pathname) &&
     !(webCheckoutEnabled && webCheckoutApi) &&
-    !membershipApi &&
-    !membershipAuthApi &&
     !creatorPortalApi;
 }
 

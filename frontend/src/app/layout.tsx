@@ -10,7 +10,6 @@ import RouteChrome from "@/components/RouteChrome";
 import {
   isBrowseOnly,
   isCreatorPortalEnabled,
-  isMembershipPortalEnabled,
 } from "@/lib/publicLaunch";
 import { getWebCheckoutEnabled } from "@/lib/webCheckoutStatus";
 
@@ -55,7 +54,6 @@ export default async function RootLayout({
   const { products, categories, stores, offers, campaigns } = await getCatalog();
   const browseOnly = isBrowseOnly();
   const webCheckoutEnabled = await getWebCheckoutEnabled();
-  const membershipPortalEnabled = isMembershipPortalEnabled();
   const creatorPortalEnabled = isCreatorPortalEnabled();
   const organization = {
     "@context": "https://schema.org",
@@ -99,7 +97,6 @@ export default async function RootLayout({
           <RouteChrome
             browseOnly={browseOnly}
             webCheckoutEnabled={webCheckoutEnabled}
-            membershipPortalEnabled={membershipPortalEnabled}
             creatorPortalEnabled={creatorPortalEnabled}
           >
             {children}
