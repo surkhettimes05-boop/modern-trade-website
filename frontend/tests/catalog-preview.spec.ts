@@ -176,5 +176,25 @@ test.describe('public catalogue preview', () => {
       if (width === 390 && testInfo.project.name === 'chromium-mobile') await page.screenshot({ path: 'artifacts/phase1-after-mobile.png', fullPage: true });
       if (width === 1280 && testInfo.project.name === 'chromium-desktop') await page.screenshot({ path: 'artifacts/phase1-after-desktop.png', fullPage: true });
     }
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto('/shop');
+    await expect(page.locator('.product-card').first()).toBeVisible();
+    await page.locator('.product-card').first().getByRole('button', { name: 'Add to WhatsApp request' }).click();
+    await page.goto('/cart');
+    await expect(page.getByRole('heading', { name: 'Soybean' })).toBeVisible();
+    await expect(page.getByText('1 kg pack')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  });
+
+  test('sorts the catalogue as labelled', async ({ page }) => {
+    await page.route('**/api/public/products**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+      { id: 'older', name: 'Soybean', sku: 'PUL-015', category_name: 'Pulses', price: 60, pack_size: '1 kg', unit: 'pack', availability_status: 'AVAILABLE', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'newer', name: 'Chana Dal', sku: 'PUL-016', category_name: 'Pulses', price: 200, pack_size: '500 g', unit: 'pack', availability_status: 'AVAILABLE', created_at: '2026-11-01T00:00:00Z' },
+    ]) }));
+    await page.goto('/shop');
+    await page.getByLabel('Sort by').selectOption('new');
+    await expect(page.locator('.product-card h3').first()).toHaveText('Chana Dal');
+    await page.getByLabel('Sort by').selectOption('low');
+    await expect(page.locator('.product-card h3').first()).toHaveText('Soybean');
   });
 });
