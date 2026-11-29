@@ -26,7 +26,7 @@ export default async function LaunchInfo() {
         ? 'Website orders use cash on delivery. The store reviews each order; payments by card or wallet are not active.'
         : 'No online checkout or payments are active. A WhatsApp message is only a request until the store confirms stock, price, delivery, and acceptance.'}</p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link className="rounded-lg bg-emerald-900 px-6 py-3 font-bold text-white" href="/shop">Browse products</Link>
+        <Link className="rounded-lg bg-emerald-900 px-6 py-3 font-bold text-white" style={{ color: '#fff' }} href="/shop">Browse products</Link>
         {webCheckoutEnabled && <Link className="rounded-lg border border-emerald-800 px-6 py-3 font-bold text-emerald-900" href="/account">Continue with Google</Link>}
         {creatorEnabled && <Link className="rounded-lg border border-emerald-800 px-6 py-3 font-bold text-emerald-900" href="/creator">Creator portal</Link>}
       </div>
