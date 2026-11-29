@@ -29,7 +29,7 @@ test.describe('public catalogue preview', () => {
 
   test('hides unverified campaign, discounts and availability claims', async ({ page, isMobile }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Fresh groceries, closer to home.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'PASALHO is coming to Birendranagar.' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'preety swestka offer' })).toHaveCount(0);
     await expect(page.getByText('LIVE OFFERS')).toHaveCount(0);
     await expect(page.getByText('Cash on delivery · Store pickup')).toHaveCount(0);
@@ -83,12 +83,12 @@ test.describe('public catalogue preview', () => {
 
   test('shows the official Founding 1,000 registration path without login', async ({ page, isMobile }) => {
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Explore Founding 1,000' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Join Founding 1000' }).first()).toHaveAttribute('href', 'https://tally.so/r/larWB6');
     if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
-    await expect(page.getByRole('navigation').getByRole('link', { name: 'Founding 1,000' }).first()).toBeVisible();
+    await expect(page.getByRole('navigation').getByRole('link', { name: /Join Founding/ }).first()).toHaveAttribute('href', 'https://tally.so/r/larWB6');
     await page.goto('/founders');
     await expect(page.getByRole('heading', { name: 'Join Founding 1,000' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Join Founding 1000' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    await expect(page.locator('main').getByRole('link', { name: 'Join Founding 1000' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
     await expect(page.getByText(/application, not confirmation of membership/i)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Send OTP' })).toHaveCount(0);
   });
@@ -133,5 +133,48 @@ test.describe('public catalogue preview', () => {
     await expect(page.locator('.product-card').first().getByRole('button', { name: 'Currently unavailable' })).toBeDisabled();
     await page.goto('/whatsapp-order');
     await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
+  });
+
+  test('shows working prelaunch navigation and contact with an empty cart', async ({ page, isMobile }) => {
+    await page.goto('/');
+    await expect(page.getByRole('dialog', { name: /store/i })).toHaveCount(0);
+    await expect(page.locator('.quick-hero').getByRole('link', { name: 'Join Founding 1000' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    await expect(page.getByRole('link', { name: 'Ask PASALHO a question on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779822403262/);
+    await expect(page.locator('.whatsapp-enquiry')).not.toContainText('2');
+    if (isMobile) {
+      const links = page.getByRole('navigation', { name: 'Mobile bottom navigation' }).locator('a');
+      await expect(links).toHaveCount(4);
+      await expect(links.nth(2)).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+      const boxes = await links.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
+      expect(Math.max(...boxes) - Math.min(...boxes)).toBeLessThan(2);
+    }
+    await page.goto('/stores');
+    await expect(page.getByRole('heading', { name: 'Store opening details' })).toBeVisible();
+    await expect(page.getByText('PASALHO Birendranagar', { exact: true })).toHaveCount(0);
+    await page.goto('/contact');
+    await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779822403262/);
+    await expect(page.getByRole('link', { name: /Call \+977/ })).toHaveAttribute('href', 'tel:+9779822403262');
+    await expect(page.locator('main form')).toHaveCount(0);
+  });
+
+  test('fits representative viewport widths without hiding the main actions', async ({ page }, testInfo) => {
+    for (const width of [320, 360, 390, 430, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      await expect(page.getByRole('heading', { name: 'PASALHO is coming to Birendranagar.' })).toBeVisible();
+      const metrics = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, viewportWidth: window.innerWidth }));
+      expect(metrics.scrollWidth, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(metrics.viewportWidth + 1);
+      const join = page.locator('.quick-hero').getByRole('link', { name: 'Join Founding 1000' });
+      const browse = page.locator('.quick-hero').getByRole('link', { name: 'Browse products' });
+      await expect(join).toBeVisible();
+      await expect(browse).toBeVisible();
+      if (width <= 430) {
+        const joinBox = await join.boundingBox(), browseBox = await browse.boundingBox();
+        expect(joinBox!.y + joinBox!.height).toBeLessThan(844);
+        expect(browseBox!.y + browseBox!.height).toBeLessThan(844);
+      }
+      if (width === 390 && testInfo.project.name === 'chromium-mobile') await page.screenshot({ path: 'artifacts/phase1-after-mobile.png', fullPage: true });
+      if (width === 1280 && testInfo.project.name === 'chromium-desktop') await page.screenshot({ path: 'artifacts/phase1-after-desktop.png', fullPage: true });
+    }
   });
 });

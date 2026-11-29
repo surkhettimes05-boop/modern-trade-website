@@ -2,6 +2,7 @@ import type { Product } from "@/lib/catalog";
 
 export const WHATSAPP_ORDER_NUMBER = "9779822403262";
 export const WHATSAPP_ORDER_DISPLAY_NUMBER = "+977 9822403262";
+export const WHATSAPP_ENQUIRY_URL = `https://wa.me/${WHATSAPP_ORDER_NUMBER}`;
 
 export type WhatsAppOrderItem = {
   product: Pick<Product, "id" | "name" | "price" | "sku" | "unit">;

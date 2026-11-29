@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AtSign, BriefcaseBusiness, Camera, MessageCircle } from 'lucide-react';
+import { AtSign, BriefcaseBusiness, MapPin, MessageCircle } from 'lucide-react';
 
 type FooterLink = { label: string; href: string };
 
@@ -35,7 +35,7 @@ const cols: Record<string, FooterLink[]> = {
 
 const socialLinks = [
   { label: 'Contact Pasalho', href: '/contact', icon: MessageCircle },
-  { label: 'Find a Pasalho store', href: '/stores', icon: Camera },
+  { label: 'Store opening status', href: '/stores', icon: MapPin },
   { label: 'Open your Pasalho account', href: '/account', icon: AtSign },
   { label: 'Work with Pasalho', href: '/about', icon: BriefcaseBusiness },
 ];
@@ -43,7 +43,7 @@ const socialLinks = [
 const previewCols: Record<string, FooterLink[]> = {
   Catalogue: [
     { label: 'Browse published products', href: '/shop' },
-    { label: 'Find a store', href: '/stores' },
+    { label: 'Store opening status', href: '/stores' },
     { label: 'Launch updates', href: '/launch-info' },
   ],
   'Get help': [
@@ -73,7 +73,7 @@ export default function Footer({ browseOnly = false, webCheckoutEnabled = false,
   return <footer>
     <div className="footer-top shell">
       <Link href="/" className="logo light" aria-label="Pasalho home"><i>P</i><span>PASALHO</span></Link>
-      <p>Everyday value for Birendranagar.<br />Proudly serving Surkhet.</p>
+      <p>{browseOnly ? <>Preparing to open in<br />Birendranagar, Surkhet.</> : <>Everyday value for Birendranagar.<br />Proudly serving Surkhet.</>}</p>
       <nav className="socials" aria-label="Pasalho links">
         {socials.map(({ label, href, icon: Icon }) => <Link href={href} key={label} aria-label={label} title={label}><Icon aria-hidden="true" /></Link>)}
       </nav>
