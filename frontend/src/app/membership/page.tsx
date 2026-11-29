@@ -20,7 +20,7 @@ function csrfToken() {
 }
 
 export default function MembershipPage() {
-  const { selectedStore, items, reloadMemberPricing, refreshPricingQuote } = useShop();
+  const { selectedStore, items, webCheckoutEnabled, reloadMemberPricing, refreshPricingQuote } = useShop();
   const [membership, setMembership] = useState<Membership | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,7 +80,7 @@ export default function MembershipPage() {
       if (!response.ok) throw new Error(typeof body.error === 'string' ? body.error : 'Enrollment failed.');
       setMembership(body.membership);
       await reloadMemberPricing();
-      if (items.length) {
+      if (webCheckoutEnabled && items.length) {
         try {
           await refreshPricingQuote();
         } catch {
@@ -105,7 +105,7 @@ export default function MembershipPage() {
         </section>
         {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">{error}</p>}
         {loading && <p role="status" className="rounded-xl bg-white p-6">Loading membership…</p>}
-        {!loading && authenticated === false && <section className="rounded-2xl bg-white p-6 shadow-sm"><h2 className="text-xl font-semibold">Sign in to continue</h2><p className="mt-2 text-slate-600">Membership enrollment is available after your mobile number is verified by OTP.</p><Link className="mt-5 inline-block rounded-lg bg-emerald-800 px-5 py-3 font-semibold text-white" href="/account?next=/membership">Sign in with OTP</Link></section>}
+        {!loading && authenticated === false && <section className="rounded-2xl bg-white p-6 shadow-sm"><h2 className="text-xl font-semibold">Sign in to continue</h2><p className="mt-2 text-slate-600">Continue with your verified Google account to join for free.</p><Link className="mt-5 inline-block rounded-lg bg-emerald-800 px-5 py-3 font-semibold text-white" href="/account?next=/membership">Continue with Google</Link></section>}
         {!loading && authenticated && !membership && <section className="rounded-2xl bg-white p-6 shadow-sm"><h2 className="text-xl font-semibold">Join for free</h2><p className="mt-2 text-slate-600">Enrollment uses your verified account and selected home store. Your tier and status are assigned by Pasalho.</p>{!selectedStore && <p role="alert" className="mt-3 text-amber-800">Choose an open store before enrolling.</p>}<button disabled={busy || !selectedStore} onClick={enroll} className="mt-5 rounded-lg bg-emerald-800 px-5 py-3 font-semibold text-white disabled:opacity-60">{busy ? 'Enrolling…' : 'Enroll for free'}</button></section>}
         {!loading && membership && <section className="grid gap-6 rounded-2xl bg-white p-6 shadow-sm sm:grid-cols-[1fr_auto] sm:items-center">
           <div>

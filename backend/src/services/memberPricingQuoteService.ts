@@ -91,7 +91,7 @@ const cartInputSchema = z
     channel: channelSchema,
     storeReference: z.string().uuid(),
     customerReference: z.string().uuid().nullable().default(null),
-    customerPhoneReference: z.string().trim().min(1).max(40).nullable().default(null),
+    customerPhoneReference: z.string().trim().min(1).max(160).nullable().default(null),
     items: z
       .array(
         z
@@ -308,7 +308,13 @@ async function loadCustomer(
   }
 
   const result = await client.query(
-    `SELECT c.id::text, c.phone_normalized, c.status AS customer_status,
+    `SELECT c.id::text, COALESCE(c.phone_normalized,
+              (SELECT 'google:' || i.provider_subject
+                 FROM customer_external_identities i
+                WHERE i.customer_id = c.id AND i.provider = 'FIREBASE_GOOGLE'
+                  AND i.email_verified = TRUE
+                ORDER BY i.created_at, i.id LIMIT 1)) AS identity_reference,
+            c.status AS customer_status,
             c.verification_status,
             m.membership_number, m.tier_key, m.status AS membership_status
        FROM customers c
@@ -328,7 +334,8 @@ async function loadCustomer(
   const row = result.rows[0];
   if (
     !customerPhoneReference ||
-    String(row.phone_normalized) !== customerPhoneReference
+    typeof row.identity_reference !== "string" ||
+    row.identity_reference !== customerPhoneReference
   ) {
     throw new MemberPricingQuoteError(
       "CUSTOMER_MISMATCH",
@@ -802,7 +809,7 @@ export async function verifyMemberPricingCustomer(
   const parsed = z
     .object({
       customerReference: z.string().uuid(),
-      customerPhoneReference: z.string().trim().min(1).max(40),
+      customerPhoneReference: z.string().trim().min(1).max(160),
       storeReference: z.string().uuid(),
     })
     .strict()
@@ -841,7 +848,7 @@ export async function getCustomerMemberPricingDisplay(rawInput: unknown) {
       channel: channelSchema,
       storeReference: z.string().uuid(),
       customerReference: z.string().uuid(),
-      customerPhoneReference: z.string().trim().min(1).max(40),
+      customerPhoneReference: z.string().trim().min(1).max(160),
       skus: z.array(z.string().trim().min(1).max(100)).min(1).max(2500),
     })
     .strict()

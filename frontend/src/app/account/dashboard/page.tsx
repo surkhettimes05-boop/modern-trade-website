@@ -6,7 +6,7 @@ import { resilientFetch } from '@/lib/resilientFetch';
 
 interface Customer {
   id: string;
-  phone_masked: string;
+  phone_masked: string | null;
   preferred_name?: string;
   email?: string;
   language: string;
@@ -172,10 +172,10 @@ export default function AccountDashboard() {
         <div className="bg-white rounded-lg shadow-md p-6 mb-8">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Account Information</h2>
           <div className="space-y-3">
-            <div className="flex justify-between">
-              <span className="text-gray-600">Phone</span>
+            {customer.phone_masked && <div className="flex justify-between">
+              <span className="text-gray-600">Verified phone</span>
               <span className="font-medium">{customer.phone_masked}</span>
-            </div>
+            </div>}
             {customer.preferred_name && (
               <div className="flex justify-between">
                 <span className="text-gray-600">Name</span>
@@ -189,7 +189,7 @@ export default function AccountDashboard() {
               </div>
             )}
             <div className="flex justify-between">
-              <span className="text-gray-600">Verification Status</span>
+              <span className="text-gray-600">Account verification</span>
               <span className={`font-medium ${
                 customer.verification_status === 'VERIFIED' ? 'text-green-600' : 'text-yellow-600'
               }`}>

@@ -171,3 +171,7 @@ export function webCheckoutSmsReady(env: NodeJS.ProcessEnv = process.env): boole
     present(env, "TWILIO_VERIFY_SERVICE_SID")
   );
 }
+
+export function webCheckoutGoogleReady(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NODE_ENV !== "production" || Boolean(env.FIREBASE_PROJECT_ID?.trim());
+}

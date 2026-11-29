@@ -210,5 +210,9 @@
   [
     "050_cod_launch_lifecycle",
     "../database/050_cod_launch_lifecycle.sql"
+  ],
+  [
+    "051_google_only_launch",
+    "../database/051_google_only_launch.sql"
   ]
 ]

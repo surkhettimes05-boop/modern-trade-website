@@ -1,5 +1,5 @@
 import { getPool, query } from "../database/connection.js";
-import { webCheckoutSmsReady } from "../config/integrations.js";
+import { webCheckoutGoogleReady } from "../config/integrations.js";
 
 const FLAG_KEY = "web_checkout_open";
 
@@ -26,7 +26,7 @@ export async function webCheckoutAcceptingOrders(
   run: QueryFunction = query,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<boolean> {
-  return webCheckoutSmsReady(env) && await webCheckoutOpen(run);
+  return webCheckoutGoogleReady(env) && await webCheckoutOpen(run);
 }
 
 export async function webCheckoutReadiness(run: QueryFunction = query): Promise<CheckoutReadinessCheck[]> {
@@ -75,12 +75,12 @@ export async function webCheckoutReadiness(run: QueryFunction = query): Promise<
   const published = Number(counts.published_products || 0);
   const sellable = Number(counts.sellable_products || 0);
   const zones = Number(counts.delivery_zones || 0);
-  const smsReady = webCheckoutSmsReady();
+  const googleReady = webCheckoutGoogleReady();
   return [
     { key: "store", label: "Published store with an address", ready: stores > 0, detail: `${stores} open store${stores === 1 ? "" : "s"}` },
     { key: "products", label: "Published products with current NPR prices and stock", ready: published > 0 && sellable === published, detail: `${sellable} of ${published} ready` },
     { key: "delivery", label: "Active delivery area", ready: zones > 0, detail: `${zones} active area${zones === 1 ? "" : "s"}` },
-    { key: "sms", label: "Customer SMS verification configured", ready: smsReady, detail: smsReady ? "Configured; test delivery before launch" : "Configure Twilio Verify and its credentials before opening checkout" },
+    { key: "google", label: "Customer Google verification configured", ready: googleReady, detail: googleReady ? "Firebase project configured; test Google sign-in before launch" : "Set FIREBASE_PROJECT_ID before opening checkout" },
   ];
 }
 

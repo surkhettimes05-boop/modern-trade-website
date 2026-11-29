@@ -153,7 +153,7 @@ export default function CheckoutPage() {
       return;
     }
     if (!authenticated) {
-      setError('Sign in with your phone number before placing an order.');
+      setError('Continue with Google before placing an order.');
       return;
     }
     if (deliveryType === 'DELIVERY' && !activeQuote?.serviceable) {
@@ -334,8 +334,8 @@ export default function CheckoutPage() {
       <div className="shell page max-w-xl">
         <h1>Sign in to checkout</h1>
         <p className="mt-3 text-slate-600">
-          Enter your Nepal mobile number. If you are new to Pasalho, your account
-          will be created automatically after OTP verification.
+          Continue with Google. If you are new to PASALHO, your account will be
+          created automatically. You will enter a contact number for delivery.
         </p>
         <Link className="primary-btn mt-6" href="/account?next=/checkout">
           Sign in / create account

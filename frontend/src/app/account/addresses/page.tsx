@@ -151,7 +151,7 @@ export default function SavedAddressesPage() {
             account.
           </p>
           <Link className="primary-btn mt-6" href="/account">
-            Sign in with your phone
+            Continue with Google
           </Link>
         </section>
       </div>

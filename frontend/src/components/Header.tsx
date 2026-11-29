@@ -67,18 +67,18 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
         <span><small>LOCAL DELIVERY</small><b>{selectedStore?.name || "Choose your store"}</b></span>
         <ChevronDown size={15} />
       </button>}
-      <nav><Link href="/contact">Contact</Link><Link href="/faq">Help</Link><Link href="/about">About</Link>{(!browseOnly || webCheckoutEnabled) && <Link href="/account">Sign in</Link>}</nav>
+      <nav><Link href="/contact">Contact</Link><Link href="/faq">Help</Link><Link href="/about">About</Link>{(!browseOnly || webCheckoutEnabled || membershipPortalEnabled) && <Link href="/account">Sign in</Link>}</nav>
     </div></div>
     <header className="site-header"><div className="shell header-row">
       <Link href="/" className="logo" aria-label="Pasalho home"><i>P</i><span>PASALHO</span></Link>
       <button className="category-trigger" onClick={() => setMega(!mega)} aria-expanded={mega}><Menu size={19} /> Categories</button>
       <SearchBox />
       <nav className="main-links"><Link href="/shop">Browse products</Link><a href={FOUNDING_FORM_URL} target="_blank" rel="noopener noreferrer">Join Founding 1000</a>{!browseOnly && <Link href="/offers">Offers</Link>}{(!browseOnly || membershipPortalEnabled) && <Link href="/membership">Membership</Link>}{creatorPortalEnabled && <Link href="/creator">Creator portal</Link>}<Link href="/contact">Contact</Link></nav>
-      {browseOnly ? <div className="header-actions"><CartButton /></div> : <div className="header-actions"><Link className="nav-action" href="/account"><UserRound /><span>Account</span></Link><Link className="nav-action" href="/account"><Heart /><span>Wishlist</span></Link><CartButton /></div>}
+      {browseOnly ? <div className="header-actions">{membershipPortalEnabled && <Link className="nav-action" href="/account"><UserRound /><span>Account</span></Link>}<CartButton /></div> : <div className="header-actions"><Link className="nav-action" href="/account"><UserRound /><span>Account</span></Link><Link className="nav-action" href="/account"><Heart /><span>Wishlist</span></Link><CartButton /></div>}
       <button className="mobile-menu" onClick={() => setMobile(!mobile)} aria-label="Menu" aria-expanded={mobile}> {mobile ? <X /> : <Menu />}</button>
     </div>
       {mega && <div className="mega-wrap"><MegaMenu open={mega} onClose={() => setMega(false)} /></div>}
-      {mobile && <nav className="mobile-panel" aria-label="Mobile menu"><Link href="/shop" onClick={() => setMobile(false)}>Browse products</Link><a href={FOUNDING_FORM_URL} target="_blank" rel="noopener noreferrer" onClick={() => setMobile(false)}>Join Founding 1000</a>{(!browseOnly || membershipPortalEnabled) && <Link href="/membership" onClick={() => setMobile(false)}>Membership</Link>}{creatorPortalEnabled && <Link href="/creator" onClick={() => setMobile(false)}>Creator portal</Link>}<Link href="/contact" onClick={() => setMobile(false)}>Contact PASALHO</Link>{(!browseOnly || webCheckoutEnabled) && <Link href="/account" onClick={() => setMobile(false)}>My account</Link>}</nav>}
+      {mobile && <nav className="mobile-panel" aria-label="Mobile menu"><Link href="/shop" onClick={() => setMobile(false)}>Browse products</Link><a href={FOUNDING_FORM_URL} target="_blank" rel="noopener noreferrer" onClick={() => setMobile(false)}>Join Founding 1000</a>{(!browseOnly || membershipPortalEnabled) && <Link href="/membership" onClick={() => setMobile(false)}>Membership</Link>}{creatorPortalEnabled && <Link href="/creator" onClick={() => setMobile(false)}>Creator portal</Link>}<Link href="/contact" onClick={() => setMobile(false)}>Contact PASALHO</Link>{(!browseOnly || webCheckoutEnabled || membershipPortalEnabled) && <Link href="/account" onClick={() => setMobile(false)}>My account</Link>}</nav>}
     </header>
     {!browseOnly && locationOpen && <div className="store-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) dismissLocation(); }}>
       <section ref={locationDialogRef} className="store-dialog" role="dialog" aria-modal="true" aria-labelledby="store-dialog-title">

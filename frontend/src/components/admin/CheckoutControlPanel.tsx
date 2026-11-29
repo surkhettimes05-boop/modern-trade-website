@@ -92,6 +92,6 @@ export function CheckoutControlPanel() {
       <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800">Refresh checks</button>
     </div>
     {!canChange && <p className="mt-3 text-sm text-slate-600">A global system administrator can change checkout status.</p>}
-    {!ready && <p className="mt-3 text-sm text-amber-900">Complete the checks above before opening checkout. SMS delivery and a real order should be tested before launch.</p>}
+    {!ready && <p className="mt-3 text-sm text-amber-900">Complete the checks above before opening checkout. Test Google sign-in and a real order before launch.</p>}
   </section>;
 }

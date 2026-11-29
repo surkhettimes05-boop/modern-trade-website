@@ -184,13 +184,18 @@ test("complete Pasalho COD order flow reconciles inventory and payment", async (
     localStorage.setItem("pasalho-location-dismissed", "1");
   });
   await page.context().clearCookies();
-  await page.goto("/account?next=/shop");
-  await page.getByLabel("Phone Number").fill(phone);
-  await page.getByRole("button", { name: "Send OTP" }).click();
-  await expect(page.getByLabel("Enter OTP")).toBeVisible();
-  await page.getByLabel("Enter OTP").fill(otp);
-  await page.getByRole("button", { name: "Verify & Login" }).click();
-  await expect(page).toHaveURL(/\/shop$/);
+  // The local QA backend keeps a restricted demo OTP fixture. Production web
+  // customers use Google; authenticate the fixture through the API so the COD
+  // test still verifies inventory and order reconciliation.
+  const requested = await page.request.post('/api/auth/otp/request', {
+    data: { phone, purpose: 'LOGIN' },
+  });
+  expect(requested.ok()).toBe(true);
+  const verified = await page.request.post('/api/auth/otp/verify', {
+    data: { phone, otp_code: otp, purpose: 'LOGIN' },
+  });
+  expect(verified.ok()).toBe(true);
+  await page.goto('/shop');
 
   await expect(page.getByText("Loading products...")).toHaveCount(0, { timeout: 12_000 });
   const product = page.locator(".product-card").first();

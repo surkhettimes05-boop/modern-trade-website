@@ -28,7 +28,7 @@ test('production preview keeps staff pages reachable without opening customer ro
 });
 
 test('only staff API namespaces may mutate during preview', () => {
-  for (const path of ['/api/operations-auth/login', '/api/operations-auth/logout', '/api/admin/products', '/api/admin/campaigns']) {
+  for (const path of ['/api/operations-auth/login', '/api/operations-auth/logout', '/api/admin/products', '/api/admin/campaigns', '/api/creators']) {
     expect(isStaffManagementApi(path)).toBe(true);
     expect(shouldBlockBrowseOnlyMutation(path, 'POST')).toBe(false);
   }
@@ -53,13 +53,17 @@ test('membership and approved creator portal open only with their production fla
 
   const membership = { ...production, NEXT_PUBLIC_ENABLE_MEMBERSHIP: 'true' };
   expect(isClosedCustomerRoute('/membership', membership)).toBe(false);
+  expect(isClosedCustomerRoute('/account', membership)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/membership/enroll', 'POST', membership)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/auth/google', 'POST', membership)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/auth/otp/request', 'POST', membership)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/membership/admin', 'POST', membership)).toBe(true);
 
   const creator = { ...production, NEXT_PUBLIC_ENABLE_CREATOR_PORTAL: 'true' };
   expect(isClosedCustomerRoute('/creator', creator)).toBe(false);
-  expect(shouldBlockBrowseOnlyMutation('/api/creator-portal/otp/request', 'POST', creator)).toBe(false);
-  expect(shouldBlockBrowseOnlyMutation('/api/creator-portal/otp/verify', 'POST', creator)).toBe(false);
+  expect(isClosedCustomerRoute('/r/creator-code', creator)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/creator-portal/google', 'POST', creator)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/creator-portal/otp/request', 'POST', creator)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/creator-portal/logout', 'POST', creator)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/creator-portal/overview', 'POST', creator)).toBe(true);
 });
@@ -71,7 +75,8 @@ test('the backend checkout state opens customer routes and mutations together', 
   expect(isClosedCustomerRoute('/account', production, true)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/checkout/cod', 'POST', production, false)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/checkout/cod', 'POST', production, true)).toBe(false);
-  expect(shouldBlockBrowseOnlyMutation('/api/auth/otp/request', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/auth/google', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/auth/otp/request', 'POST', production, true)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/auth/logout', 'POST', production, true)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/customer-pricing/web/prices', 'POST', production, true)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/consent/withdraw', 'POST', production, true)).toBe(false);
