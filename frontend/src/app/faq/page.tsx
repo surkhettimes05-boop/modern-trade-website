@@ -5,7 +5,6 @@ export default function FAQPage() {
   const faqs = isBrowseOnly() ? [
     { question: 'Is PASALHO open yet?', answer: 'PASALHO is preparing to open in Birendranagar, Surkhet. The store location and opening date will be announced when confirmed.' },
     { question: 'Can I order online?', answer: 'Website checkout and online payments are not open. You can browse products and prepare a manual WhatsApp request. PASALHO will confirm stock, final price, delivery details, and whether it can accept the request.' },
-    { question: 'How do I join Founding 1000?', answer: 'Use the official Founding 1000 registration form linked from this website. Submitting it is an application, not confirmation of membership. If you already registered, please do not submit again.' },
     { question: 'How can I contact PASALHO?', answer: 'Call +977 9822403262 or use the WhatsApp enquiry link on the contact page.' },
   ] : [
     {

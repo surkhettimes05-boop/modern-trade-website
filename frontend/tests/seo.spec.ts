@@ -42,7 +42,7 @@ test.describe('SEO release gate', () => {
   });
 
   test('private routes are noindex', async ({ page }) => {
-    for (const route of ['/account', '/cart', '/checkout', '/staff-login', '/loyalty', '/privacy', '/terms']) {
+    for (const route of ['/account', '/cart', '/checkout', '/staff-login', '/privacy', '/terms']) {
       await page.goto(route, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     }

@@ -2,18 +2,16 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image'; import Link from 'next/link';
-import { ChevronDown, Heart, Home, MapPin, Menu, MessageCircle, Minus, Plus, Search, ShoppingCart, Star, Users, X } from 'lucide-react';
+import { ChevronDown, Heart, Home, MapPin, Menu, MessageCircle, Minus, Plus, Search, ShoppingCart, Star, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { FOUNDING_FORM_URL } from '@/lib/founding';
 import { Campaign, formatPrice, isUnavailable, mapCategory, mapProduct, Offer, Product, searchProducts, StorefrontCategory, Store, slugify } from '@/lib/catalog';
 import { resilientFetch } from '@/lib/resilientFetch';
 
 type CartItem = { product: Product; qty: number };
 type DisplayPrice = { sku: string; regularUnitPrice: string; appliedUnitPrice: string; savingPerUnit: string; promotionSnapshot: { id: string; name: string; version: number } | null };
-type Membership = { id: string; membership_number: number; founding_number: number | null; tier_key: 'REGISTERED_MEMBER' | 'FOUNDING_1000'; status: 'ACTIVE' | 'SUSPENDED' | 'CANCELLED' };
 type PricingQuoteItem = Omit<DisplayPrice, 'savingPerUnit'> & { quantity: string; lineDiscount: string; lineTotal: string };
-type PricingQuote = { quoteId: string; channel: 'WEB'; items: PricingQuoteItem[]; subtotal: string; discountTotal: string; finalTotal: string; campaignPromotion: { id: string; name: string; promotionType: 'PERCENTAGE'; discountValue: string } | null; currency: 'NPR'; membershipNumber: number | null; membershipTier: 'REGISTERED_MEMBER' | 'FOUNDING_1000' | null; membershipStatus: 'ACTIVE' | 'SUSPENDED' | 'CANCELLED' | 'NOT_MEMBER'; issuedAt: string; expiresAt: string; signedQuoteToken: string };
-type ShopContext = { browseOnly: boolean; webCheckoutEnabled: boolean; items: CartItem[]; products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[]; selectedStore: Store | null; setSelectedStore: (store: Store) => void; add: (product: Product) => void; change: (id: string, delta: number) => void; clear: () => void; drawer: boolean; setDrawer: (value: boolean) => void; loading: boolean; catalogAvailable: boolean; authenticated: boolean | null; membership: Membership | null; displayPrices: Record<string, DisplayPrice>; pricingQuote: PricingQuote | null; pricingQuoteNeedsConfirmation: boolean; requirePricingQuoteConfirmation: () => void; confirmPricingQuote: () => void; pricingBusy: boolean; pricingError: string; refreshPricingQuote: () => Promise<PricingQuote>; reloadMemberPricing: () => Promise<void> };
+type PricingQuote = { quoteId: string; channel: 'WEB'; items: PricingQuoteItem[]; subtotal: string; discountTotal: string; finalTotal: string; campaignPromotion: { id: string; name: string; promotionType: 'PERCENTAGE'; discountValue: string } | null; currency: 'NPR'; issuedAt: string; expiresAt: string; signedQuoteToken: string };
+type ShopContext = { browseOnly: boolean; webCheckoutEnabled: boolean; items: CartItem[]; products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[]; selectedStore: Store | null; setSelectedStore: (store: Store) => void; add: (product: Product) => void; change: (id: string, delta: number) => void; clear: () => void; drawer: boolean; setDrawer: (value: boolean) => void; loading: boolean; catalogAvailable: boolean; authenticated: boolean | null; pricingQuote: PricingQuote | null; pricingQuoteNeedsConfirmation: boolean; requirePricingQuoteConfirmation: () => void; confirmPricingQuote: () => void; pricingBusy: boolean; pricingError: string; refreshPricingQuote: () => Promise<PricingQuote>; };
 const Ctx = createContext<ShopContext | null>(null);
 
 export function CommerceProvider({ children, browseOnly = false, webCheckoutEnabled: initialWebCheckoutEnabled = false, initialProducts = [], initialCategories = [], initialStores = [], initialOffers = [], initialCampaigns = [] }: { children: React.ReactNode; browseOnly?: boolean; webCheckoutEnabled?: boolean; initialProducts?: Product[]; initialCategories?: StorefrontCategory[]; initialStores?: Store[]; initialOffers?: Offer[]; initialCampaigns?: Campaign[] }) {
@@ -41,51 +39,12 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
     window.addEventListener('focus', refresh);
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, [browseOnly]);
-  const [membership, setMembership] = useState<Membership | null>(null);
-  const [displayPrices, setDisplayPrices] = useState<Record<string, DisplayPrice>>({});
   const [pricingQuote, setPricingQuote] = useState<PricingQuote | null>(null);
   const [pricingQuoteNeedsConfirmation, setPricingQuoteNeedsConfirmation] = useState(false);
   const [pricingBusy, setPricingBusy] = useState(false);
   const [pricingError, setPricingError] = useState('');
   const quoteRequestId = useRef(0);
   const csrf = () => decodeURIComponent(document.cookie.match(/(?:^|; )customer_csrf=([^;]+)/)?.[1] || '');
-  const reloadMemberPricing = useCallback(async () => {
-    if ((browseOnly && !webCheckoutEnabled) || authenticated !== true || !selectedStore || !products.length) {
-      setMembership(null);
-      setDisplayPrices({});
-      return;
-    }
-    const skus = [...new Set(products.map((product) => product.sku).filter((sku): sku is string => Boolean(sku)))];
-    if (!skus.length) return;
-    const membershipResponse = await resilientFetch('/api/membership/me', {
-      credentials: 'include',
-      cache: 'no-store',
-    });
-    const membershipBody = await membershipResponse.json().catch(() => ({}));
-    if (!membershipResponse.ok) {
-      setMembership(null);
-      throw new Error('Membership status is temporarily unavailable.');
-    }
-    setMembership(membershipBody.membership || null);
-    try {
-      const pricesResponse = await resilientFetch('/api/customer-pricing/web/prices', {
-        method: 'POST',
-        credentials: 'include',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf() },
-        body: JSON.stringify({ store_id: selectedStore.id, skus }),
-      });
-      const priceBody = await pricesResponse.json().catch(() => ({}));
-      if (!pricesResponse.ok) throw new Error('Member pricing is temporarily unavailable.');
-      setDisplayPrices(Object.fromEntries(
-        (Array.isArray(priceBody.prices) ? priceBody.prices : []).map((price: DisplayPrice) => [price.sku, price]),
-      ));
-      setPricingError('');
-    } catch (error) {
-      setDisplayPrices({});
-      setPricingError(error instanceof Error ? error.message : 'Member pricing is temporarily unavailable.');
-    }
-  }, [authenticated, browseOnly, webCheckoutEnabled, products, selectedStore]);
   const requestPricingQuote = useCallback(async (signal?: AbortSignal) => {
     if (authenticated !== true || !selectedStore || !items.length) {
       throw new Error('Sign in, choose a store, and add products before requesting a quote.');
@@ -170,18 +129,6 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
     return () => { active = false; controller.abort(); window.clearTimeout(timer); };
   }, [authenticated, browseOnly, webCheckoutEnabled, items, selectedStore, requestPricingQuote]);
   useEffect(() => {
-    let active = true;
-    const timer = window.setTimeout(() => {
-      reloadMemberPricing().catch((error) => {
-        if (active) {
-          setDisplayPrices({});
-          setPricingError(error instanceof Error ? error.message : 'Member pricing is temporarily unavailable.');
-        }
-      });
-    }, 0);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [browseOnly, reloadMemberPricing]);
-  useEffect(() => {
     if (!pricingQuote) return;
     const delay = Date.parse(pricingQuote.expiresAt) - Date.now();
     const timer = window.setTimeout(() => {
@@ -200,7 +147,7 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
   const clear = () => { setItems([]); setPricingQuoteNeedsConfirmation(false); setDrawer(false); };
   const requirePricingQuoteConfirmation = () => setPricingQuoteNeedsConfirmation(true);
   const confirmPricingQuote = () => setPricingQuoteNeedsConfirmation(false);
-  return <Ctx.Provider value={{ browseOnly, webCheckoutEnabled, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, membership, displayPrices, pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote, reloadMemberPricing }}>{children}<CartDrawer /></Ctx.Provider>;
+  return <Ctx.Provider value={{ browseOnly, webCheckoutEnabled, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote }}>{children}<CartDrawer /></Ctx.Provider>;
 }
 export const useShop = () => { const value = useContext(Ctx); if (!value) throw new Error('shop provider missing'); return value; };
 
@@ -223,14 +170,12 @@ export function SearchBox() {
 export function MegaMenu({ open, onClose }: { open: boolean; onClose: () => void }) { const { categories } = useShop(); const [active, setActive] = useState<StorefrontCategory | null>(null); const current = active || categories[0]; if (!open) return null; return <div className="mega" role="dialog" aria-label="Shop categories"><div className="mega-depts">{categories.slice(0, 8).map((category) => <button className={current?.id === category.id ? 'active' : ''} onMouseEnter={() => setActive(category)} onFocus={() => setActive(category)} key={category.id}>{category.name}<span>›</span></button>)}</div><div><p className="eyebrow">Explore {current?.name}</p><div className="mega-links"><Link onClick={onClose} href={current ? `/category/${current.slug || slugify(current.name)}` : '/shop'}>Shop all</Link><Link onClick={onClose} href="/offers">Offers</Link></div></div></div>; }
 
 export function ProductCard({ product, compact = false }: { product: Product; compact?: boolean }) {
-  const { add, browseOnly, webCheckoutEnabled, displayPrices, membership } = useShop();
-  const price = product.sku ? displayPrices[product.sku] : undefined;
-  const eligible = membership?.status === 'ACTIVE' && Boolean(membership.tier_key) && price && Number(price.appliedUnitPrice) < Number(price.regularUnitPrice);
+  const { add, browseOnly, webCheckoutEnabled } = useShop();
   const save = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
   return <article className={`product-card ${compact ? 'compact' : ''}`}>
     <div className="product-image"><Link href={`/product/${product.slug}`}><Image src={product.image} fill sizes="(max-width: 600px) 70vw, 260px" alt={product.imageIllustrative ? `Illustrative ingredient photo for ${product.name}` : product.image === '/placeholder-product.svg' ? 'Product photo pending' : product.name} /></Link>{product.imageIllustrative && <span className="illustrative-badge">Illustrative photo</span>}{!browseOnly && save ? <span className="deal-badge">Save {save}%</span> : null}{!browseOnly && <button className="wish" aria-label={`Wishlist ${product.name}`}><Heart size={19} /></button>}</div>
     <div className="product-copy"><span className="brand">{product.brand}</span><Link href={`/product/${product.slug}`}><h3>{product.name}</h3></Link>{!browseOnly && <div className="rating"><Star size={14} fill="currentColor" /> {product.rating || '—'} <span>({product.reviews})</span></div>}
-      <div className="price-row"><div><strong>{eligible ? formatPrice(Number(price.appliedUnitPrice)) : formatPrice(product.price)}</strong>{eligible ? <><del>{formatPrice(Number(price.regularUnitPrice))}</del><small className="block text-emerald-800">{membership.tier_key === 'FOUNDING_1000' ? 'Founding 1,000 price' : 'Member price'} · Save {formatPrice(Number(price.savingPerUnit))}</small>{price.promotionSnapshot && <small className="block text-slate-500">{price.promotionSnapshot.name}</small>}</> : !browseOnly && product.originalPrice ? <del>{formatPrice(product.originalPrice)}</del> : null}</div></div>
+      <div className="price-row"><div><strong>{formatPrice(product.price)}</strong>{!browseOnly && product.originalPrice ? <del>{formatPrice(product.originalPrice)}</del> : null}</div></div>
       <p className="stock">{browseOnly ? 'Indicative price · Stock not yet confirmed' : `● ${product.availability}`}</p>
       <button className="add-btn" onClick={() => add(product)} disabled={isUnavailable(product)}>{isUnavailable(product) ? 'Currently unavailable' : browseOnly && !webCheckoutEnabled ? 'Add to WhatsApp request' : <><Plus size={18} /> Add to cart</>}</button>
     </div>
@@ -294,7 +239,7 @@ export function MobileNav() {
   return <nav className="mobile-nav" aria-label="Mobile bottom navigation">
     <Link href="/" aria-current={pathname === '/' ? 'page' : undefined}><Home aria-hidden="true" /><span>Home</span></Link>
     <Link href="/shop" aria-current={browsing ? 'page' : undefined}><Menu aria-hidden="true" /><span>Browse</span></Link>
-    <a href={FOUNDING_FORM_URL} target="_blank" rel="noopener noreferrer" aria-label="Join Founding 1000 through the official registration form"><Users aria-hidden="true" /><span>Join</span></a>
+    <Link href="/stores" aria-current={pathname === '/stores' ? 'page' : undefined}><MapPin aria-hidden="true" /><span>Stores</span></Link>
     <Link href="/cart" aria-current={pathname === '/cart' ? 'page' : undefined} aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}><ShoppingCart aria-hidden="true" /><span>Cart{count ? ` (${count})` : ''}</span></Link>
   </nav>;
 }

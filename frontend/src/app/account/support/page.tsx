@@ -4,10 +4,6 @@ import { useState } from 'react';
 import { resilientFetch } from '@/lib/resilientFetch';
 
 export default function SupportPage() {
-  const [requestType, setRequestType] = useState<'missing_points' | 'general'>('missing_points');
-  const [saleNumber, setSaleNumber] = useState('');
-  const [saleDate, setSaleDate] = useState('');
-  const [storeLocation, setStoreLocation] = useState('');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -28,13 +24,8 @@ export default function SupportPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customer_id: customerData.customer.id,
-          request_type: requestType === 'missing_points' ? 'CORRECTION' : 'ACCESS',
-          notes: JSON.stringify({
-            sale_number: saleNumber,
-            sale_date: saleDate,
-            store_location: storeLocation,
-            description,
-          }),
+          request_type: 'ACCESS',
+          notes: JSON.stringify({ description }),
         }),
       });
 
@@ -99,75 +90,7 @@ export default function SupportPage() {
         <h1 className="text-2xl font-bold text-gray-900 mb-6">Support Request</h1>
 
         <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-          <div className="flex space-x-4 mb-6">
-            <button
-              onClick={() => setRequestType('missing_points')}
-              className={`flex-1 py-3 px-4 rounded-lg font-medium ${
-                requestType === 'missing_points'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              Missing Points
-            </button>
-            <button
-              onClick={() => setRequestType('general')}
-              className={`flex-1 py-3 px-4 rounded-lg font-medium ${
-                requestType === 'general'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              General Inquiry
-            </button>
-          </div>
-
           <form onSubmit={handleSubmit} className="space-y-4">
-            {requestType === 'missing_points' && (
-              <>
-                <div>
-                  <label htmlFor="saleNumber" className="block text-sm font-medium text-gray-700 mb-2">
-                    Sale Number (if available)
-                  </label>
-                  <input
-                    type="text"
-                    id="saleNumber"
-                    value={saleNumber}
-                    onChange={(e) => setSaleNumber(e.target.value)}
-                    placeholder="e.g., SALE-12345"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="saleDate" className="block text-sm font-medium text-gray-700 mb-2">
-                    Date of Purchase
-                  </label>
-                  <input
-                    type="date"
-                    id="saleDate"
-                    value={saleDate}
-                    onChange={(e) => setSaleDate(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="storeLocation" className="block text-sm font-medium text-gray-700 mb-2">
-                    Store Location
-                  </label>
-                  <input
-                    type="text"
-                    id="storeLocation"
-                    value={storeLocation}
-                    onChange={(e) => setStoreLocation(e.target.value)}
-                    placeholder="e.g., Birendranagar store"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                </div>
-              </>
-            )}
-
             <div>
               <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
                 Description

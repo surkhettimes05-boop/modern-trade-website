@@ -14,39 +14,8 @@ interface Customer {
   enrolled_at?: string;
 }
 
-interface Balance {
-  available: number;
-  pending: number;
-  lifetime_earned: number;
-}
-
-interface LedgerEntry {
-  id: string;
-  points_signed: number;
-  entry_type: string;
-  effective_timestamp: string;
-  reason?: string;
-}
-
-interface LoyaltySummary {
-  enrolled: boolean;
-  account?: {
-    current_points: number;
-    earned_points: number;
-  };
-  history?: Array<{
-    id: string;
-    points_signed: number;
-    source_type: string;
-    effective_timestamp: string;
-    reason?: string;
-  }>;
-}
-
 export default function AccountDashboard() {
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [balance, setBalance] = useState<Balance | null>(null);
-  const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const router = useRouter();
@@ -67,28 +36,6 @@ export default function AccountDashboard() {
 
       const customerData = await customerResponse.json();
       setCustomer(customerData.customer);
-
-      const loyaltyResponse = await resilientFetch('/api/loyalty/me', {
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      const loyaltyData = await loyaltyResponse.json() as LoyaltySummary & { error?: string };
-      if (!loyaltyResponse.ok) {
-        throw new Error(loyaltyData.error || 'Failed to load loyalty account');
-      }
-
-      setBalance({
-        available: loyaltyData.account?.current_points ?? 0,
-        pending: 0,
-        lifetime_earned: loyaltyData.account?.earned_points ?? 0,
-      });
-      setLedger((loyaltyData.history ?? []).map((entry) => ({
-        id: entry.id,
-        points_signed: entry.points_signed,
-        entry_type: entry.source_type,
-        effective_timestamp: entry.effective_timestamp,
-        reason: entry.reason,
-      })));
     } catch {
       setError('Failed to load account data');
     } finally {
@@ -152,22 +99,6 @@ export default function AccountDashboard() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Points Balance Card */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg shadow-lg p-6 mb-8 text-white">
-          <h2 className="text-lg font-medium mb-2">Available Points</h2>
-          <p className="text-5xl font-bold mb-4">{balance?.available || 0}</p>
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <p className="text-blue-200">Lifetime Earned</p>
-              <p className="font-semibold">{balance?.lifetime_earned || 0}</p>
-            </div>
-            <div>
-              <p className="text-blue-200">Pending</p>
-              <p className="font-semibold">{balance?.pending || 0}</p>
-            </div>
-          </div>
-        </div>
-
         {/* Customer Info */}
         <div className="bg-white rounded-lg shadow-md p-6 mb-8">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Account Information</h2>
@@ -198,47 +129,13 @@ export default function AccountDashboard() {
             </div>
             {customer.enrolled_at && (
               <div className="flex justify-between">
-                <span className="text-gray-600">Member Since</span>
+                <span className="text-gray-600">Account since</span>
                 <span className="font-medium">
                   {new Date(customer.enrolled_at).toLocaleDateString()}
                 </span>
               </div>
             )}
           </div>
-        </div>
-
-        {/* Transaction History */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Recent Transactions</h2>
-          {ledger.length === 0 ? (
-            <p className="text-gray-500 text-center py-4">No transactions yet</p>
-          ) : (
-            <div className="space-y-3">
-              {ledger.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="flex justify-between items-center py-3 border-b border-gray-100 last:border-0"
-                >
-                  <div>
-                    <p className="font-medium text-gray-900">{entry.entry_type}</p>
-                    <p className="text-sm text-gray-500">
-                      {new Date(entry.effective_timestamp).toLocaleDateString()}
-                    </p>
-                    {entry.reason && (
-                      <p className="text-xs text-gray-400">{entry.reason}</p>
-                    )}
-                  </div>
-                  <span
-                    className={`font-semibold ${
-                      entry.points_signed > 0 ? 'text-green-600' : 'text-red-600'
-                    }`}
-                  >
-                    {entry.points_signed > 0 ? '+' : ''}{entry.points_signed}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Quick Links */}
@@ -262,7 +159,7 @@ export default function AccountDashboard() {
             className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow cursor-pointer"
           >
             <h3 className="font-semibold text-gray-900 mb-2">Support</h3>
-            <p className="text-sm text-gray-600">Report missing points or request help</p>
+            <p className="text-sm text-gray-600">Get help with your account or orders</p>
           </a>
         </div>
       </main>

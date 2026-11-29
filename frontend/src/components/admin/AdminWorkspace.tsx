@@ -1683,11 +1683,7 @@ export function AdminWorkspace() {
   if (key === "content/campaigns")
     return hasCapability("content.read") ? <CampaignsPage /> : <Forbidden />;
   if (key === "member-pricing")
-    return hasCapability("pricing.read") ? (
-      <MemberPricingPage />
-    ) : (
-      <Forbidden />
-    );
+    return hasCapability("pricing.read") ? <MemberPricingPage /> : <Forbidden />;
   const direct = resources[key];
   if (direct)
     return hasCapability(direct.capability) ? (
