@@ -161,6 +161,15 @@ test.describe('public catalogue preview', () => {
     await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779822403262/);
     await expect(page.getByRole('link', { name: /Call \+977/ })).toHaveAttribute('href', 'tel:+9779822403262');
     await expect(page.locator('main form')).toHaveCount(0);
+    await page.goto('/shop');
+    const addButton = page.locator('.product-card .add-btn:not([disabled])').first();
+    await expect(addButton).toBeVisible();
+    await addButton.click();
+    await expect(page.getByRole('dialog', { name: /Cart/ })).toBeVisible();
+    expect(await page.locator('.mobile-nav').evaluate((element) => (element as HTMLElement).inert)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: /Cart/ })).toHaveCount(0);
+    await expect(addButton).toBeFocused();
   });
 
   test('fits representative viewport widths without hiding the main actions', async ({ page }, testInfo) => {

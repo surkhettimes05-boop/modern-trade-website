@@ -124,3 +124,11 @@
   .quick-hero-note{margin-top:12px;font-size:12px}
   .quick-promo{min-width:78vw}
 }
+.quantity button{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0}
+.add-btn{min-height:44px;height:auto;padding:8px 10px;line-height:1.25}
+@media(max-width:800px){
+  .catalog-grid .product-copy h3{font-size:14px;line-height:1.35}
+  .catalog-grid .add-btn{font-size:12px}
+  .catalog-grid .stock{font-size:12px;line-height:1.4}
+  .filters input,.catalog-toolbar select{font-size:16px}
+}

@@ -226,8 +226,9 @@ function CartDrawer() {
   useEffect(() => {
     if (!drawer) return;
     const previousFocus = document.activeElement as HTMLElement | null;
-    const background = [document.querySelector('header.site-header'), document.querySelector('main'), document.querySelector('footer')].filter((element): element is HTMLElement => element instanceof HTMLElement);
-    background.forEach((element) => element.setAttribute('inert', ''));
+    const background = Array.from(document.querySelectorAll<HTMLElement>('.utility, header.site-header, main, footer, .mobile-nav, .whatsapp-enquiry'));
+    const priorInert = background.map((element) => element.inert);
+    background.forEach((element) => { element.inert = true; });
     const priorOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
@@ -254,7 +255,7 @@ function CartDrawer() {
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      background.forEach((element) => element.removeAttribute('inert'));
+      background.forEach((element, index) => { element.inert = priorInert[index]; });
       document.body.style.overflow = priorOverflow;
       previousFocus?.focus();
     };

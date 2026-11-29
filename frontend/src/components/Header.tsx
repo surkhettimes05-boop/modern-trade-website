@@ -21,8 +21,14 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
 
   useEffect(() => {
     if (!locationOpen) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : locationTriggerRef.current;
+    const previousFocus = locationTriggerRef.current;
     const dialog = locationDialogRef.current;
+    const background = Array.from(document.querySelectorAll<HTMLElement>('.utility, header.site-header, main, footer, .mobile-nav, .whatsapp-enquiry'));
+    const priorInert = background.map((element) => element.inert);
+    background.forEach((element) => { element.inert = true; });
+    const priorOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialog?.querySelector<HTMLInputElement>('input')?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); setLocationOpen(false); return; }
       if (event.key !== 'Tab' || !dialog) return;
@@ -33,7 +39,12 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     document.addEventListener('keydown', handleKeyDown);
-    return () => { document.removeEventListener('keydown', handleKeyDown); previousFocus?.focus(); };
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      background.forEach((element, index) => { element.inert = priorInert[index]; });
+      document.body.style.overflow = priorOverflow;
+      previousFocus?.focus();
+    };
   }, [locationOpen]);
 
   const dismissLocation = () => {
@@ -74,7 +85,7 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
         <button className="store-dialog-close" type="button" onClick={dismissLocation} aria-label="Close store selector"><X size={20} /></button>
         <p className="store-dialog-welcome">Welcome to <b>PASALHO</b></p>
         <div className="store-dialog-title-row"><MapPin size={30} /><div><h2 id="store-dialog-title">Choose your delivery store</h2><p>See products and availability from a nearby PASALHO store.</p></div></div>
-        <label className="store-dialog-search"><Search size={19} /><input value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder="Search Birendranagar or store name" autoFocus /></label>
+        <label className="store-dialog-search"><Search size={19} /><input value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder="Search Birendranagar or store name" /></label>
         <div className="store-dialog-list" aria-live="polite">
           {filteredStores.map((store) => <button className="store-dialog-option" key={store.id} type="button" onClick={() => chooseStore(store)} disabled={store.is_temporarily_closed}>
             <span className="store-dialog-pin"><MapPin size={18} /></span><span><b>{store.name}</b><small>{store.address || "Birendranagar, Surkhet"}{store.is_temporarily_closed ? " · Temporarily closed" : ""}</small></span>{selectedStore?.id === store.id ? <Check className="store-dialog-check" size={18} /> : <ChevronDown size={16} />}
