@@ -130,34 +130,44 @@ export function validateProductionIntegrations(
       "EMAIL_PROVIDER and EMAIL_PROVIDER_API_KEY must be configured together",
     );
   }
+  // The website can be published with checkout closed before an SMS account
+  // exists. The admin checkout switch and order route independently require a
+  // working provider, while customer OTP requests fail closed in otpService.
+  const customerOrdersEnabled = env.ENABLE_REAL_CUSTOMER_ORDERS === "true";
+  if (env.SMS_PROVIDER === "demo") {
+    throw new Error(
+      "SMS_PROVIDER=demo is forbidden in production; configure a real OTP provider",
+    );
+  }
   if (!present(env, "SMS_PROVIDER")) {
-    throw new Error("SMS_PROVIDER is required in production for customer OTP");
+    if (customerOrdersEnabled) {
+      throw new Error("SMS_PROVIDER is required in production for customer OTP");
+    }
+    return;
   }
-  if (env.SMS_PROVIDER) {
-    if (!["twilio", "twilio_verify", "demo"].includes(env.SMS_PROVIDER)) {
-      throw new Error("SMS_PROVIDER must be twilio, twilio_verify, or demo");
+  if (!["twilio", "twilio_verify"].includes(env.SMS_PROVIDER!)) {
+    if (customerOrdersEnabled) {
+      throw new Error("SMS_PROVIDER must be twilio or twilio_verify");
     }
-    if (env.SMS_PROVIDER === "demo") {
-      throw new Error(
-        "SMS_PROVIDER=demo is forbidden in production; configure a real OTP provider",
-      );
-    }
-    const requiredKeys =
-      env.SMS_PROVIDER === "demo"
-        ? ["OTP_DEMO_PHONE", "OTP_DEMO_CODE", "OTP_DEMO_EXPIRES_AT"]
-        : [
-            "TWILIO_ACCOUNT_SID",
-            "TWILIO_AUTH_TOKEN",
-            env.SMS_PROVIDER === "twilio"
-              ? "TWILIO_FROM_NUMBER"
-              : "TWILIO_VERIFY_SERVICE_SID",
-          ];
-    for (const key of requiredKeys) {
-      if (!present(env, key)) {
-        throw new Error(
-          `${key} is required when SMS_PROVIDER=${env.SMS_PROVIDER}`,
-        );
-      }
+    return;
+  }
+  const requiredKeys = [
+    "TWILIO_ACCOUNT_SID",
+    "TWILIO_AUTH_TOKEN",
+    env.SMS_PROVIDER === "twilio" ? "TWILIO_FROM_NUMBER" : "TWILIO_VERIFY_SERVICE_SID",
+  ];
+  for (const key of requiredKeys) {
+    if (!present(env, key) && customerOrdersEnabled) {
+      throw new Error(`${key} is required when SMS_PROVIDER=${env.SMS_PROVIDER}`);
     }
   }
+}
+
+export function webCheckoutSmsReady(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NODE_ENV !== "production" || (
+    env.SMS_PROVIDER === "twilio_verify" &&
+    present(env, "TWILIO_ACCOUNT_SID") &&
+    present(env, "TWILIO_AUTH_TOKEN") &&
+    present(env, "TWILIO_VERIFY_SERVICE_SID")
+  );
 }
