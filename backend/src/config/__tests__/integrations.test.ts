@@ -2,13 +2,15 @@ import { describe, expect, it } from "@jest/globals";
 import {
   getIntegrationSnapshot,
   validateProductionIntegrations,
+  webCheckoutSmsReady,
 } from "../integrations.js";
 
 describe("integration health snapshot", () => {
-  it("rejects production without an OTP provider", () => {
-    expect(() =>
-      validateProductionIntegrations({ NODE_ENV: "production" }),
-    ).toThrow("SMS_PROVIDER is required");
+  it("allows a closed website to start before an OTP provider is configured", () => {
+    expect(() => validateProductionIntegrations({ NODE_ENV: "production" })).not.toThrow();
+    expect(() => validateProductionIntegrations({ NODE_ENV: "production", SMS_PROVIDER: "unconfigured" })).not.toThrow();
+    expect(webCheckoutSmsReady({ NODE_ENV: "production", SMS_PROVIDER: "unconfigured" })).toBe(false);
+    expect(() => validateProductionIntegrations({ NODE_ENV: "production", ENABLE_REAL_CUSTOMER_ORDERS: "true" })).toThrow("SMS_PROVIDER is required");
   });
   it("reports configured notifications as enabled", () => {
     const snapshot = getIntegrationSnapshot({
@@ -50,14 +52,15 @@ describe("integration health snapshot", () => {
   });
 
   it("fails closed when the Twilio Verify service SID is missing", () => {
-    expect(() =>
-      validateProductionIntegrations({
+    const incomplete = {
         NODE_ENV: "production",
         SMS_PROVIDER: "twilio_verify",
         TWILIO_ACCOUNT_SID: "AC00000000000000000000000000000000",
         TWILIO_AUTH_TOKEN: "token",
-      }),
-    ).toThrow("TWILIO_VERIFY_SERVICE_SID is required");
+    };
+    expect(webCheckoutSmsReady(incomplete)).toBe(false);
+    expect(() => validateProductionIntegrations(incomplete)).not.toThrow();
+    expect(() => validateProductionIntegrations({ ...incomplete, ENABLE_REAL_CUSTOMER_ORDERS: "true" })).toThrow("TWILIO_VERIFY_SERVICE_SID is required");
   });
 
   it("rejects static demo OTP configuration in production", () => {

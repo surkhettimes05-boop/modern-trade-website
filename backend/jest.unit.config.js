@@ -24,6 +24,7 @@ export default {
     "<rootDir>/src/services/**/__tests__/staffService.security.test.ts",
     "<rootDir>/src/services/**/__tests__/securityEventService.security.test.ts",
     "<rootDir>/src/services/**/__tests__/productSearchService.security.test.ts",
+    "<rootDir>/src/services/**/__tests__/webCheckoutControlService.test.ts",
   ],
   maxWorkers: 1,
 };

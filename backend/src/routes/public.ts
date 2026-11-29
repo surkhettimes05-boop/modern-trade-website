@@ -65,7 +65,7 @@ async function resolveCustomerProductStore(
   return assignment.fulfillment_store_id;
 }
 import { MARKET } from "../config/market.js";
-import { webCheckoutOpen } from "../services/webCheckoutControlService.js";
+import { webCheckoutAcceptingOrders } from "../services/webCheckoutControlService.js";
 
 // Validation schemas
 const langSchema = z.enum(["en", "ne"]).optional().default("en");
@@ -74,7 +74,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
   fastify.get("/checkout-status", async (_request, reply) => {
     reply.header("cache-control", "no-store");
     try {
-      return { enabled: await webCheckoutOpen() };
+      return { enabled: await webCheckoutAcceptingOrders() };
     } catch {
       return reply.status(503).send({ enabled: false });
     }
