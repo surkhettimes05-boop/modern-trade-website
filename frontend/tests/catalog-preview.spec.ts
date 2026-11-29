@@ -262,6 +262,7 @@ test.describe('public catalogue preview', () => {
     await page.getByLabel('Username').fill('admin');
     await page.getByLabel('Password').fill(process.env.QA_BOOTSTRAP_ADMIN_PASSWORD!);
     await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/operations\/dashboard$/);
     await page.goto('/admin/settings');
     await expect(page.getByRole('heading', { name: 'Website checkout' })).toBeVisible();
     const open = page.getByRole('button', { name: 'Open website checkout' });
