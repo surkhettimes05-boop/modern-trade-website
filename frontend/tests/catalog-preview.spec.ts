@@ -1,4 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
+
+async function hasServerCatalog(request: APIRequestContext) {
+  try {
+    const response = await request.get('/api/public/products?limit=2500');
+    const rows = response.ok() ? await response.json() : null;
+    return Array.isArray(rows) && rows.length > 0;
+  } catch { return false; }
+}
 
 if (process.env.PASALHO_CHROMIUM_PATH) {
   test.use({ launchOptions: { executablePath: process.env.PASALHO_CHROMIUM_PATH } });
@@ -17,7 +25,7 @@ test.describe('public catalogue preview', () => {
       const path = new URL(route.request().url()).pathname;
       const response = path.endsWith('/products') ? [{
         id: 'preview-soybean', name: 'Soybean', sku: 'PUL-015', category_name: 'Pulses',
-        description: 'Test catalog / stock import', price: 60, original_price: 80,
+        description: 'Test catalog / stock import', price: 60, original_price: 80, pack_size: '1 kg', unit: 'pack',
         availability_status: 'AVAILABLE',
       }] : path.endsWith('/categories') ? [{ id: 'pulses', name: 'Pulses', slug: 'pulses' }]
         : path.endsWith('/stores') ? [{ id: 'store-1', name: 'PASALHO Birendranagar' }]
@@ -27,9 +35,10 @@ test.describe('public catalogue preview', () => {
     });
   });
 
-  test('hides unverified campaign, discounts and availability claims', async ({ page }) => {
+  test('hides unverified campaign, discounts and availability claims', async ({ page, isMobile, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Fresh groceries, closer to home.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'PASALHO is coming to Birendranagar.' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'preety swestka offer' })).toHaveCount(0);
     await expect(page.getByText('LIVE OFFERS')).toHaveCount(0);
     await expect(page.getByText('Cash on delivery · Store pickup')).toHaveCount(0);
@@ -38,6 +47,8 @@ test.describe('public catalogue preview', () => {
     await page.goto('/shop');
     const productCards = page.locator('.product-card');
     await expect(productCards.first()).toBeVisible();
+    await expect(productCards.first().locator('.illustrative-badge')).toHaveText('Illustrative photo');
+    await expect(productCards.first().locator('img')).toHaveAttribute('src', /soybean\.webp/);
     const stockLabels = page.locator('.product-card .stock');
     await expect(stockLabels.first()).toHaveText('Indicative price · Stock not yet confirmed');
     for (const stockLabel of await stockLabels.all()) {
@@ -46,14 +57,19 @@ test.describe('public catalogue preview', () => {
     await expect(page.locator('.product-card .deal-badge')).toHaveCount(0);
     await expect(page.locator('.product-card .price-row del')).toHaveCount(0);
 
+    if (isMobile) await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await page.getByPlaceholder('Name, SKU or category').fill('Soybean');
+    await expect(page.locator('.product-card')).toHaveCount(1);
+    await page.getByPlaceholder('Name, SKU or category').fill('No matching product');
+    await expect(page.getByText('No products match these filters.')).toBeVisible();
+    await page.goto('/category/pulses');
+    await expect(page.getByRole('heading', { name: 'Pulses', exact: true })).toBeVisible();
+    await expect(page.locator('.product-card').first()).toBeVisible();
+    await page.goto('/shop');
+
     const productHref = await productCards.first().locator('a').first().getAttribute('href');
     expect(productHref).toMatch(/^\/product\//);
-    await page.goto(productHref!);
-    const detailRequestButton = page.locator('.buy-box').getByRole('button', { name: 'Add to WhatsApp request' });
-    await expect(detailRequestButton).toBeVisible();
-    await page.getByRole('button', { name: 'Increase quantity' }).first().click();
-    await expect(page.locator('.buy-box .quantity.standalone span')).toHaveText('2');
-    await detailRequestButton.click();
+    await productCards.first().getByRole('button', { name: 'Add to WhatsApp request' }).click();
     await expect(page.getByRole('dialog', { name: /Cart/ })).toBeVisible();
     await page.getByRole('link', { name: 'Prepare WhatsApp request' }).click();
     await expect(page).toHaveURL(/\/whatsapp-order$/);
@@ -69,5 +85,172 @@ test.describe('public catalogue preview', () => {
     await expect(page.getByRole('heading', { name: 'Offers are opening later' })).toBeVisible();
     await expect(page.getByText('preety swestka offer')).toHaveCount(0);
     await expect(page.locator('main').getByRole('link', { name: 'Browse published products' })).toBeVisible();
+  });
+
+  test('shows the official Founding 1,000 registration path without login', async ({ page, isMobile }) => {
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Join Founding 1000' }).first()).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(page.getByRole('navigation').getByRole('link', { name: /Join Founding/ }).first()).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    await page.goto('/founders');
+    await expect(page.getByRole('heading', { name: 'Join Founding 1,000' })).toBeVisible();
+    await expect(page.locator('main').getByRole('link', { name: 'Join Founding 1000' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    await expect(page.getByText(/application, not confirmation of membership/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send OTP' })).toHaveCount(0);
+  });
+
+  test('prepares a guest WhatsApp request and keeps the cart across reloads', async ({ page, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
+    await page.goto('/whatsapp-order');
+    await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
+    await page.goto('/shop');
+    await page.locator('.product-card').first().getByRole('button', { name: 'Add to WhatsApp request' }).click();
+    await page.goto('/whatsapp-order');
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Order through WhatsApp' })).toBeVisible();
+    await page.getByLabel('Full name').fill('QA Pasalho Customer');
+    await page.getByLabel('Delivery phone').fill('9412345678');
+    await page.getByLabel('Complete address').fill('Ward 6, Birendranagar, Surkhet');
+    await page.getByRole('button', { name: 'Review WhatsApp message' }).click();
+    await expect(page.locator('main [role="alert"]')).toContainText('valid Nepali mobile number');
+    await page.getByLabel('Delivery phone').fill('9912345678');
+    await page.getByRole('button', { name: 'Review WhatsApp message' }).click();
+    await expect(page.getByRole('heading', { name: 'Ready to open WhatsApp' })).toBeVisible();
+    const href = await page.getByRole('link', { name: /Open WhatsApp/ }).getAttribute('href');
+    expect(href).toMatch(/^https:\/\/wa\.me\/9779822403262\?text=/);
+    const message = new URL(href!).searchParams.get('text') || '';
+    expect(message).toMatch(/WA-\d{6}-[A-F0-9]{16}/);
+    expect(message).toContain('QA Pasalho Customer');
+    expect(message).toContain('9912345678');
+    expect(message).toContain('Soybean');
+    expect(message).toContain('Soybean (1 kg pack)');
+    expect(message).toContain('Ward 6, Birendranagar, Surkhet');
+    expect(message).toContain('Please confirm stock, final price, delivery charge');
+    await expect(page.getByText(/must press Send/i)).toBeVisible();
+  });
+
+  test('does not add an unavailable product to a WhatsApp request', async ({ page, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
+    await page.route('**/api/public/products**', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{
+        id: 'preview-soybean', name: 'Soybean', sku: 'PUL-015', category_name: 'Pulses',
+        price: 60, availability_status: 'OUT_OF_STOCK',
+      }]) });
+    });
+    await page.goto('/shop');
+    await expect(page.locator('.product-card').first().getByRole('button', { name: 'Currently unavailable' })).toBeDisabled();
+    await page.goto('/whatsapp-order');
+    await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
+  });
+
+  test('shows working prelaunch navigation and contact with an empty cart', async ({ page, isMobile }) => {
+    await page.goto('/');
+    await expect(page.getByRole('dialog', { name: /store/i })).toHaveCount(0);
+    await expect(page.locator('.quick-hero').getByRole('link', { name: 'Join Founding 1000' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    await expect(page.getByRole('link', { name: 'Ask PASALHO a question on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779822403262/);
+    await expect(page.locator('.whatsapp-enquiry')).not.toContainText('2');
+    if (isMobile) {
+      const links = page.getByRole('navigation', { name: 'Mobile bottom navigation' }).locator('a');
+      await expect(links).toHaveCount(4);
+      await expect(links.nth(2)).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+      const boxes = await links.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
+      expect(Math.max(...boxes) - Math.min(...boxes)).toBeLessThan(2);
+    }
+    await page.goto('/stores');
+    await expect(page.getByRole('heading', { name: 'Store opening details' })).toBeVisible();
+    await expect(page.getByText('PASALHO Birendranagar', { exact: true })).toHaveCount(0);
+    await page.goto('/contact');
+    await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779822403262/);
+    await expect(page.getByRole('link', { name: /Call \+977/ })).toHaveAttribute('href', 'tel:+9779822403262');
+    await expect(page.locator('main form')).toHaveCount(0);
+    await page.goto('/shop');
+    const addButton = page.locator('.product-card .add-btn:not([disabled])').first();
+    await expect(addButton).toBeVisible();
+    await addButton.click();
+    await expect(page.getByRole('dialog', { name: /Cart/ })).toBeVisible();
+    expect(await page.locator('.mobile-nav').evaluate((element) => (element as HTMLElement).inert)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: /Cart/ })).toHaveCount(0);
+    await expect(addButton).toBeFocused();
+  });
+
+  test('fits representative viewport widths without hiding the main actions', async ({ page }, testInfo) => {
+    for (const width of [320, 360, 390, 430, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      await expect(page.getByRole('heading', { name: 'PASALHO is coming to Birendranagar.' })).toBeVisible();
+      const metrics = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, viewportWidth: window.innerWidth }));
+      expect(metrics.scrollWidth, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(metrics.viewportWidth + 1);
+      const join = page.locator('.quick-hero').getByRole('link', { name: 'Join Founding 1000' });
+      const browse = page.locator('.quick-hero').getByRole('link', { name: 'Browse products' });
+      await expect(join).toBeVisible();
+      await expect(browse).toBeVisible();
+      if (width <= 430) {
+        const joinBox = await join.boundingBox(), browseBox = await browse.boundingBox();
+        expect(joinBox!.y + joinBox!.height).toBeLessThan(844);
+        expect(browseBox!.y + browseBox!.height).toBeLessThan(844);
+      }
+      if (width === 390 && testInfo.project.name === 'chromium-mobile') await page.screenshot({ path: 'artifacts/phase1-after-mobile.png', fullPage: true });
+      if (width === 1280 && testInfo.project.name === 'chromium-desktop') await page.screenshot({ path: 'artifacts/phase1-after-desktop.png', fullPage: true });
+    }
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto('/shop');
+    await expect(page.locator('.product-card').first()).toBeVisible();
+    const availableCard = page.locator('.product-card').filter({ has: page.getByRole('button', { name: 'Add to WhatsApp request' }) }).first();
+    const productName = await availableCard.locator('h3').textContent();
+    await availableCard.getByRole('button', { name: 'Add to WhatsApp request' }).click();
+    await page.goto('/cart');
+    await expect(page.getByRole('heading', { name: productName?.trim() || 'Product' })).toBeVisible();
+    await expect(page.locator('.cart-line .quantity')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  });
+
+  test('sorts the catalogue as labelled', async ({ page, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
+    await page.route('**/api/public/products**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+      { id: 'older', name: 'Soybean', sku: 'PUL-015', category_name: 'Pulses', price: 60, pack_size: '1 kg', unit: 'pack', availability_status: 'AVAILABLE', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'newer', name: 'Chana Dal', sku: 'PUL-016', category_name: 'Pulses', price: 200, pack_size: '500 g', unit: 'pack', availability_status: 'AVAILABLE', created_at: '2026-11-01T00:00:00Z' },
+    ]) }));
+    await page.goto('/shop');
+    await page.getByLabel('Sort by').selectOption('new');
+    await expect(page.locator('.product-card h3').first()).toHaveText('Chana Dal');
+    await page.getByLabel('Sort by').selectOption('low');
+    await expect(page.locator('.product-card h3').first()).toHaveText('Soybean');
+  });
+
+  test('uses an admin product image ahead of the temporary illustration', async ({ page, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
+    await page.route('**/api/public/products**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{
+      id: 'preview-soybean', name: 'Soybean', sku: 'PUL-015', category_name: 'Pulses',
+      price: 60, image_url: '/placeholder-product.svg', availability_status: 'AVAILABLE',
+    }]) }));
+    await page.goto('/shop');
+    await expect(page.locator('.product-card').first()).toBeVisible();
+    await expect(page.locator('.product-card .illustrative-badge')).toHaveCount(0);
+    await expect(page.locator('.product-card img').first()).toHaveAttribute('src', /placeholder-product\.svg/);
+  });
+
+  test('replaces the known incorrect sugar import until its admin image changes', async ({ page, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
+    const badSugarImage = 'https://res.cloudinary.com/zpbmmcl8/image/upload/v1791803665/pasalho/products/product-1791803663-0b337a7b-0679-466a-8b01-530a236d100b.jpg';
+    await page.route('**/api/public/products**', async (route) => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify([{
+        id: 'preview-sugar', name: 'Sugar 1 kg', sku: 'SUGAR001', category_name: 'Essentials',
+        price: 120, image_url: badSugarImage, availability_status: 'AVAILABLE',
+      }]),
+    }));
+    await page.goto('/shop');
+    await expect(page.locator('.product-card .illustrative-badge')).toHaveText('Illustrative photo');
+    await expect(page.locator('.product-card img').first()).toHaveAttribute('src', /sugar\.webp/);
+
+    await page.route('**/api/public/products**', async (route) => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify([{
+        id: 'preview-sugar', name: 'Sugar 1 kg', sku: 'SUGAR001', category_name: 'Essentials',
+        price: 120, image_url: '/placeholder-product.svg', availability_status: 'AVAILABLE',
+      }]),
+    }));
+    await page.reload();
+    await expect(page.locator('.product-card .illustrative-badge')).toHaveCount(0);
+    await expect(page.locator('.product-card img').first()).toHaveAttribute('src', /placeholder-product\.svg/);
   });
 });

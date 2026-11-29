@@ -29,7 +29,8 @@ export default function CartPage() {
                   <div>
                     <span>{item.product.brand}</span>
                     <h2>{item.product.name}</h2>
-                    <p>● {item.product.availability}</p>
+                    <p>{browseOnly ? 'Stock to be confirmed by PASALHO' : item.product.availability}</p>
+                    <p>{item.product.unit}</p>
                     {line && <p className="text-sm text-slate-600">Regular {formatPrice(Number(line.regularUnitPrice))} · Applied {formatPrice(Number(line.appliedUnitPrice))} · Saving {formatPrice(Number(line.lineDiscount))}</p>}
                     <Quantity id={item.product.id} qty={item.qty} />
                   </div>

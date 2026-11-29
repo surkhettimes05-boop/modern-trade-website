@@ -1,7 +1,13 @@
 import JsonLd from '@/components/JsonLd';
+import { isBrowseOnly } from '@/lib/publicLaunch';
 
 export default function FAQPage() {
-  const faqs = [
+  const faqs = isBrowseOnly() ? [
+    { question: 'Is PASALHO open yet?', answer: 'PASALHO is preparing to open in Birendranagar, Surkhet. The store location and opening date will be announced when confirmed.' },
+    { question: 'Can I order online?', answer: 'Website checkout and online payments are not open. You can browse products and prepare a manual WhatsApp request. PASALHO will confirm stock, final price, delivery details, and whether it can accept the request.' },
+    { question: 'How do I join Founding 1000?', answer: 'Use the official Founding 1000 registration form linked from this website. Submitting it is an application, not confirmation of membership. If you already registered, please do not submit again.' },
+    { question: 'How can I contact PASALHO?', answer: 'Call +977 9822403262 or use the WhatsApp enquiry link on the contact page.' },
+  ] : [
     {
       question: "Where can I shop with Pasalho?",
       answer: "Pasalho's online shopping pilot focuses on Birendranagar, Surkhet. Delivery and pickup availability are confirmed for the selected store and address at checkout."
@@ -51,7 +57,7 @@ export default function FAQPage() {
 
         <div className="mt-12 p-6 bg-emerald-50 border border-emerald-200 rounded-lg">
           <h2 className="text-lg font-semibold text-emerald-900 mb-2">Still need help?</h2>
-          <p className="text-emerald-800">Contact Pasalho support or ask the team at your selected store for information specific to your location.</p>
+          <p className="text-emerald-800">{isBrowseOnly() ? 'Contact PASALHO on WhatsApp or call +977 9822403262 for current information.' : 'Contact Pasalho support or ask the team at your selected store for information specific to your location.'}</p>
         </div>
       </div>
     </div>

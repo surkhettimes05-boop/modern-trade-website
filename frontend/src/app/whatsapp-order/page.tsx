@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useShop } from "@/components/CommerceClient";
-import { formatPrice } from "@/lib/catalog";
+import { formatPrice, isUnavailable } from "@/lib/catalog";
 import {
   addressMapUrl,
   addressSummary,
@@ -41,7 +41,7 @@ type PreparedOrder = {
 };
 
 export default function WhatsAppOrderPage() {
-  const { items, selectedStore } = useShop();
+  const { items, selectedStore, browseOnly, webCheckoutEnabled } = useShop();
   const subtotal = items.reduce(
     (total, item) => total + item.product.price * item.qty,
     0,
@@ -77,6 +77,10 @@ export default function WhatsAppOrderPage() {
       }
     }, 0);
 
+    if (browseOnly && !webCheckoutEnabled) {
+      return () => window.clearTimeout(rememberedTimer);
+    }
+
     let active = true;
     void (async () => {
       try {
@@ -99,7 +103,7 @@ export default function WhatsAppOrderPage() {
       active = false;
       window.clearTimeout(rememberedTimer);
     };
-  }, []);
+  }, [browseOnly, webCheckoutEnabled]);
 
   function selectAddress(saved: CustomerAddress) {
     setSelectedAddressId(saved.id);
@@ -162,6 +166,11 @@ export default function WhatsAppOrderPage() {
       setError(
         "Your cart is empty. Add products before preparing an order request.",
       );
+      return;
+    }
+    const unavailableItem = items.find((item) => isUnavailable(item.product));
+    if (unavailableItem) {
+      setError(`${unavailableItem.product.name} is currently unavailable. Remove it from your cart before preparing a request.`);
       return;
     }
     if (!isValidNepaliMobile(phone)) {

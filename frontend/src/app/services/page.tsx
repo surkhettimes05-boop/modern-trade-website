@@ -1,4 +1,14 @@
+import Link from 'next/link';
+import { isBrowseOnly } from '@/lib/publicLaunch';
+
 export default function ServicesPage() {
+  if (isBrowseOnly()) return <div className="shell page max-w-3xl">
+    <p className="eyebrow">PASALHO SERVICES</p>
+    <h1 className="text-4xl font-bold">Preparing to open in Birendranagar</h1>
+    <p className="mt-4 text-lg text-slate-700">Store location, operating hours, pickup, and delivery areas have not been confirmed. Website checkout and online payments are not open.</p>
+    <p className="mt-4 text-slate-700">Browse our published catalogue and prepare a manual WhatsApp request. PASALHO will confirm stock, final price, fulfilment, and acceptance.</p>
+    <div className="mt-7 flex flex-wrap gap-3"><Link className="primary-btn" href="/shop">Browse products</Link><Link className="secondary-btn" href="/contact">Contact PASALHO</Link></div>
+  </div>;
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">

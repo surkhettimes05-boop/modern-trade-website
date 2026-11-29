@@ -2,8 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image'; import Link from 'next/link';
-import { ChevronDown, Heart, MapPin, Menu, MessageCircle, Minus, Plus, Search, ShoppingCart, Star, X } from 'lucide-react';
-import { Campaign, formatPrice, mapCategory, mapProduct, Offer, Product, searchProducts, StorefrontCategory, Store, slugify } from '@/lib/catalog';
+import { ChevronDown, Heart, Home, MapPin, Menu, MessageCircle, Minus, Plus, Search, ShoppingCart, Star, Users, X } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { FOUNDING_FORM_URL } from '@/lib/founding';
+import { Campaign, formatPrice, isUnavailable, mapCategory, mapProduct, Offer, Product, searchProducts, StorefrontCategory, Store, slugify } from '@/lib/catalog';
 import { resilientFetch } from '@/lib/resilientFetch';
 
 type CartItem = { product: Product; qty: number };
@@ -204,11 +206,11 @@ export function ProductCard({ product, compact = false }: { product: Product; co
   const eligible = membership?.status === 'ACTIVE' && Boolean(membership.tier_key) && price && Number(price.appliedUnitPrice) < Number(price.regularUnitPrice);
   const save = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
   return <article className={`product-card ${compact ? 'compact' : ''}`}>
-    <div className="product-image"><Link href={`/product/${product.slug}`}><Image src={product.image} fill sizes="(max-width: 600px) 70vw, 260px" alt={product.image === '/placeholder-product.svg' ? 'Product photo pending' : product.name} /></Link>{!browseOnly && save ? <span className="deal-badge">Save {save}%</span> : null}{!browseOnly && <button className="wish" aria-label={`Wishlist ${product.name}`}><Heart size={19} /></button>}</div>
+    <div className="product-image"><Link href={`/product/${product.slug}`}><Image src={product.image} fill sizes="(max-width: 600px) 70vw, 260px" alt={product.imageIllustrative ? `Illustrative ingredient photo for ${product.name}` : product.image === '/placeholder-product.svg' ? 'Product photo pending' : product.name} /></Link>{product.imageIllustrative && <span className="illustrative-badge">Illustrative photo</span>}{!browseOnly && save ? <span className="deal-badge">Save {save}%</span> : null}{!browseOnly && <button className="wish" aria-label={`Wishlist ${product.name}`}><Heart size={19} /></button>}</div>
     <div className="product-copy"><span className="brand">{product.brand}</span><Link href={`/product/${product.slug}`}><h3>{product.name}</h3></Link>{!browseOnly && <div className="rating"><Star size={14} fill="currentColor" /> {product.rating || '—'} <span>({product.reviews})</span></div>}
       <div className="price-row"><div><strong>{eligible ? formatPrice(Number(price.appliedUnitPrice)) : formatPrice(product.price)}</strong>{eligible ? <><del>{formatPrice(Number(price.regularUnitPrice))}</del><small className="block text-emerald-800">{membership.tier_key === 'FOUNDING_1000' ? 'Founding 1,000 price' : 'Member price'} · Save {formatPrice(Number(price.savingPerUnit))}</small>{price.promotionSnapshot && <small className="block text-slate-500">{price.promotionSnapshot.name}</small>}</> : !browseOnly && product.originalPrice ? <del>{formatPrice(product.originalPrice)}</del> : null}</div></div>
       <p className="stock">{browseOnly ? 'Indicative price · Stock not yet confirmed' : `● ${product.availability}`}</p>
-      <button className="add-btn" onClick={() => add(product)} disabled={!browseOnly && product.availability.toLowerCase().includes('out of')}>{browseOnly && !webCheckoutEnabled ? 'Add to WhatsApp request' : <><Plus size={18} /> Add to cart</>}</button>
+      <button className="add-btn" onClick={() => add(product)} disabled={isUnavailable(product)}>{isUnavailable(product) ? 'Currently unavailable' : browseOnly && !webCheckoutEnabled ? 'Add to WhatsApp request' : <><Plus size={18} /> Add to cart</>}</button>
     </div>
   </article>;
 }
@@ -224,8 +226,9 @@ function CartDrawer() {
   useEffect(() => {
     if (!drawer) return;
     const previousFocus = document.activeElement as HTMLElement | null;
-    const background = [document.querySelector('header.site-header'), document.querySelector('main'), document.querySelector('footer')].filter((element): element is HTMLElement => element instanceof HTMLElement);
-    background.forEach((element) => element.setAttribute('inert', ''));
+    const background = Array.from(document.querySelectorAll<HTMLElement>('.utility, header.site-header, main, footer, .mobile-nav, .whatsapp-enquiry'));
+    const priorInert = background.map((element) => element.inert);
+    background.forEach((element) => { element.inert = true; });
     const priorOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
@@ -252,7 +255,7 @@ function CartDrawer() {
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      background.forEach((element) => element.removeAttribute('inert'));
+      background.forEach((element, index) => { element.inert = priorInert[index]; });
       document.body.style.overflow = priorOverflow;
       previousFocus?.focus();
     };
@@ -261,5 +264,16 @@ function CartDrawer() {
   if (!drawer) return null;
   return <><button className="drawer-backdrop" onClick={() => setDrawer(false)} aria-label="Close cart" /><aside className="cart-drawer open" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" ref={dialogRef}><header><div><p className="eyebrow">Your basket</p><h2 id="cart-drawer-title">Cart ({items.length})</h2></div><button onClick={() => setDrawer(false)} aria-label="Close" ref={closeRef}><X /></button></header>{items.length ? <><div className="drawer-items">{items.map((item) => { const line = item.product.sku ? quoteLines.get(item.product.sku) : undefined; return <div className="drawer-item" key={item.product.id}><Image src={item.product.image} width={80} height={80} alt="" /><div><b>{item.product.name}</b><strong>{line ? formatPrice(Number(line.lineTotal)) : authenticated === false ? formatPrice(item.product.price * item.qty) : pricingBusy ? 'Updating price…' : 'Price unavailable'}</strong>{line && <small className="block text-slate-500">Regular {formatPrice(Number(line.regularUnitPrice))} · Applied {formatPrice(Number(line.appliedUnitPrice))}</small>}<Quantity id={item.product.id} qty={item.qty} /></div></div>; })}</div><div className="drawer-summary"><p><span>{browseOnly && !webCheckoutEnabled ? 'Estimated subtotal' : 'Payable'}</span><strong>{pricingBusy ? 'Updating price…' : pricingQuote || authenticated === false ? formatPrice(subtotal) : 'Price unavailable'}</strong></p>{pricingQuote && Number(pricingQuote.discountTotal) > 0 && <p className="text-sm text-emerald-800">Savings{pricingQuote.campaignPromotion ? ` · ${pricingQuote.campaignPromotion.name}` : ''} {formatPrice(Number(pricingQuote.discountTotal))}</p>}{pricingError && <p role="alert" className="text-sm text-red-700">{pricingError}</p>}<Link href="/cart" onClick={() => setDrawer(false)} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#168b52] px-5 py-3 font-bold text-white"><ShoppingCart size={19} /> {browseOnly && !webCheckoutEnabled ? 'Review request' : 'Review cart & checkout'}</Link><Link href="/whatsapp-order" onClick={() => setDrawer(false)} className="mt-3 flex items-center justify-center gap-2 text-center text-sm font-bold text-emerald-800"><MessageCircle size={17} /> {browseOnly && !webCheckoutEnabled ? 'Prepare WhatsApp request' : 'Order through WhatsApp'}</Link>{browseOnly && !webCheckoutEnabled && <small className="mt-2 block text-slate-600">The store confirms stock, price, and delivery before accepting.</small>}</div></> : <div className="empty-cart"><ShoppingCart size={48} /><h3>Your cart is ready for good things</h3><button className="primary-btn" onClick={() => setDrawer(false)}>Start shopping</button></div>}</aside></>;
 }
-export function MobileNav() { const { items, setDrawer, browseOnly } = useShop(); return <nav className="mobile-nav"><Link href="/">⌂<span>Home</span></Link><Link href="/shop"><Menu /><span>Categories</span></Link><button onClick={() => document.querySelector<HTMLInputElement>('.search-box input')?.focus()}><Search /><span>Search</span></button>{!browseOnly && <Link href="/account"><Heart /><span>Wishlist</span></Link>}<button onClick={() => setDrawer(true)}><ShoppingCart /><span>Cart {items.length ? `(${items.length})` : ''}</span></button></nav>; }
+export function MobileNav() {
+  const { items } = useShop();
+  const pathname = usePathname();
+  const count = items.reduce((total, item) => total + item.qty, 0);
+  const browsing = /^\/(?:shop|category|product|products)(?:\/|$)/.test(pathname);
+  return <nav className="mobile-nav" aria-label="Mobile bottom navigation">
+    <Link href="/" aria-current={pathname === '/' ? 'page' : undefined}><Home aria-hidden="true" /><span>Home</span></Link>
+    <Link href="/shop" aria-current={browsing ? 'page' : undefined}><Menu aria-hidden="true" /><span>Browse</span></Link>
+    <a href={FOUNDING_FORM_URL} target="_blank" rel="noopener noreferrer" aria-label="Join Founding 1000 through the official registration form"><Users aria-hidden="true" /><span>Join</span></a>
+    <Link href="/cart" aria-current={pathname === '/cart' ? 'page' : undefined} aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}><ShoppingCart aria-hidden="true" /><span>Cart{count ? ` (${count})` : ''}</span></Link>
+  </nav>;
+}
 export function LocationPicker() { const { stores, selectedStore, setSelectedStore } = useShop(); return <label className="location-picker"><MapPin /><span><small>Showing availability near</small><select value={selectedStore?.id || ''} onChange={(e) => { const store = stores.find((s) => s.id === e.target.value); if (store) setSelectedStore(store); }} aria-label="Choose store"><option value="">Select a store</option>{stores.map((store) => <option key={store.id} value={store.id} disabled={store.is_temporarily_closed}>{store.name}{store.is_temporarily_closed ? ' — temporarily closed' : ''}</option>)}</select></span><ChevronDown /></label>; }

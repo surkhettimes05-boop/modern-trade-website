@@ -1,7 +1,7 @@
-// Public production can opt into the narrowly scoped COD checkout pilot while
-// keeping unrelated customer features behind their existing launch gates.
+// Vercel preview and production use the same public launch gates so a preview
+// represents the customer experience that would ship to production.
 export function isBrowseOnly(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.VERCEL_ENV === 'production' || env.PASALHO_BROWSE_ONLY === 'true';
+  return env.VERCEL_ENV === 'production' || env.VERCEL_ENV === 'preview' || env.PASALHO_BROWSE_ONLY === 'true';
 }
 
 export function isWebsiteCheckoutEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -20,6 +20,7 @@ export function isClosedCustomerRoute(
   pathname: string,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
+  if (pathname === '/founders') return false;
   if (isWebsiteCheckoutEnabled(env) && /^\/(?:checkout|account)(?:\/|$)/.test(pathname)) return false;
   if (isMembershipPortalEnabled(env) && /^\/membership(?:\/|$)/.test(pathname)) return false;
   if (isCreatorPortalEnabled(env) && /^\/creator(?:\/|$)/.test(pathname)) return false;

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { CatalogGrid } from '@/components/CatalogClient';
+import { CatalogGrid, CategoryFallback } from '@/components/CatalogClient';
 import JsonLd from '@/components/JsonLd';
 
 import { absoluteUrl, breadcrumbSchema, buildMetadata } from '@/lib/seo';
@@ -21,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CategoryPage({ params }: Props) {
   const { slug } = await params;
   const category = await getCategoryBySlug(slug);
-  if (!category) notFound();
+  if (!category) return <CategoryFallback slug={slug} />;
   const { products } = await getCatalog();
   const list = products.filter((product) => product.categoryId === category.id || product.category.toLowerCase() === category.name.toLowerCase());
   const url = absoluteUrl(`/category/${category.slug}`);

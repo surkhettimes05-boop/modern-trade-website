@@ -3,12 +3,12 @@ import type { Metadata } from 'next';
 export const SITE = {
   name: 'Pasalho',
   legalName: 'Pasalho',
-  description: 'Shop groceries and everyday essentials with Pasalho in Birendranagar, Surkhet. Check live store availability, NPR pricing, delivery and pickup options.',
+  description: 'Browse groceries and everyday essentials with Pasalho in Birendranagar, Surkhet. Prepare a WhatsApp order request; our team confirms stock, final price and delivery.',
   locale: 'en_NP',
   language: 'en-NP',
   country: 'NP',
   currency: 'NPR',
-  url: (process.env.NEXT_PUBLIC_SITE_URL || 'https://pasalho.com').replace(/\/$/, ''),
+  url: (process.env.NEXT_PUBLIC_SITE_URL || 'https://modern-trade-website-vwqm-nine.vercel.app').replace(/\/$/, ''),
 } as const;
 
 export function absoluteUrl(path = '/') {
