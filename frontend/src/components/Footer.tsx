@@ -17,6 +17,7 @@ const cols: Record<string, FooterLink[]> = {
   'About Pasalho': [
     { label: 'Our story', href: '/about' }, { label: 'Sustainability', href: '/about' },
     { label: 'Quality promise', href: '/about' }, { label: 'Our community', href: '/about' },
+    { label: 'Founding 1,000', href: '/founders' },
   ],
   Corporate: [
     { label: 'Investors', href: '/about' }, { label: 'Newsroom', href: '/about' },
@@ -52,6 +53,7 @@ const previewCols: Record<string, FooterLink[]> = {
   ],
   'About PASALHO': [
     { label: 'Our story', href: '/about' },
+    { label: 'Founding 1,000', href: '/founders' },
     { label: 'Privacy', href: '/privacy' },
     { label: 'Terms', href: '/terms' },
   ],

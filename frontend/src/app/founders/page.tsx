@@ -4,7 +4,7 @@ import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
   title: "Founding 1,000",
-  description: "Join Pasalho's first 1,000 customers in Birendranagar and get early access to opening benefits.",
+  description: "Register your interest in PASALHO's Founding 1,000 opening community through the official form. Submission is subject to review.",
   path: "/founders",
 });
 

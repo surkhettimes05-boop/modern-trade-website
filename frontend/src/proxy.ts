@@ -8,7 +8,7 @@ export function proxy(request: NextRequest) {
   if (shouldBlockBrowseOnlyMutation(request.nextUrl.pathname, request.method)) {
     return NextResponse.json({
       code: 'CATALOG_ONLY',
-      error: 'PASALHO is currently browse-only; orders and registration are closed',
+      error: 'Website checkout and customer account changes are currently unavailable. You can prepare a WhatsApp order request or register through the Founding 1,000 form.',
     }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 

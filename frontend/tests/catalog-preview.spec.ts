@@ -27,7 +27,7 @@ test.describe('public catalogue preview', () => {
     });
   });
 
-  test('hides unverified campaign, discounts and availability claims', async ({ page }) => {
+  test('hides unverified campaign, discounts and availability claims', async ({ page, isMobile }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Fresh groceries, closer to home.' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'preety swestka offer' })).toHaveCount(0);
@@ -45,6 +45,16 @@ test.describe('public catalogue preview', () => {
     }
     await expect(page.locator('.product-card .deal-badge')).toHaveCount(0);
     await expect(page.locator('.product-card .price-row del')).toHaveCount(0);
+
+    if (isMobile) await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await page.getByPlaceholder('Name, SKU or category').fill('Soybean');
+    await expect(page.locator('.product-card')).toHaveCount(1);
+    await page.getByPlaceholder('Name, SKU or category').fill('No matching product');
+    await expect(page.getByText('No products match these filters.')).toBeVisible();
+    await page.goto('/category/pulses');
+    await expect(page.getByRole('heading', { name: 'Pulses', exact: true })).toBeVisible();
+    await expect(page.locator('.product-card').first()).toBeVisible();
+    await page.goto('/shop');
 
     const productHref = await productCards.first().locator('a').first().getAttribute('href');
     expect(productHref).toMatch(/^\/product\//);
@@ -69,5 +79,58 @@ test.describe('public catalogue preview', () => {
     await expect(page.getByRole('heading', { name: 'Offers are opening later' })).toBeVisible();
     await expect(page.getByText('preety swestka offer')).toHaveCount(0);
     await expect(page.locator('main').getByRole('link', { name: 'Browse published products' })).toBeVisible();
+  });
+
+  test('shows the official Founding 1,000 registration path without login', async ({ page, isMobile }) => {
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Explore Founding 1,000' })).toBeVisible();
+    if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Founding 1,000' }).first()).toBeVisible();
+    await page.goto('/founders');
+    await expect(page.getByRole('heading', { name: 'Join Founding 1,000' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Join Founding 1000' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    await expect(page.getByText(/application, not confirmation of membership/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send OTP' })).toHaveCount(0);
+  });
+
+  test('prepares a guest WhatsApp request and keeps the cart across reloads', async ({ page }) => {
+    await page.goto('/whatsapp-order');
+    await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
+    await page.goto('/shop');
+    await page.locator('.product-card').first().getByRole('button', { name: 'Add to WhatsApp request' }).click();
+    await page.goto('/whatsapp-order');
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Order through WhatsApp' })).toBeVisible();
+    await page.getByLabel('Full name').fill('QA Pasalho Customer');
+    await page.getByLabel('Delivery phone').fill('9412345678');
+    await page.getByLabel('Complete address').fill('Ward 6, Birendranagar, Surkhet');
+    await page.getByRole('button', { name: 'Review WhatsApp message' }).click();
+    await expect(page.locator('main [role="alert"]')).toContainText('valid Nepali mobile number');
+    await page.getByLabel('Delivery phone').fill('9912345678');
+    await page.getByRole('button', { name: 'Review WhatsApp message' }).click();
+    await expect(page.getByRole('heading', { name: 'Ready to open WhatsApp' })).toBeVisible();
+    const href = await page.getByRole('link', { name: /Open WhatsApp/ }).getAttribute('href');
+    expect(href).toMatch(/^https:\/\/wa\.me\/9779822403262\?text=/);
+    const message = new URL(href!).searchParams.get('text') || '';
+    expect(message).toMatch(/WA-\d{6}-[A-F0-9]{6}/);
+    expect(message).toContain('QA Pasalho Customer');
+    expect(message).toContain('9912345678');
+    expect(message).toContain('Soybean');
+    expect(message).toContain('Ward 6, Birendranagar, Surkhet');
+    expect(message).toContain('Please confirm stock, final price, delivery charge');
+    await expect(page.getByText(/must press Send/i)).toBeVisible();
+  });
+
+  test('does not add an unavailable product to a WhatsApp request', async ({ page }) => {
+    await page.route('**/api/public/products**', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{
+        id: 'preview-soybean', name: 'Soybean', sku: 'PUL-015', category_name: 'Pulses',
+        price: 60, availability_status: 'OUT_OF_STOCK',
+      }]) });
+    });
+    await page.goto('/shop');
+    await expect(page.locator('.product-card').first().getByRole('button', { name: 'Currently unavailable' })).toBeDisabled();
+    await page.goto('/whatsapp-order');
+    await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
   });
 });

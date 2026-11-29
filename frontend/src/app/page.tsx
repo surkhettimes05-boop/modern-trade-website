@@ -41,24 +41,24 @@ export default function Home() {
     : 'Choose a nearby PASALHO store to explore groceries, household essentials, and local offers.');
   const tiles = [
     {
-      eyebrow: 'CURRENT OFFER',
-      title: offerCampaign?.title_en || legacyOffer?.title || 'Weekly offers',
-      description: offerCampaign?.description_en || legacyOffer?.description || 'See the latest PASALHO offers and campaign details.',
+      eyebrow: browseOnly ? 'PASALHO COMMUNITY' : 'CURRENT OFFER',
+      title: browseOnly ? 'Founding 1,000' : offerCampaign?.title_en || legacyOffer?.title || 'Weekly offers',
+      description: browseOnly ? 'Register through our official opening community form.' : offerCampaign?.description_en || legacyOffer?.description || 'See the latest PASALHO offers and campaign details.',
       image: offerCampaign?.banner_image_url || offerCampaign?.image_url || legacyOffer?.banner_image_url || legacyOffer?.image_url || fallbackTiles[0],
-      href: '/offers',
+      href: browseOnly ? '/founders' : '/offers',
       tone: 'lime',
     },
     {
       eyebrow: 'FRESH PICKS',
       title: categories[0]?.name || 'Fresh groceries',
-      description: 'Fruit, vegetables, and everyday favourites.',
+      description: categories[0]?.description || 'Explore published groceries and everyday favourites.',
       image: categories[0]?.image || fallbackTiles[1],
       href: categories[0] ? `/category/${categories[0].slug}` : '/shop',
       tone: 'teal',
     },
     {
       eyebrow: 'SHOP THE RANGE',
-      title: categories[1]?.name || 'Pantry essentials',
+      title: categories[1]?.name || 'Browse all products',
       description: 'Stock up on the things your home uses most.',
       image: categories[1]?.image || fallbackTiles[2],
       href: categories[1] ? `/category/${categories[1].slug}` : '/shop',
@@ -67,7 +67,7 @@ export default function Home() {
     {
       eyebrow: 'NEAR YOU',
       title: 'Choose your PASALHO store',
-      description: stores.length ? `${stores.length} local stores to explore.` : 'Find a store serving your area.',
+      description: stores.length === 1 ? 'Explore our Birendranagar store.' : stores.length ? `${stores.length} local stores to explore.` : 'Find a store serving your area.',
       image: 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=720&q=85',
       href: '/stores',
       tone: 'blue',
@@ -90,6 +90,11 @@ export default function Home() {
       </div>
     </section>
 
+    <section className="shell mt-6 rounded-2xl bg-[#123d2b] px-6 py-7 text-white sm:flex sm:items-center sm:justify-between sm:gap-6" aria-labelledby="founding-home-title">
+      <div><p className="text-sm font-bold uppercase tracking-widest text-green-200">PASALHO OPENING COMMUNITY</p><h2 id="founding-home-title" className="mt-2 text-2xl font-bold">Founding 1,000</h2><p className="mt-2 max-w-2xl text-green-50">Register your interest through PASALHO’s official form. Our team will share membership information after reviewing submissions.</p></div>
+      <Link href="/founders" className="mt-5 inline-flex shrink-0 rounded-xl bg-white px-5 py-3 font-bold text-[#123d2b] sm:mt-0">Explore Founding 1,000</Link>
+    </section>
+
     <section className="quick-promos shell" aria-label="Explore PASALHO">
       {tiles.map((tile) => <Link href={tile.href} className={`quick-promo quick-promo-${tile.tone}`} key={`${tile.eyebrow}-${tile.title}`}>
         <Image src={tile.image} alt="" fill unoptimized sizes="(max-width: 700px) 80vw, 25vw" />
@@ -99,7 +104,7 @@ export default function Home() {
     </section>
 
     <div className="quick-service shell">
-      <span><Truck /> Local delivery</span><span><PackageCheck /> Store pickup</span><span><ShieldCheck /> Cash on delivery</span><span><Tags /> Fresh offers</span>
+      {browseOnly ? <><span><Truck /> Delivery confirmed by staff</span><span><PackageCheck /> Stock checked on request</span><span><ShieldCheck /> Pay after confirmation</span><span><Tags /> Founding 1,000 registration</span></> : <><span><Truck /> Local delivery</span><span><PackageCheck /> Store pickup</span><span><ShieldCheck /> Cash on delivery</span><span><Tags /> Fresh offers</span></>}
     </div>
 
     <section className="section shell" id="categories">
@@ -112,7 +117,7 @@ export default function Home() {
 
     {!browseOnly && newArrivals.length > 0 && <section className="section shell"><SectionTitle eyebrow="Freshly added" title="New arrivals" /><div className="product-scroll">{newArrivals.map((product) => <ProductCard product={product} key={product.id} />)}</div></section>}
 
-    {popular.length > 0 && <section className="section near"><div className="shell"><div className="near-head"><SectionTitle eyebrow={browseOnly ? 'Published listings' : 'Popular picks'} title={browseOnly ? 'Popular PASALHO products' : 'Popular right now'} /><LocationPicker /></div><p className="subtle">{browseOnly ? 'Choose a store to see availability near you.' : 'Availability is based on the selected PASALHO store.'}</p><div className="product-scroll">{popular.map((product) => <ProductCard product={product} key={product.id} />)}</div></div></section>}
+    {popular.length > 0 && <section className="section near"><div className="shell"><div className="near-head"><SectionTitle eyebrow={browseOnly ? 'Published listings' : 'Popular picks'} title={browseOnly ? 'Published PASALHO products' : 'Popular right now'} /><LocationPicker /></div><p className="subtle">{browseOnly ? 'Choose a store and ask our team to confirm availability.' : 'Availability is based on the selected PASALHO store.'}</p><div className="product-scroll">{popular.map((product) => <ProductCard product={product} key={product.id} />)}</div></div></section>}
 
     {!browseOnly && <section className="section shell"><SectionTitle eyebrow="Your regulars, ready" title="Everyday essentials" link="Shop all essentials" /><div className="essentials-grid">{products.slice(0, 8).map((product) => <ProductCard compact product={product} key={product.id} />)}</div></section>}
 

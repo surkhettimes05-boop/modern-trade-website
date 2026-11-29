@@ -20,6 +20,10 @@ export type Product = {
   featured?: boolean;
 };
 
+export function isUnavailable(product: Product): boolean {
+  return product.availability.toUpperCase().replaceAll('_', ' ').includes('OUT OF STOCK');
+}
+
 export type StorefrontCategory = { id: string; name: string; slug: string; image?: string; description?: string; skuCount?: number; priority?: 'Core' | 'Standard' | 'Test' };
 
 export function mapCategory(row: Record<string, unknown>): StorefrontCategory {

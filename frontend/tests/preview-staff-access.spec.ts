@@ -20,7 +20,7 @@ test('production preview keeps staff pages reachable without opening customer ro
     expect(isStaffManagementRoute(path)).toBe(false);
   }
 
-  for (const path of ['/cart', '/whatsapp-order']) {
+  for (const path of ['/cart', '/whatsapp-order', '/founders']) {
     expect(isClosedCustomerRoute(path)).toBe(false);
     expect(isStaffManagementRoute(path)).toBe(false);
   }
@@ -47,7 +47,8 @@ test('membership and approved creator portal open only with their production fla
     ...production,
     NEXT_PUBLIC_ENABLE_MEMBERSHIP: 'true',
     NEXT_PUBLIC_ENABLE_CREATOR_PORTAL: 'true',
-  })).toBe(true);
+  })).toBe(false);
+  expect(isClosedCustomerRoute('/founders/claim', production)).toBe(true);
 
   const membership = { ...production, NEXT_PUBLIC_ENABLE_MEMBERSHIP: 'true' };
   expect(isClosedCustomerRoute('/membership', membership)).toBe(false);

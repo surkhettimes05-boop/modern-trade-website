@@ -1,9 +1,10 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Heart, Minus, Plus, ShoppingBag, Truck } from 'lucide-react';
-import { formatPrice, Product } from '@/lib/catalog';
+import { formatPrice, isUnavailable, Product } from '@/lib/catalog';
 import { useShop } from './CommerceClient';
 
 export function ProductGallery({ product }: { product: Product }) {
@@ -40,7 +41,7 @@ export function BuyBox({ product }: { product: Product }) {
   const save = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
   const memberPrice = product.sku ? displayPrices[product.sku] : undefined;
   const memberEligible = membership?.status === 'ACTIVE' && Boolean(membership.tier_key) && memberPrice && Number(memberPrice.appliedUnitPrice) < Number(memberPrice.regularUnitPrice);
-  const unavailable = product.availability.toLowerCase().includes('out of');
+  const unavailable = isUnavailable(product);
   return <div className="buy-box">
     <span className="brand">{product.brand}</span><h1>{product.name}</h1>
     {!browseOnly && <div className="pdp-rating">★ {product.rating || '—'} <a href="#reviews">{product.reviews} reviews</a></div>}
@@ -54,7 +55,7 @@ export function BuyBox({ product }: { product: Product }) {
           <span>{quantity}</span>
           <button aria-label="Increase quantity" onClick={() => setQuantity(quantity + 1)}><Plus /></button>
         </div>
-        <button className="primary-btn" onClick={() => Array.from({ length: quantity }).forEach(() => add(product))}>Add to WhatsApp request</button>
+        <button className="primary-btn" disabled={unavailable} onClick={() => Array.from({ length: quantity }).forEach(() => add(product))}>{unavailable ? 'Currently unavailable' : 'Add to WhatsApp request'}</button>
       </div>
       <p className="safe-copy">This prepares an unconfirmed WhatsApp request. The store must confirm stock, final price, and delivery or pickup before accepting it.</p>
     </> : <>
@@ -62,5 +63,19 @@ export function BuyBox({ product }: { product: Product }) {
       <div className="buy-actions"><div className="quantity standalone"><button aria-label="Decrease quantity" onClick={() => setQuantity(Math.max(1, quantity - 1))}><Minus /></button><span>{quantity}</span><button aria-label="Increase quantity" onClick={() => setQuantity(quantity + 1)}><Plus /></button></div><button className="primary-btn" disabled={unavailable} onClick={() => Array.from({ length: quantity }).forEach(() => add(product))}>Add to cart</button></div>
       <button className="wishlist-btn" aria-label="Save to wishlist"><Heart /> Save to wishlist</button><p className="safe-copy">COD checkout · Store-based fulfilment · Pasalho quality promise</p>
     </>}
+  </div>;
+}
+
+// The client catalogue can recover from a short server fetch failure. Keep its
+// product links usable when the server-rendered catalogue missed that request.
+export function ProductDetailFallback({ slug }: { slug: string }) {
+  const { products, loading, catalogAvailable } = useShop();
+  const product = products.find((item) => item.slug === slug);
+  if (loading) return <div className="shell page"><p>Loading product details…</p></div>;
+  if (!product) return <div className="shell page"><h1>{catalogAvailable ? 'Product not found' : 'Catalogue temporarily unavailable'}</h1><p>Please return to the catalogue and try again.</p><Link href="/shop">Browse products</Link></div>;
+  return <div className="shell page">
+    <nav className="breadcrumbs" aria-label="Breadcrumb"><Link href="/">Home</Link><span>›</span><Link href="/shop">Shop</Link><span>›</span><span aria-current="page">{product.name}</span></nav>
+    <div className="pdp"><ProductGallery product={product} /><BuyBox product={product} /></div>
+    <div className="pdp-info"><section><h2>Product details</h2><p>{product.description || 'Detailed product information is being verified by PASALHO.'}</p></section><section><h2>Specifications</h2>{Object.entries(product.specifications).map(([key, value]) => <p key={key}><span>{key}</span><b>{value}</b></p>)}</section></div>
   </div>;
 }

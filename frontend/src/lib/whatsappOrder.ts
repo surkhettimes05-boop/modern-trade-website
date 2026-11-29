@@ -29,7 +29,7 @@ export type RememberedWhatsAppDetails = {
 
 export const REMEMBERED_DETAILS_KEY = "novamart-whatsapp-details:v1";
 
-const nepaliPhonePattern = /^(?:\+?977[- ]?)?(?:9[678]\d{8})$/;
+const nepaliPhonePattern = /^(?:\+?977[- ]?)?(?:9[6789]\d{8})$/;
 
 export function normalizeNepaliPhone(value: string) {
   return value.replace(/[\s()-]/g, "");
