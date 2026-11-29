@@ -20,6 +20,7 @@ export function isClosedCustomerRoute(
   pathname: string,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
+  if (pathname === '/founders') return false;
   if (isWebsiteCheckoutEnabled(env) && /^\/(?:checkout|account)(?:\/|$)/.test(pathname)) return false;
   if (isMembershipPortalEnabled(env) && /^\/membership(?:\/|$)/.test(pathname)) return false;
   if (isCreatorPortalEnabled(env) && /^\/creator(?:\/|$)/.test(pathname)) return false;
