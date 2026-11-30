@@ -1,5 +1,6 @@
 import Fastify from "fastify";
 import jwt from "@fastify/jwt";
+import bcrypt from "bcrypt";
 import { query } from "../../database/connection.js";
 import { operationsAuthRoutes } from "../operationsAuth.js";
 
@@ -7,6 +8,11 @@ jest.mock("../../database/connection.js", () => ({ query: jest.fn() }));
 jest.mock("bcrypt", () => ({ __esModule: true, default: { compare: jest.fn().mockResolvedValue(true) } }));
 
 describe("operations MFA security", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (query as jest.Mock).mockReset();
+  });
+
   it("counts a missing or invalid MFA code toward the account lock", async () => {
     (query as jest.Mock)
       .mockResolvedValueOnce({
@@ -42,6 +48,26 @@ describe("operations MFA security", () => {
     expect((query as jest.Mock).mock.calls[1][0]).toContain(
       "failed_login_attempts = failed_login_attempts + 1",
     );
+    await app.close();
+  });
+
+  it("checks legacy short passwords as credentials instead of rejecting the request", async () => {
+    (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 0 });
+    (bcrypt.compare as jest.Mock).mockResolvedValueOnce(false);
+    const app = Fastify();
+    await app.register(jwt, {
+      secret: "operations-auth-test-secret-with-sufficient-length",
+    });
+    await app.register(operationsAuthRoutes);
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/login",
+      payload: { username: "admin", password: "seven77" },
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(bcrypt.compare).toHaveBeenCalled();
     await app.close();
   });
 });

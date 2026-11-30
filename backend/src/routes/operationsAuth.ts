@@ -82,7 +82,8 @@ export async function operationsAuthRoutes(fastify: FastifyInstance) {
         .object({
           secret: z.string().regex(/^[A-Z2-7]{32}$/),
           code: z.string().regex(/^\d{6}$/),
-          password: z.string().min(8).max(200),
+          // This checks an existing password; length policy belongs to password creation.
+          password: z.string().min(1).max(200),
         })
         .parse(request.body);
       const user = request.user as { id: string; mfaEnabled: boolean };
@@ -130,7 +131,7 @@ export async function operationsAuthRoutes(fastify: FastifyInstance) {
       const { username, password, mfa_code } = z
         .object({
           username: z.string().min(1).max(100),
-          password: z.string().min(8).max(200),
+          password: z.string().min(1).max(200),
           mfa_code: z
             .string()
             .regex(/^\d{6}$/)

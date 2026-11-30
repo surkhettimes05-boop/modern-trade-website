@@ -28,7 +28,17 @@ export default function StaffLoginPage() {
       const result = contentType.includes("application/json")
         ? await response.json()
         : { error: "The Pasalho server is unavailable. Please try again." };
-      if (!response.ok) throw new Error(result.error || "Login failed");
+      if (!response.ok) {
+        const message =
+          result.code === "MFA_REQUIRED"
+            ? "Enter the current six-digit code from your authenticator app."
+            : typeof result.error === "string"
+              ? result.error
+              : typeof result.message === "string"
+                ? result.message
+                : "Sign in failed. Check your details and try again.";
+        throw new Error(message);
+      }
       const requested = new URLSearchParams(window.location.search).get("next");
       const destination =
         requested && requested.startsWith("/") && !requested.startsWith("//")
@@ -77,7 +87,6 @@ export default function StaffLoginPage() {
               type="password"
               autoComplete="current-password"
               required
-              minLength={8}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             />
           </label>
@@ -91,6 +100,9 @@ export default function StaffLoginPage() {
               maxLength={6}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             />
+            <span className="mt-1 block text-xs font-normal text-slate-500">
+              Required on every sign-in after you set up an authenticator.
+            </span>
           </label>
           {error && (
             <p
