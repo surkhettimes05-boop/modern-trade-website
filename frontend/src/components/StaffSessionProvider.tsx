@@ -35,6 +35,7 @@ export type StaffSession = {
     timezone: string;
   } | null;
   featureFlags?: Record<string, boolean>;
+  mfa?: { enabled: boolean; verified: boolean };
 };
 
 type SessionContextValue = {

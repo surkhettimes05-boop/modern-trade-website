@@ -3,25 +3,124 @@ import { z } from "zod";
 import { query } from "../database/connection.js";
 import crypto from "node:crypto";
 import bcrypt from "bcrypt";
+import { authenticateStaff } from "../middleware/authentication.js";
 import {
   createStaffSession,
   newCsrfToken,
   revokeStaffSession,
   STAFF_SESSION_TTL_SECONDS,
 } from "../services/staffSessionService.js";
-import { CSRF_COOKIE } from "../utils/csrf.js";
+import { CSRF_COOKIE, csrfMatches } from "../utils/csrf.js";
 import { hashSessionToken } from "../utils/sessionToken.js";
-import { verifyTotp } from "../utils/totp.js";
+import { encryptMfaSecret, verifyTotp } from "../utils/totp.js";
 import { recordSecurityEvent } from "../services/securityEventService.js";
 
 // Used when a username is absent so password verification has comparable cost.
 const DUMMY_PASSWORD_HASH =
   "$2b$12$xivHf6wb78nEE2SHJHHUQeJHAbFq4JYxoOrAYVg6q6PHfwV2oWKky";
 
+function newMfaSecret(): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bytes = crypto.randomBytes(20);
+  let bits = 0;
+  let value = 0;
+  let secret = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      secret += alphabet[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+    value &= (1 << bits) - 1;
+  }
+  return secret;
+}
+
 export async function operationsAuthRoutes(fastify: FastifyInstance) {
   fastify.addHook("onSend", async (_request, reply) => {
     reply.header("cache-control", "private, no-store");
   });
+
+  const requireMfaSetupSession = async (
+    request: Parameters<typeof authenticateStaff>[0],
+    reply: Parameters<typeof authenticateStaff>[1],
+  ) => {
+    await authenticateStaff(request, reply);
+    if (reply.sent) return;
+    if (!csrfMatches(request)) {
+      return reply.status(403).send({
+        error: "CSRF validation failed",
+        code: "CSRF_INVALID",
+      });
+    }
+  };
+
+  fastify.post(
+    "/mfa/setup",
+    {
+      preHandler: requireMfaSetupSession,
+      config: { rateLimit: { max: 5, timeWindow: "15 minutes" } },
+    },
+    async (request, reply) => {
+      const user = request.user as { mfaEnabled: boolean };
+      if (user.mfaEnabled) {
+        return reply.status(409).send({ error: "MFA is already enabled" });
+      }
+      return reply.send({ secret: newMfaSecret() });
+    },
+  );
+
+  fastify.post(
+    "/mfa/confirm",
+    {
+      preHandler: requireMfaSetupSession,
+      config: { rateLimit: { max: 5, timeWindow: "15 minutes" } },
+    },
+    async (request, reply) => {
+      const { secret, code, password } = z
+        .object({
+          secret: z.string().regex(/^[A-Z2-7]{32}$/),
+          code: z.string().regex(/^\d{6}$/),
+          password: z.string().min(8).max(200),
+        })
+        .parse(request.body);
+      const user = request.user as { id: string; mfaEnabled: boolean };
+      if (user.mfaEnabled) {
+        return reply.status(409).send({ error: "MFA is already enabled" });
+      }
+      const result = await query(
+        "SELECT password_hash FROM staff WHERE id = $1 AND status = 'ACTIVE' AND mfa_enabled = FALSE",
+        [user.id],
+      );
+      const validPassword = await bcrypt.compare(
+        password,
+        result.rows[0]?.password_hash || DUMMY_PASSWORD_HASH,
+      );
+      if (!validPassword || !verifyTotp(secret, code)) {
+        await recordSecurityEvent(request, {
+          eventType: "STAFF_MFA_ENROLLMENT_FAILURE",
+          entityType: "staff_authentication",
+          actorId: user.id,
+        });
+        return reply.status(403).send({ error: "Invalid password or authenticator code" });
+      }
+      const updated = await query(
+        `UPDATE staff SET mfa_enabled = TRUE, mfa_secret = $2, updated_at = NOW()
+         WHERE id = $1 AND status = 'ACTIVE' AND mfa_enabled = FALSE RETURNING id`,
+        [user.id, encryptMfaSecret(secret)],
+      );
+      if (!updated.rowCount) {
+        return reply.status(409).send({ error: "MFA is already enabled" });
+      }
+      await recordSecurityEvent(request, {
+        eventType: "STAFF_MFA_ENROLLED",
+        entityType: "staff_authentication",
+        actorId: user.id,
+      });
+      return reply.send({ enabled: true, signInAgain: true });
+    },
+  );
   fastify.post(
     "/login",
     {

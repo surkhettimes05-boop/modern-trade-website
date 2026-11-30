@@ -9,6 +9,7 @@ const session = {
     staffNumber: "ST-001",
   },
   role: { key: "store_manager", name: "Store manager", level: 3 },
+  mfa: { enabled: false, verified: false },
   capabilities: [
     "dashboard.read",
     "catalog.read",
@@ -261,6 +262,7 @@ test.describe("admin workspace", () => {
     await mockAdmin(page, {
       ...session,
       capabilities: [...session.capabilities, "system.manage"],
+      mfa: { enabled: true, verified: true },
     });
     await page.context().addCookies([{
       name: "csrf_token",
@@ -303,5 +305,43 @@ test.describe("admin workspace", () => {
     expect(submitted).toMatchObject({ display_name: "Maya Creator", contact_email: "maya@example.com" });
     await expect(page.getByRole("link", { name: "creator sign-in page" })).toHaveAttribute("href", "/creator");
     await expect(page.getByRole("textbox", { name: "Verified Google email" })).toHaveValue("maya@example.com");
+  });
+
+  test("guides an unverified admin through authenticator setup", async ({ page }) => {
+    await mockAdmin(page, {
+      ...session,
+      capabilities: [...session.capabilities, "system.manage", "settings.manage"],
+    });
+    await page.context().addCookies([{
+      name: "csrf_token",
+      value: "mfa-test-csrf",
+      url: "http://127.0.0.1:3032",
+    }]);
+    await page.route("**/api/operations-auth/mfa/setup", (route) => {
+      expect(route.request().headers()["x-csrf-token"]).toBe("mfa-test-csrf");
+      return route.fulfill({ json: { secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567" } });
+    });
+    let submitted: Record<string, unknown> | null = null;
+    await page.route("**/api/operations-auth/mfa/confirm", (route) => {
+      submitted = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { enabled: true, signInAgain: true } });
+    });
+    await page.route("**/api/operations-auth/logout", (route) => route.fulfill({ json: { success: true } }));
+
+    await page.goto("/admin/marketing/creators");
+    await expect(page.getByRole("link", { name: "Set up authenticator in Settings" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add creator" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Set up authenticator in Settings" }).click();
+    await page.getByRole("button", { name: "Set up authenticator" }).click();
+    await expect(page.getByText("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")).toBeVisible();
+    await page.getByRole("textbox", { name: "Six-digit code from the app" }).fill("123456");
+    await page.getByLabel("Your staff password").fill("secure-password");
+    await page.getByRole("button", { name: "Verify and finish setup" }).click();
+    await expect(page).toHaveURL(/\/staff-login\?next=/, { timeout: 20_000 });
+    expect(submitted).toMatchObject({
+      secret: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      code: "123456",
+      password: "secure-password",
+    });
   });
 });
