@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { resilientFetch } from '@/lib/resilientFetch';
+import { apiErrorMessage } from '@/lib/apiErrorMessage';
 
 type Eligible = { creator_id: string; display_name: string; creator_code: string; approved_balance_npr: string; approved_purchase_events: number };
 type Settlement = { id: string; creator_id: string; display_name: string; creator_code: string; amount_npr: string; payment_method: string; payment_reference: string; note: string | null; created_by: string; settled_at: string };
@@ -20,7 +21,7 @@ export function CreatorManualPayouts() {
   const load = useCallback(async () => {
     const response = await resilientFetch('/api/creator-payouts', { credentials: 'include', cache: 'no-store' });
     const body = await response.json() as Payload & { error?: string };
-    if (!response.ok) throw new Error(body.error || 'Unable to load creator payouts');
+    if (!response.ok) throw new Error(apiErrorMessage(body, 'Unable to load creator payouts'));
     setData(body);
   }, []);
 
@@ -51,7 +52,7 @@ export function CreatorManualPayouts() {
         }),
       });
       const body = await response.json() as { error?: string; payout?: Settlement };
-      if (!response.ok) throw new Error(body.error || 'Unable to record payout');
+      if (!response.ok) throw new Error(apiErrorMessage(body, 'Unable to record payout'));
       setNotice(`Recorded ${money(body.payout?.amount_npr || creator.approved_balance_npr)} settlement for ${creator.display_name}.`);
       setRefs((current) => ({ ...current, [creator.creator_id]: '' }));
       await load();

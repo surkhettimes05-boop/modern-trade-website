@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { resilientFetch } from '@/lib/resilientFetch';
+import { apiErrorMessage } from '@/lib/apiErrorMessage';
 
 type CreatorAnalytics = {
   period: { from: string; to: string };
@@ -42,7 +43,7 @@ export function CreatorAnalyticsDashboard() {
     const query = new URLSearchParams({ from, to });
     const response = await resilientFetch(`/api/creator-analytics?${query.toString()}`, { credentials: 'include', cache: 'no-store' });
     const body = await response.json() as CreatorAnalytics & { error?: string };
-    if (!response.ok) throw new Error(body.error || 'Unable to load creator analytics');
+    if (!response.ok) throw new Error(apiErrorMessage(body, 'Unable to load creator analytics'));
     return body;
   }, [from, to]);
 
