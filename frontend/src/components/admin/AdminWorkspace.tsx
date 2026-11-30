@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -47,6 +48,8 @@ import {
 import { CategoryEditButton } from "@/components/admin/CategoryCatalogTools";
 import { OpeningStockButton } from "@/components/admin/OpeningStockTools";
 import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
+
+const CreatorAdminWorkbench = dynamic(() => import("@/components/admin/AdminWorkbench").then((module) => module.AdminWorkbench));
 
 type FormField = {
   name: string;
@@ -1681,6 +1684,8 @@ export function AdminWorkspace() {
     return hasCapability("settings.manage") ? <SettingsPage /> : <Forbidden />;
   if (key === "content/campaigns")
     return hasCapability("content.read") ? <CampaignsPage /> : <Forbidden />;
+  if (key === "marketing/creators")
+    return hasCapability("system.manage") ? <CreatorAdminWorkbench /> : <Forbidden />;
   const direct = resources[key];
   if (direct)
     return hasCapability(direct.capability) ? (
