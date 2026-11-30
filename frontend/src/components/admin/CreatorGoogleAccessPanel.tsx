@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { resilientFetch } from "@/lib/resilientFetch";
+import { apiErrorMessage } from "@/lib/apiErrorMessage";
 
 type CreatorAccess = {
   id: string;
@@ -26,7 +27,7 @@ export function CreatorGoogleAccessPanel() {
   async function load() {
     const response = await resilientFetch("/api/creators", { credentials: "include", cache: "no-store" });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || "Could not load creators.");
+    if (!response.ok) throw new Error(apiErrorMessage(body, "Could not load creators."));
     const items = Array.isArray(body.items) ? body.items as CreatorAccess[] : [];
     setCreators(items);
     setDrafts(Object.fromEntries(items.map((creator) => [creator.id, creator.contact_email || ""])));
@@ -48,7 +49,7 @@ export function CreatorGoogleAccessPanel() {
         body: JSON.stringify({ contact_email: email }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || "Could not update creator email.");
+      if (!response.ok) throw new Error(apiErrorMessage(body, "Could not update creator email."));
       setNotice(`Google sign-in email saved for ${creator.display_name}.`);
       await load();
     } catch (cause) {

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useStaffSession } from '@/components/StaffSessionProvider';
 import { MARKET } from '@/lib/market';
 import { resilientFetch } from '@/lib/resilientFetch';
+import { apiErrorMessage } from '@/lib/apiErrorMessage';
 import { CreatorAnalyticsDashboard } from '@/components/admin/CreatorAnalyticsDashboard';
 import { CreatorManualPayouts } from '@/components/admin/CreatorManualPayouts';
 import { CreatorGoogleAccessPanel } from '@/components/admin/CreatorGoogleAccessPanel';
@@ -56,7 +57,7 @@ export function AdminWorkbench() {
     try {
       const response = await resilientFetch(resource.endpoint, { credentials: 'include', cache: 'no-store' });
       const body = await response.json() as RecordValue | RecordValue[];
-      if (!response.ok) throw new Error(String((body as RecordValue).error || 'Unable to load data'));
+      if (!response.ok) throw new Error(apiErrorMessage(body, 'Unable to load data'));
       if (key === 'dashboard') setDashboard(body as RecordValue);
       else setRecords(Array.isArray(body) ? body : Array.isArray((body as RecordValue).items) ? (body as RecordValue).items as RecordValue[] : [body]);
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : 'Unable to load data'); }
@@ -84,7 +85,7 @@ export function AdminWorkbench() {
     try {
       const response = await resilientFetch(resource.endpoint, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify(payload) });
       const body = await response.json() as RecordValue;
-      if (!response.ok) throw new Error(String(body.error || 'Create failed'));
+      if (!response.ok) throw new Error(apiErrorMessage(body, 'Create failed'));
       setNotice(key === 'marketing/creators' ? 'Creator added. Share the creator sign-in link below with them.' : `${resource.title.slice(0, -1)} created successfully.`);
       formElement.reset();
       await load();
