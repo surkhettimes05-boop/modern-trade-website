@@ -47,8 +47,10 @@ export function AdminWorkbench() {
   const [notice, setNotice] = useState('');
   const [creatorRevision, setCreatorRevision] = useState(0);
   const [creating, setCreating] = useState(false);
+  const creatorNeedsMfa = key === 'marketing/creators' && (!session?.mfa?.enabled || !session.mfa.verified);
 
   const load = useCallback(async () => {
+    if (creatorNeedsMfa) { setLoading(false); return; }
     if (!resource.endpoint) { setLoading(false); return; }
     setLoading(true); setError('');
     try {
@@ -59,7 +61,7 @@ export function AdminWorkbench() {
       else setRecords(Array.isArray(body) ? body : Array.isArray((body as RecordValue).items) ? (body as RecordValue).items as RecordValue[] : [body]);
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : 'Unable to load data'); }
     finally { setLoading(false); }
-  }, [key, resource.endpoint]);
+  }, [creatorNeedsMfa, key, resource.endpoint]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void load(); }, 0);
@@ -95,6 +97,12 @@ export function AdminWorkbench() {
   }
 
   if (resource.capability && !hasCapability(resource.capability)) return <div className="rounded-xl border border-red-200 bg-red-50 p-8"><h1 className="text-xl font-semibold text-red-900">Forbidden</h1><p className="mt-2 text-sm text-red-700">Your role does not include {resource.capability}.</p><Link className="mt-4 inline-block text-sm font-semibold text-red-900 underline" href="/admin/dashboard">Return to dashboard</Link></div>;
+
+  if (creatorNeedsMfa) return <section className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-950">
+    <h1 className="text-2xl font-bold">Creator Programme</h1>
+    <p className="mt-3 text-sm">Your admin account needs authenticator verification before you can invite creators.</p>
+    <Link className="mt-4 inline-block rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white" href={session?.mfa?.enabled ? '/staff-login?next=%2Fadmin%2Fmarketing%2Fcreators' : '/admin/settings'}>{session?.mfa?.enabled ? 'Sign in again with an authenticator code' : 'Set up authenticator in Settings'}</Link>
+  </section>;
 
   return <section className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-medium text-blue-600">Pasalho ADMIN</p><h1 className="mt-1 text-3xl font-bold text-gray-950">{resource.title}</h1><p className="mt-2 text-sm text-gray-600">{session?.organization?.name || `${MARKET.countryName} organization`} · {session?.organization?.currencyCode || MARKET.currencyCode} · {session?.organization?.locale || MARKET.locale}</p></div><Link href="/admin/dashboard" className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50">Dashboard</Link></div>

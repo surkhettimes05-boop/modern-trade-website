@@ -48,6 +48,7 @@ import {
 import { CategoryEditButton } from "@/components/admin/CategoryCatalogTools";
 import { OpeningStockButton } from "@/components/admin/OpeningStockTools";
 import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
+import { StaffMfaSetup } from "@/components/admin/StaffMfaSetup";
 
 const CreatorAdminWorkbench = dynamic(() => import("@/components/admin/AdminWorkbench").then((module) => module.AdminWorkbench));
 
@@ -1664,6 +1665,7 @@ function SettingsPage() {
           </div>
         ))}
       </div>
+      <StaffMfaSetup />
       <CheckoutControlPanel />
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
         Environment variables, database credentials, signing secrets, and
