@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { FirebaseGoogleSignInButton } from "@/components/GoogleSignInButton";
+import { creatorReferralUrl } from "@/lib/creatorReferralUrl";
 
 type Creator = { id: string; code: string; name: string; phone_masked: string; referral_slug: string; referral_url: string };
 type Purchase = { source_system: string; source_transaction_number: string; eligible_spend_npr: string; reward_amount_npr: string; cogs_npr: string | null; cost_status: string; event_status: string; eligible_at: string; available_at: string };
@@ -28,7 +29,8 @@ export default function CreatorPortalPage() {
     ]);
     if (!a.ok || !b.ok) throw new Error("Creator login required.");
     const me = await a.json(); const overview = await b.json();
-    setCreator(me.creator); setData(overview); setStage("dashboard");
+    setCreator({ ...me.creator, referral_url: creatorReferralUrl(me.creator.referral_slug) });
+    setData(overview); setStage("dashboard");
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => { void load().catch(() => undefined); }, 0);
