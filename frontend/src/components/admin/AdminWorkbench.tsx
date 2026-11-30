@@ -7,6 +7,7 @@ import { useStaffSession } from '@/components/StaffSessionProvider';
 import { MARKET } from '@/lib/market';
 import { resilientFetch } from '@/lib/resilientFetch';
 import { apiErrorMessage } from '@/lib/apiErrorMessage';
+import { creatorReferralUrl } from '@/lib/creatorReferralUrl';
 import { CreatorAnalyticsDashboard } from '@/components/admin/CreatorAnalyticsDashboard';
 import { CreatorManualPayouts } from '@/components/admin/CreatorManualPayouts';
 import { CreatorGoogleAccessPanel } from '@/components/admin/CreatorGoogleAccessPanel';
@@ -59,7 +60,13 @@ export function AdminWorkbench() {
       const body = await response.json() as RecordValue | RecordValue[];
       if (!response.ok) throw new Error(apiErrorMessage(body, 'Unable to load data'));
       if (key === 'dashboard') setDashboard(body as RecordValue);
-      else setRecords(Array.isArray(body) ? body : Array.isArray((body as RecordValue).items) ? (body as RecordValue).items as RecordValue[] : [body]);
+      else {
+        const rows = Array.isArray(body) ? body : Array.isArray((body as RecordValue).items) ? (body as RecordValue).items as RecordValue[] : [body];
+        setRecords(key === 'marketing/creators' ? rows.map((row) => ({
+          ...row,
+          referral_url: typeof row.referral_slug === 'string' ? creatorReferralUrl(row.referral_slug) : row.referral_url,
+        })) : rows);
+      }
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : 'Unable to load data'); }
     finally { setLoading(false); }
   }, [creatorNeedsMfa, key, resource.endpoint]);
