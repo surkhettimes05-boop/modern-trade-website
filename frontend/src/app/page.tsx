@@ -40,7 +40,7 @@ function FoundingInvitation() {
       <ul className="my-5 space-y-3 border-t border-gray-200 pt-5 text-left text-base">
         {['Free membership registration', 'Be part of our founding community', 'Receive membership and opening updates'].map(item => <li key={item} className="flex items-start gap-3"><CheckCircle2 aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-[#17613c]" /><span>{item}</span></li>)}
       </ul>
-      <a href="https://tally.so/r/larWB6" onClick={close} className="block rounded-xl bg-[#17613c] px-3 py-4 text-lg font-bold text-white">Join Founding 1000 — FREE</a>
+      <a href="https://tally.so/r/larWB6" onClick={close} className="founding-join block rounded-xl bg-[#17613c] px-3 py-4 text-lg font-bold text-white">Join Founding 1000 — FREE</a>
       <p className="mt-4 text-sm text-gray-600">No payment required · Limited to 1,000 members</p>
       <button type="button" onClick={close} className="mt-3 min-h-11 text-sm text-gray-600 underline">Maybe later</button>
     </dialog>

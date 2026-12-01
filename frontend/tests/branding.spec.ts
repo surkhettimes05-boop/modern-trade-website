@@ -26,6 +26,7 @@ test('PASALHO branding assets and invitation render on desktop and mobile', asyn
   await expect(invitation).toBeVisible({ timeout: 4000 });
   await expect(invitation.locator('.brand-logo-symbol')).toBeVisible();
   await expect(invitation.getByRole('link', { name: 'Join Founding 1000 — FREE' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+  await expect(invitation.getByRole('link', { name: 'Join Founding 1000 — FREE' })).toHaveCSS('color', 'rgb(255, 255, 255)');
   if (testInfo.project.name.startsWith('chromium-')) await page.screenshot({ path: `artifacts/branding-invitation-${testInfo.project.name}.png` });
   await page.keyboard.press('Escape');
   await expect(invitation).toHaveCount(0);

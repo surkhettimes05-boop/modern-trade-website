@@ -140,4 +140,5 @@
 .brand-logo-wordmark{font-size:18px;font-weight:900;letter-spacing:-.045em;color:#103d2b}
 .brand-logo-light .brand-logo-wordmark{color:#fff9e9}
 .mobile-panel-brand{display:inline-flex;width:max-content;align-items:center;padding-bottom:8px;border-bottom:1px solid #d9e5dc}
+.founding-join{color:#fff!important}
 @media(max-width:800px){.brand-logo-wordmark{font-size:16px}}
