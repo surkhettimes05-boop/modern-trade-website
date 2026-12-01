@@ -30,7 +30,7 @@ function FoundingInvitation() {
       if (!element || element.open) return;
       element.showModal();
       try { localStorage.setItem(key, String(Date.now())); } catch { /* Optional storage. */ }
-    }, 4000);
+    }, 1000);
     return () => window.clearTimeout(timer);
   }, []);
   const close = () => dialog.current?.close();
