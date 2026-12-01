@@ -2,10 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image'; import Link from 'next/link';
-import { ChevronDown, Heart, Home, MapPin, Menu, MessageCircle, Minus, Plus, Search, ShoppingCart, Star, X } from 'lucide-react';
+import { ChevronDown, Heart, MapPin, Menu, MessageCircle, Minus, Plus, Search, ShoppingCart, Star, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Campaign, formatPrice, isUnavailable, mapCategory, mapProduct, Offer, Product, searchProducts, StorefrontCategory, Store, slugify } from '@/lib/catalog';
 import { resilientFetch } from '@/lib/resilientFetch';
+import BrandLogo from '@/components/BrandLogo';
 
 type CartItem = { product: Product; qty: number };
 type DisplayPrice = { sku: string; regularUnitPrice: string; appliedUnitPrice: string; savingPerUnit: string; promotionSnapshot: { id: string; name: string; version: number } | null };
@@ -237,7 +238,7 @@ export function MobileNav() {
   const count = items.reduce((total, item) => total + item.qty, 0);
   const browsing = /^\/(?:shop|category|product|products)(?:\/|$)/.test(pathname);
   return <nav className="mobile-nav" aria-label="Mobile bottom navigation">
-    <Link href="/" aria-current={pathname === '/' ? 'page' : undefined}><Home aria-hidden="true" /><span>Home</span></Link>
+    <Link href="/" aria-current={pathname === '/' ? 'page' : undefined}><BrandLogo size={24} wordmark={false} /><span>Home</span></Link>
     <Link href="/shop" aria-current={browsing ? 'page' : undefined}><Menu aria-hidden="true" /><span>Browse</span></Link>
     <Link href="/stores" aria-current={pathname === '/stores' ? 'page' : undefined}><MapPin aria-hidden="true" /><span>Stores</span></Link>
     <Link href="/cart" aria-current={pathname === '/cart' ? 'page' : undefined} aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}><ShoppingCart aria-hidden="true" /><span>Cart{count ? ` (${count})` : ''}</span></Link>

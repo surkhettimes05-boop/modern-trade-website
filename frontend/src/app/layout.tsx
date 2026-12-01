@@ -29,6 +29,11 @@ export const metadata: Metadata = {
   },
   description: SITE.description,
   metadataBase: new URL(SITE.url),
+  icons: {
+    icon: [{ url: "/favicon-32.png", sizes: "32x32", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  manifest: "/manifest.webmanifest",
   alternates: { canonical: absoluteUrl("/") },
   openGraph: {
     title: "Pasalho | Groceries in Birendranagar, Surkhet",
@@ -37,11 +42,13 @@ export const metadata: Metadata = {
     siteName: SITE.name,
     locale: SITE.locale,
     type: "website",
+    images: [{ url: "/pasalho-social.png", width: 1200, height: 630, alt: "PASALHO groceries in Birendranagar" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Pasalho | Groceries in Birendranagar, Surkhet",
     description: SITE.description,
+    images: ["/pasalho-social.png"],
   },
   robots: { index: true, follow: true },
 };
@@ -62,6 +69,7 @@ export default async function RootLayout({
     name: SITE.name,
     legalName: SITE.legalName,
     url: SITE.url,
+    logo: absoluteUrl("/pasalho-logo.png"),
     areaServed: {
       "@type": "City",
       name: "Birendranagar",

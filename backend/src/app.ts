@@ -7,6 +7,7 @@ import jwt from "@fastify/jwt";
 import cookie from "@fastify/cookie";
 
 import { healthRoutes } from "./routes/health.js";
+import { landingRoutes } from "./routes/landing.js";
 import { publicRoutes } from "./routes/public.js";
 import { publicCampaignRoutes } from "./routes/campaigns.js";
 import { foundingRoutes, publicFoundingRoutes } from "./routes/founding.js";
@@ -168,6 +169,7 @@ export async function buildApp(
 
   fastify.setErrorHandler(errorHandler);
   await fastify.register(healthRoutes, { prefix: "/api/health" });
+  if (!workerRuntime) await fastify.register(landingRoutes);
   await fastify.register(publicRoutes, { prefix: "/api/public" });
   await fastify.register(publicCampaignRoutes, { prefix: "/api/public" });
   await fastify.register(publicFoundingRoutes, { prefix: "/api/public" });

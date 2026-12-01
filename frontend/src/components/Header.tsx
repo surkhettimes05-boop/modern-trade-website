@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Check, ChevronDown, Heart, MapPin, Menu, Search, UserRound, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CartButton, MegaMenu, SearchBox, useShop } from "./CommerceClient";
+import BrandLogo from "./BrandLogo";
 
 export default function Header({ browseOnly = false, webCheckoutEnabled = false, creatorPortalEnabled = false }: { browseOnly?: boolean; webCheckoutEnabled?: boolean; creatorPortalEnabled?: boolean }) {
   const [mega, setMega] = useState(false);
@@ -69,7 +70,7 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
       <nav><Link href="/contact">Contact</Link><Link href="/faq">Help</Link><Link href="/about">About</Link>{(!browseOnly || webCheckoutEnabled) && <Link href="/account">Sign in</Link>}</nav>
     </div></div>
     <header className="site-header"><div className="shell header-row">
-      <Link href="/" className="logo" aria-label="Pasalho home"><i>P</i><span>PASALHO</span></Link>
+      <Link href="/" className="brand-link" aria-label="Pasalho home"><BrandLogo /></Link>
       <button className="category-trigger" onClick={() => setMega(!mega)} aria-expanded={mega}><Menu size={19} /> Categories</button>
       <SearchBox />
       <nav className="main-links"><Link href="/shop">Browse products</Link>{!browseOnly && <Link href="/offers">Offers</Link>}{creatorPortalEnabled && <Link href="/creator">Creator portal</Link>}<Link href="/contact">Contact</Link></nav>
@@ -77,7 +78,7 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
       <button className="mobile-menu" onClick={() => setMobile(!mobile)} aria-label="Menu" aria-expanded={mobile}> {mobile ? <X /> : <Menu />}</button>
     </div>
       {mega && <div className="mega-wrap"><MegaMenu open={mega} onClose={() => setMega(false)} /></div>}
-      {mobile && <nav className="mobile-panel" aria-label="Mobile menu"><Link href="/shop" onClick={() => setMobile(false)}>Browse products</Link>{creatorPortalEnabled && <Link href="/creator" onClick={() => setMobile(false)}>Creator portal</Link>}<Link href="/contact" onClick={() => setMobile(false)}>Contact PASALHO</Link>{(!browseOnly || webCheckoutEnabled) && <Link href="/account" onClick={() => setMobile(false)}>My account</Link>}</nav>}
+      {mobile && <nav className="mobile-panel" aria-label="Mobile menu"><Link href="/" className="mobile-panel-brand" onClick={() => setMobile(false)} aria-label="Pasalho home"><BrandLogo size={36} /></Link><Link href="/shop" onClick={() => setMobile(false)}>Browse products</Link>{creatorPortalEnabled && <Link href="/creator" onClick={() => setMobile(false)}>Creator portal</Link>}<Link href="/contact" onClick={() => setMobile(false)}>Contact PASALHO</Link>{(!browseOnly || webCheckoutEnabled) && <Link href="/account" onClick={() => setMobile(false)}>My account</Link>}</nav>}
     </header>
     {!browseOnly && locationOpen && <div className="store-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) dismissLocation(); }}>
       <section ref={locationDialogRef} className="store-dialog" role="dialog" aria-modal="true" aria-labelledby="store-dialog-title">
