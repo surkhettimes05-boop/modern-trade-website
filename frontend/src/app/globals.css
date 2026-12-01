@@ -133,3 +133,12 @@
   .catalog-grid .stock{font-size:12px;line-height:1.4}
   .filters input,.catalog-toolbar select{font-size:16px}
 }
+
+.brand-link,.brand-logo{display:inline-flex;align-items:center;flex-shrink:0}
+.brand-logo{gap:9px;white-space:nowrap;line-height:1}
+.brand-logo-symbol{display:block;flex-shrink:0;object-fit:contain;border-radius:8px}
+.brand-logo-wordmark{font-size:18px;font-weight:900;letter-spacing:-.045em;color:#103d2b}
+.brand-logo-light .brand-logo-wordmark{color:#fff9e9}
+.mobile-panel-brand{display:inline-flex;width:max-content;align-items:center;padding-bottom:8px;border-bottom:1px solid #d9e5dc}
+.founding-join{color:#fff!important}
+@media(max-width:800px){.brand-logo-wordmark{font-size:16px}}

@@ -87,11 +87,16 @@ test.describe('public catalogue preview', () => {
     await expect(page.locator('main').getByRole('link', { name: 'Browse published products' })).toBeVisible();
   });
 
-  test('does not offer membership or founding registration', async ({ page, isMobile }) => {
+  test('offers the Founding 1000 Tally invitation while membership routes stay closed', async ({ page, isMobile }) => {
     await page.goto('/');
-    await expect(page.getByRole('link', { name: /membership|founding|join/i })).toHaveCount(0);
+    const invitation = page.getByRole('dialog', { name: 'Be One of Our First 1,000 Members' });
+    await expect(invitation).toBeVisible({ timeout: 4000 });
+    await expect(invitation.getByRole('link', { name: 'Join Founding 1000 — FREE' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    await invitation.getByRole('button', { name: 'Close membership invitation' }).click();
     if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
     await expect(page.getByRole('navigation').getByRole('link', { name: /membership|founding|join/i })).toHaveCount(0);
+    await page.reload();
+    await expect(invitation).toBeVisible({ timeout: 4000 });
     await page.goto('/founders');
     await expect(page).toHaveURL(/\/launch-info/);
     await page.goto('/membership');

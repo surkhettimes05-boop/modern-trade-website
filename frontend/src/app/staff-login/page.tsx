@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { resilientFetch } from "@/lib/resilientFetch";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function StaffLoginPage() {
   const router = useRouter();
@@ -57,9 +58,7 @@ export default function StaffLoginPage() {
     <div className="flex min-h-[75vh] items-center justify-center bg-slate-100 px-4 py-12">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
         <div className="mb-7 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-xl font-bold text-white">
-            S
-          </div>
+          <div className="mb-4 flex justify-center"><BrandLogo size={48} /></div>
           <p className="text-sm font-semibold uppercase tracking-widest text-blue-600">
             Private access
           </p>

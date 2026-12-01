@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AtSign, BriefcaseBusiness, MapPin, MessageCircle } from 'lucide-react';
+import BrandLogo from './BrandLogo';
 
 type FooterLink = { label: string; href: string };
 
@@ -69,7 +70,7 @@ export default function Footer({ browseOnly = false, webCheckoutEnabled = false,
   const socials = browseOnly ? socialLinks.filter((link) => link.href !== '/account') : socialLinks;
   return <footer>
     <div className="footer-top shell">
-      <Link href="/" className="logo light" aria-label="Pasalho home"><i>P</i><span>PASALHO</span></Link>
+      <Link href="/" className="brand-link" aria-label="Pasalho home"><BrandLogo light /></Link>
       <p>{browseOnly ? <>Preparing to open in<br />Birendranagar, Surkhet.</> : <>Everyday value for Birendranagar.<br />Proudly serving Surkhet.</>}</p>
       <nav className="socials" aria-label="Pasalho links">
         {socials.map(({ label, href, icon: Icon }) => <Link href={href} key={label} aria-label={label} title={label}><Icon aria-hidden="true" /></Link>)}

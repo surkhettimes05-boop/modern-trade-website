@@ -25,7 +25,7 @@ type PageMetadata = {
 
 export function buildMetadata({ title, description, path, image, noIndex = false }: PageMetadata): Metadata {
   const canonical = absoluteUrl(path);
-  const images = image ? [{ url: absoluteUrl(image), width: 1200, height: 630, alt: title }] : undefined;
+  const images = [{ url: absoluteUrl(image || '/pasalho-social.png'), width: 1200, height: 630, alt: title }];
   return {
     title,
     description,

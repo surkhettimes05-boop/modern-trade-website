@@ -26,6 +26,7 @@ import {
 import { useMemo, useState } from "react";
 import { useStaffSession } from "@/components/StaffSessionProvider";
 import { useAdminShell } from "@/components/admin/AdminShellContext";
+import BrandLogo from "@/components/BrandLogo";
 
 type NavItem = {
   title: string;
@@ -240,9 +241,7 @@ export function AdminSidebar() {
       className={`flex h-full flex-col border-r border-slate-200 bg-slate-950 text-slate-200 transition-[width] duration-200 ${collapsed ? "w-[76px]" : "w-[260px]"}`}
     >
       <div className="flex h-16 items-center gap-3 border-b border-white/10 px-4">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-400 font-black text-slate-950">
-          N
-        </span>
+        <BrandLogo size={36} wordmark={false} />
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-white">Pasalho</p>

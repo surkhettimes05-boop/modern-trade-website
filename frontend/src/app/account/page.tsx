@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FirebaseGoogleSignInButton } from "@/components/GoogleSignInButton";
 import { resilientFetch } from "@/lib/resilientFetch";
+import BrandLogo from "@/components/BrandLogo";
 
 function nextDestination(): string {
   const requested = new URLSearchParams(window.location.search).get("next");
@@ -42,6 +43,7 @@ export default function AccountPage() {
 
   return <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
     <section className="w-full max-w-md rounded-xl bg-white p-8 shadow-md">
+      <div className="mb-5 flex justify-center"><BrandLogo size={48} /></div>
       <h1 className="text-center text-2xl font-bold">Pasalho Account</h1>
       <p className="mb-6 mt-2 text-center text-sm text-gray-600">
         Continue with Google to manage your account and place orders when checkout is open.

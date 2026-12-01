@@ -3,8 +3,9 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef } from 'react';
-import { Crown, X, ArrowRight, CheckCircle2, MapPin, PackageCheck, ShieldCheck, Store, Tags, Truck } from 'lucide-react';
+import { X, ArrowRight, CheckCircle2, MapPin, PackageCheck, ShieldCheck, Store, Tags, Truck } from 'lucide-react';
 import { LocationPicker, ProductCard, useShop } from '@/components/CommerceClient';
+import BrandLogo from '@/components/BrandLogo';
 
 const hero = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1800&q=90';
 const fallbackTiles = [
@@ -32,14 +33,14 @@ function FoundingInvitation() {
   return (
     <dialog ref={dialog} aria-labelledby="founding-title" className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-[480px] max-h-[90dvh] overflow-y-auto rounded-3xl border-0 bg-white p-6 text-center text-gray-900 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm sm:p-8">
       <button type="button" aria-label="Close membership invitation" onClick={close} className="absolute right-3 top-3 grid h-11 w-11 place-items-center text-gray-500"><X size={22} /></button>
-      <Crown aria-hidden="true" className="mx-auto mb-3 mt-5 text-[#a88b3e]" size={44} />
+      <BrandLogo size={64} wordmark={false} className="mx-auto mb-3 mt-5" />
       <p className="mb-3 text-sm font-semibold text-[#92752e]">EXCLUSIVE FOUNDING MEMBERSHIP</p>
       <h2 id="founding-title" className="mb-4 text-3xl font-bold leading-tight text-[#174d34]">Be One of Our First 1,000 Members</h2>
       <p lang="ne" className="text-lg leading-relaxed">सुर्खेतमा किनमेलको नयाँ सुरुवात। PASALHO को संस्थापक सदस्य बन्नुहोस्।</p>
       <ul className="my-5 space-y-3 border-t border-gray-200 pt-5 text-left text-base">
         {['Free membership registration', 'Be part of our founding community', 'Receive membership and opening updates'].map(item => <li key={item} className="flex items-start gap-3"><CheckCircle2 aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-[#17613c]" /><span>{item}</span></li>)}
       </ul>
-      <a href="https://tally.so/r/larWB6" onClick={close} className="block rounded-xl bg-[#17613c] px-3 py-4 text-lg font-bold text-white">Join Founding 1000 — FREE</a>
+      <a href="https://tally.so/r/larWB6" onClick={close} className="founding-join block rounded-xl bg-[#17613c] px-3 py-4 text-lg font-bold text-white">Join Founding 1000 — FREE</a>
       <p className="mt-4 text-sm text-gray-600">No payment required · Limited to 1,000 members</p>
       <button type="button" onClick={close} className="mt-3 min-h-11 text-sm text-gray-600 underline">Maybe later</button>
     </dialog>
