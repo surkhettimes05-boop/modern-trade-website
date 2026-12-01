@@ -21,15 +21,10 @@ function SectionTitle({ eyebrow, title, href = '/shop', link = 'View all' }: { e
 function FoundingInvitation() {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const key = 'pasalho-founding-invitation-v1';
-    try {
-      if (Date.now() - Number(localStorage.getItem(key) || 0) < 86400000) return;
-    } catch { /* Storage may be unavailable. */ }
     const timer = window.setTimeout(() => {
       const element = dialog.current;
       if (!element || element.open) return;
       element.showModal();
-      try { localStorage.setItem(key, String(Date.now())); } catch { /* Optional storage. */ }
     }, 1000);
     return () => window.clearTimeout(timer);
   }, []);
