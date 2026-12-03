@@ -18,7 +18,7 @@ export default async function LaunchInfo() {
       <h1 className="mt-5 text-4xl font-black tracking-tight text-slate-950">Welcome to PASALHO</h1>
       <p className="mt-5 text-lg leading-8 text-slate-700">
         We are preparing our grocery shopping service in Birendranagar, Surkhet.
-        You can browse the published product catalogue now. Store location and opening details will be announced when confirmed. {webCheckoutEnabled
+        You can browse the published product catalogue and view the published Birendranagar store listing now. Opening hours, delivery coverage, and final launch details will be announced when confirmed. {webCheckoutEnabled
           ? `Website cash-on-delivery checkout is open.${creatorEnabled ? ' Approved active creators can sign in to their portal with Google; creator applications are handled by Pasalho.' : ''}`
           : 'Online checkout is not open. You can prepare a manual WhatsApp request from the cart; the store must confirm it before it becomes an order.'}
       </p>
