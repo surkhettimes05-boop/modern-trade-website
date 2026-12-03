@@ -10,6 +10,12 @@ import { DeliveryZoneService } from "../services/deliveryZoneService.js";
 const customerAddresses = new AddressService();
 const deliveryZones = new DeliveryZoneService();
 
+function publicProductRow(row: Record<string, unknown>): Record<string, unknown> {
+  const description = String(row.description || "").trim();
+  if (!/^(?:test catalog\s*\/\s*stock import|test catalog|stock import)$/i.test(description)) return row;
+  return { ...row, description: "Detailed product information is being verified by PASALHO." };
+}
+
 async function resolveCustomerProductStore(
   request: any,
   reply: any,
@@ -343,7 +349,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
       queryText += ` ORDER BY products.name_en LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
 
       const result = await query(queryText, params);
-      return result.rows;
+      return result.rows.map(publicProductRow);
     } catch {
       reply.status(500);
       return { error: "Failed to fetch products" };
@@ -427,7 +433,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
         return { error: "Product not found" };
       }
 
-      return result.rows[0];
+      return publicProductRow(result.rows[0]);
     } catch {
       reply.status(500);
       return { error: "Failed to fetch product" };
