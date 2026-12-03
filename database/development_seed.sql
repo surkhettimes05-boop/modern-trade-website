@@ -4,8 +4,11 @@ INSERT INTO organizations (organization_name, legal_name, country_code, default_
 SELECT 'Pasalho Nepal', 'Pasalho', 'NP', 'NPR', 'en-NP', 'Asia/Kathmandu', 'IRD', '["cash"]'::jsonb, '{"ENABLE_VAT_TAX": true}'::jsonb
 WHERE NOT EXISTS (SELECT 1 FROM organizations WHERE organization_name = 'Pasalho Nepal' AND country_code = 'NP');
 
-INSERT INTO stores (name_en, address_en, phone, email, status, published_at, created_by, organization_id, country_code, currency_code, locale, timezone, tax_regime, payment_providers, feature_flags)
-SELECT seed.name, seed.address, seed.phone, seed.email, 'PUBLISHED', NOW(), 'development-seed', o.id, 'NP', 'NPR', 'en-NP', 'Asia/Kathmandu', 'IRD', '["cash"]'::jsonb, '{"ENABLE_VAT_TAX": true}'::jsonb
+-- Sample hours are for isolated development/QA only; operators must enter confirmed production hours.
+INSERT INTO stores (name_en, address_en, phone, email, hours_en, status, published_at, created_by, organization_id, country_code, currency_code, locale, timezone, tax_regime, payment_providers, feature_flags)
+SELECT seed.name, seed.address, seed.phone, seed.email,
+  '{"monday":"09:00–18:00","tuesday":"09:00–18:00","wednesday":"09:00–18:00","thursday":"09:00–18:00","friday":"09:00–18:00","saturday":"09:00–18:00","sunday":"Closed"}'::jsonb,
+  'PUBLISHED', NOW(), 'development-seed', o.id, 'NP', 'NPR', 'en-NP', 'Asia/Kathmandu', 'IRD', '["cash"]'::jsonb, '{"ENABLE_VAT_TAX": true}'::jsonb
 FROM (VALUES
   ('Pasalho Birendranagar', 'Birendranagar, Surkhet, Karnali Province, Nepal', '9800000000', 'qa-store@example.invalid')
 ) AS seed(name, address, phone, email)
