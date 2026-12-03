@@ -128,7 +128,8 @@ test.describe("release browser gate", () => {
     const checkoutStatus = await page.request.get('/api/public/checkout-status');
     expect(checkoutStatus.ok()).toBe(true);
     const { enabled } = await checkoutStatus.json() as { enabled: boolean };
-    if (enabled) {
+    const browseOnly = await page.locator('.preview-banner').count() > 0;
+    if (enabled || !browseOnly) {
       await expect(page).toHaveURL(/\/account(?:\?next=\/account\/dashboard)?$/);
       await page.goto('/account');
       await expect(page.getByRole('heading', { name: 'Pasalho Account' })).toBeVisible();

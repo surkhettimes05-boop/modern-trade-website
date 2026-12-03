@@ -154,6 +154,7 @@
 .brand-logo-wordmark{color:var(--brand)}
 .brand-logo-light .brand-logo-wordmark{color:var(--cream)}
 .footer-top,.footer-bottom{border-color:#315844}
+.footer-bottom{color:#b4c9be}
 footer{background:var(--ink)}
 .category-card-placeholder{background:linear-gradient(135deg,#f7edc8,var(--cream))!important;color:var(--brand)}
 .illustrative-badge{color:var(--brand)}

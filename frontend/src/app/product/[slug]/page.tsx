@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import JsonLd from '@/components/JsonLd';
 import { ProductCard } from '@/components/CommerceClient';
 import { BuyBox, ProductDetailFallback, ProductGallery } from '@/components/ProductDetailClient';
@@ -29,7 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
-  if (!product) return <ProductDetailFallback slug={slug} />;
+  if (!product) {
+    const { productsAvailable } = await getCatalog();
+    return productsAvailable ? notFound() : <ProductDetailFallback slug={slug} />;
+  }
   const browseOnly = isBrowseOnly();
   const webCheckoutEnabled = await getWebCheckoutEnabled();
   const { products, categories } = await getCatalog();

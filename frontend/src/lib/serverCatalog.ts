@@ -4,7 +4,8 @@ import { cache } from 'react';
 import { mapCategory, mapProduct, type Campaign, type Offer, type Product, type Store, type StorefrontCategory } from '@/lib/catalog';
 import { configuredServerApiUrl } from '@/lib/serverApiUrl';
 
-type CatalogData = { products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[] };
+type CatalogData = { products: Product[]; productsAvailable: boolean; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[] };
+type PublicRows<T> = { rows: T[]; available: boolean };
 
 function apiBaseUrl() {
   try {
@@ -16,9 +17,9 @@ function apiBaseUrl() {
   }
 }
 
-async function fetchPublic<T>(path: string): Promise<T[]> {
+async function fetchPublic<T>(path: string): Promise<PublicRows<T>> {
   const base = apiBaseUrl();
-  if (!base) return [];
+  if (!base) return { rows: [], available: false };
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await fetch(new URL(`/api/public/${path}`, base), {
@@ -30,29 +31,31 @@ async function fetchPublic<T>(path: string): Promise<T[]> {
       });
       if (response.ok) {
         const value: unknown = await response.json();
-        return Array.isArray(value) ? value as T[] : [];
+        return Array.isArray(value)
+          ? { rows: value as T[], available: true }
+          : { rows: [], available: false };
       }
       // Retrying a rate limit or another client error amplifies the failure.
-      if (response.status < 500) return [];
+      if (response.status < 500) return { rows: [], available: false };
     } catch {
       // A transient catalog failure should not turn valid product URLs into 404s.
     }
     if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
   }
-  return [];
+  return { rows: [], available: false };
 }
 
 export const getCatalog = cache(async (): Promise<CatalogData> => {
-  const [productRows, categoryRows, stores, offers, campaigns] = await Promise.all([
+  const [productResult, categoryResult, storeResult, offerResult, campaignResult] = await Promise.all([
     fetchPublic<Record<string, unknown>>('products?limit=2500'),
     fetchPublic<Record<string, unknown>>('categories'),
     fetchPublic<Store>('stores'),
     fetchPublic<Offer>('offers'),
     fetchPublic<Campaign>('campaigns?channel=WEB'),
   ]);
-  const products = productRows.map(mapProduct).filter((product) => product.price > 0);
-  const categories = categoryRows.map(mapCategory);
-  return { products, categories, stores, offers, campaigns };
+  const products = productResult.rows.map(mapProduct).filter((product) => product.price > 0);
+  const categories = categoryResult.rows.map(mapCategory);
+  return { products, productsAvailable: productResult.available, categories, stores: storeResult.rows, offers: offerResult.rows, campaigns: campaignResult.rows };
 });
 
 export const getProductBySlug = cache(async (slug: string) => {
