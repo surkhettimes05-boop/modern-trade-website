@@ -1,5 +1,24 @@
 # Production launch handoff
 
+## Public preview update — 2026-12-03
+
+The browse-only website is live at [www.khaacho.com](https://www.khaacho.com). This is **not** an approval to accept website orders. The public `/api/public/checkout-status` response is `enabled: false`; shoppers can browse and prepare a manual WhatsApp request, which still requires store confirmation. Electronic payments remain closed.
+
+The [storefront and backend change](https://github.com/surkhettimes05-boop/modern-trade-website/pull/145) and [mobile release-check correction](https://github.com/surkhettimes05-boop/modern-trade-website/pull/146) passed their repository quality, Flutter, Vercel preview, and full-stack browser checks. After deployment, the public products and checkout-status APIs returned HTTP 200, `/shop` rendered without the catalogue-unavailable state, and an unknown product URL returned HTTP 404. Live desktop and focused mobile browse/cart/WhatsApp checks passed. These checks do not prove a real COD order or staff fulfilment in production.
+
+| Live public evidence, checked 2026-12-03 | Finding | Required action |
+| --- | --- | --- |
+| `/api/public/products?limit=2500` | Five published products; four still have the source description `Test catalog / stock import`. Published prices and quantities are not evidence of a verified physical count. | Catalogue owner must replace test copy, verify each SKU, pack, price and photo, then reconcile opening stock in the admin catalogue and inventory tools. |
+| `/api/public/stores` | One published listing named Pasalho Birendranagar. Its address is only `Birendranagar, Surkhet, Karnali Province, Nepal`; hours are empty. | Store operator must supply the exact location, opening date, hours, contact details, and pickup arrangement. |
+| `/api/public/checkout-status` | Website COD checkout is closed. | Keep it closed until the checks below and a production end-to-end order are complete. |
+| `/privacy` and `/terms` | These pages explicitly state that approved policies have not been published and are excluded from indexing. | Business and legal owners must approve and publish privacy, purchase, cancellation, refund, and delivery terms. |
+
+The admin **Website checkout** panel exposes backend readiness for a published addressed store, every published product having a current NPR price and stock, an active delivery area, and customer Google verification. Its checks do **not** establish legal approval, verified store hours, physical inventory reconciliation, backup/restore evidence, or a successful production COD order. Those remain separate release requirements even if the panel becomes green.
+
+Before opening checkout, record the operator-approved delivery wards and fees, configure and test customer Google sign-in, run a real low-value COD order through customer checkout and staff fulfilment, verify cash settlement and inventory movement, and attach the release evidence and named approvals. Share account access through the provider's access controls; do not put secrets in this repository or a chat message.
+
+## Earlier platform hardening assessment — 2026-08-24
+
 Reviewed: 2026-08-24
 
 ## Decision
