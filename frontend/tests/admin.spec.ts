@@ -148,6 +148,41 @@ async function mockAdmin(
 }
 
 test.describe("admin workspace", () => {
+  test("edits a store address and complete weekly hours", async ({ page }) => {
+    const storeId = "30000000-0000-4000-8000-000000000001";
+    const manager = {
+      ...session,
+      capabilities: [...session.capabilities, "stores.manage"],
+    };
+    await mockAdmin(page, manager);
+    let submitted: Record<string, unknown> | undefined;
+    await page.route(`**/api/admin/stores/${storeId}`, async (route) => {
+      const record = {
+        id: storeId,
+        name_en: "PASALHO Birendranagar",
+        address_en: "Birendranagar, Surkhet",
+        phone: "9800000011",
+        hours_en: null,
+        status: "PUBLISHED",
+      };
+      if (route.request().method() === "PUT") {
+        submitted = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({ json: { ...record, ...submitted } });
+      }
+      return route.fulfill({ json: record });
+    });
+    await page.goto(`/admin/stores/${storeId}`);
+    await page.getByRole("button", { name: "Edit store details" }).click();
+    await page.getByRole("textbox", { name: "Exact public address" }).fill("Ward 6, Birendranagar, Surkhet");
+    for (const day of ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]) {
+      await page.locator(`input[name="hours_${day}"]`).fill(day === "sunday" ? "Closed" : "09:00–18:00");
+    }
+    await page.getByRole("button", { name: "Save store details" }).click();
+    await expect.poll(() => submitted?.address_en).toBe("Ward 6, Birendranagar, Surkhet");
+    expect(submitted?.hours_en).toMatchObject({ monday: "09:00–18:00", sunday: "Closed" });
+    await expect(page.getByText("Ward 6, Birendranagar, Surkhet")).toBeVisible();
+  });
+
   test("renders live dashboard, capability navigation, command palette, and store scope", async ({
     page,
   }) => {

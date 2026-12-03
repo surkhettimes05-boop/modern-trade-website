@@ -52,7 +52,19 @@ export function mapCategory(row: Record<string, unknown>): StorefrontCategory {
         : undefined,
   };
 }
-export type Store = { id: string; name: string; address?: string; phone?: string; hours?: string; services?: string[] | Record<string, unknown>; latitude?: number; longitude?: number; map_url?: string; is_temporarily_closed?: boolean };
+export const storeWeekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
+export type Store = { id: string; name: string; address?: string; phone?: string; hours?: string | Record<string, unknown> | null; services?: string[] | Record<string, unknown>; latitude?: number; longitude?: number; map_url?: string; is_temporarily_closed?: boolean };
+
+export function storeHoursLines(hours: Store['hours']): string[] {
+  if (typeof hours === 'string') return hours.trim() ? [hours.trim()] : [];
+  if (!hours || Array.isArray(hours) || typeof hours !== 'object') return [];
+  return storeWeekdays.flatMap((day) => {
+    const value = hours[day];
+    return typeof value === 'string' && value.trim()
+      ? [`${day[0].toUpperCase()}${day.slice(1)}: ${value.trim()}`]
+      : [];
+  });
+}
 export type Offer = { id: string; title: string; description: string; image_url?: string; banner_image_url?: string; start_date: string; end_date: string; terms?: string; is_featured: boolean; sort_order: number };
 export type Campaign = {
   id: string;

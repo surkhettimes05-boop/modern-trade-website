@@ -85,6 +85,15 @@ const priceAmountSchema = z.coerce
   .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-8, {
     message: "Price must have no more than two decimal places",
   });
+const storeHoursSchema = z.object({
+  monday: z.string().trim().min(1).max(100),
+  tuesday: z.string().trim().min(1).max(100),
+  wednesday: z.string().trim().min(1).max(100),
+  thursday: z.string().trim().min(1).max(100),
+  friday: z.string().trim().min(1).max(100),
+  saturday: z.string().trim().min(1).max(100),
+  sunday: z.string().trim().min(1).max(100),
+}).strict();
 
 export async function adminRoutes(fastify: FastifyInstance) {
   // Use centralized authentication middleware
@@ -788,8 +797,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
       map_url: httpsUrlSchema.optional(),
       latitude: z.number().min(-90).max(90).optional(),
       longitude: z.number().min(-180).max(180).optional(),
-      hours_en: z.record(z.string(), z.any()).optional(),
-      hours_ne: z.record(z.string(), z.any()).optional(),
+      hours_en: storeHoursSchema.optional(),
+      hours_ne: storeHoursSchema.optional(),
       services_en: z.array(z.any()).optional(),
       services_ne: z.array(z.any()).optional(),
       status: publicationStatusSchema.default("DRAFT"),
@@ -1755,6 +1764,61 @@ export async function adminRoutes(fastify: FastifyInstance) {
     if (!result.rowCount)
       return reply.status(404).send({ error: "Store not found" });
     return result.rows[0];
+  });
+
+  fastify.put("/stores/:id", async (request, reply) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const ids = await allowedStoreIds(actor(request), id);
+    if (ids?.length === 0)
+      return reply.status(403).send({ error: "Store is outside your authorized scope" });
+    const body = z.object({
+      name_en: z.string().trim().min(1).max(255).optional(),
+      address_en: z.string().trim().min(1).optional(),
+      landmark_en: z.string().trim().max(255).nullable().optional(),
+      phone: z.string().trim().min(1).max(20).optional(),
+      email: z.string().email().nullable().optional(),
+      map_url: httpsUrlSchema.nullable().optional(),
+      hours_en: storeHoursSchema.nullable().optional(),
+    }).strict().parse(request.body);
+    const entries = Object.entries(body);
+    if (!entries.length)
+      return reply.status(400).send({ error: "No store fields were provided" });
+
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const previous = await client.query("SELECT id FROM stores WHERE id = $1 FOR UPDATE", [id]);
+      if (!previous.rowCount) {
+        await client.query("ROLLBACK");
+        return reply.status(404).send({ error: "Store not found" });
+      }
+      const values = entries.map(([field, value]) => field === "hours_en" && value !== null ? JSON.stringify(value) : value);
+      const assignments = entries.map(([field], index) => `${field} = $${index + 1}`);
+      const updated = await client.query(
+        `UPDATE stores SET ${assignments.join(", ")}, updated_by = $${values.length + 1}, last_updated_at = NOW()
+          WHERE id = $${values.length + 2} RETURNING *`,
+        [...values, actor(request).id, id],
+      );
+      await client.query(
+        `INSERT INTO audit_events
+          (event_type, entity_type, entity_id, actor_id, actor_role,
+           actor_capabilities, actor_scope_type, actor_scope_store_ids, changes,
+           ip_address, user_agent, correlation_id)
+         VALUES ('UPDATE', 'store', $1, $2, $3, $4::jsonb,
+                 $5, $6::uuid[], $7::jsonb, $8, $9, $10)`,
+        [id, actor(request).id, actor(request).roleKey || null,
+         JSON.stringify(actor(request).capabilities || []), actor(request).scopeType || null,
+         [id], JSON.stringify({ fields: entries.map(([field]) => field) }),
+         request.ip, request.headers["user-agent"] || null, request.id],
+      );
+      await client.query("COMMIT");
+      return updated.rows[0];
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   });
 
   fastify.get("/inventory", async (request, reply) => {

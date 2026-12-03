@@ -46,6 +46,7 @@ import {
   ProductImportButton,
 } from "@/components/admin/ProductCatalogTools";
 import { CategoryEditButton } from "@/components/admin/CategoryCatalogTools";
+import { StoreDetailsEditor } from "@/components/admin/StoreDetailsEditor";
 import { OpeningStockButton } from "@/components/admin/OpeningStockTools";
 import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
 import { StaffMfaSetup } from "@/components/admin/StaffMfaSetup";
@@ -1500,6 +1501,13 @@ function DetailPage({ config, id }: { config: ResourceConfig; id: string }) {
             )}
             {config.title === "Categories" && (
               <CategoryEditButton
+                id={id}
+                record={record}
+                onUpdated={(updated) => setRecord(updated)}
+              />
+            )}
+            {config.title === "Stores" && (
+              <StoreDetailsEditor
                 id={id}
                 record={record}
                 onUpdated={(updated) => setRecord(updated)}

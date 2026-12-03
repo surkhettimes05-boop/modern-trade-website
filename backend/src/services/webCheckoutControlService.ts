@@ -60,7 +60,20 @@ export async function webCheckoutReadiness(run: QueryFunction = query): Promise<
          )
     )
     SELECT (SELECT COUNT(*)::int FROM open_stores) AS open_stores,
+           (SELECT COUNT(*)::int FROM stores s
+             JOIN open_stores os ON os.id = s.id
+            WHERE (SELECT COUNT(*) FROM jsonb_each(
+                     CASE WHEN jsonb_typeof(s.hours_en) = 'object'
+                       THEN s.hours_en ELSE '{}'::jsonb END
+                   ) AS schedule(day, hours)
+                    WHERE schedule.day = ANY(ARRAY['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'])
+                      AND jsonb_typeof(schedule.hours) = 'string'
+                      AND NULLIF(BTRIM(schedule.hours #>> '{}'), '') IS NOT NULL) = 7) AS stores_with_hours,
            (SELECT COUNT(*)::int FROM products WHERE status = 'PUBLISHED') AS published_products,
+           (SELECT COUNT(*)::int FROM products p
+             WHERE p.status = 'PUBLISHED'
+               AND NULLIF(BTRIM(p.description_en), '') IS NOT NULL
+               AND BTRIM(p.description_en) !~* '^(test catalog[[:space:]]*/[[:space:]]*stock import|test catalog|stock import)$') AS described_products,
            (SELECT COUNT(*)::int FROM sellable) AS sellable_products,
            (SELECT COUNT(*)::int FROM delivery_zones dz
              JOIN open_stores s ON s.id = dz.store_id
@@ -72,13 +85,17 @@ export async function webCheckoutReadiness(run: QueryFunction = query): Promise<
   `);
   const counts = result.rows[0] || {};
   const stores = Number(counts.open_stores || 0);
+  const storesWithHours = Number(counts.stores_with_hours || 0);
   const published = Number(counts.published_products || 0);
+  const described = Number(counts.described_products || 0);
   const sellable = Number(counts.sellable_products || 0);
   const zones = Number(counts.delivery_zones || 0);
   const googleReady = webCheckoutGoogleReady();
   return [
     { key: "store", label: "Published store with an address", ready: stores > 0, detail: `${stores} open store${stores === 1 ? "" : "s"}` },
+    { key: "hours", label: "Weekly hours for every open store", ready: stores > 0 && storesWithHours === stores, detail: `${storesWithHours} of ${stores} listed` },
     { key: "products", label: "Published products with current NPR prices and stock", ready: published > 0 && sellable === published, detail: `${sellable} of ${published} ready` },
+    { key: "descriptions", label: "Non-placeholder descriptions for published products", ready: published > 0 && described === published, detail: `${described} of ${published} present` },
     { key: "delivery", label: "Active delivery area", ready: zones > 0, detail: `${zones} active area${zones === 1 ? "" : "s"}` },
     { key: "google", label: "Customer Google verification configured", ready: googleReady, detail: googleReady ? "Firebase project configured; test Google sign-in before launch" : "Set FIREBASE_PROJECT_ID before opening checkout" },
   ];

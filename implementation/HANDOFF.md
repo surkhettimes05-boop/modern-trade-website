@@ -2,6 +2,16 @@
 
 Add the newest entry at the top.
 
+## 2026-12-03 - Phase 11 store data readiness
+
+- Objective: Make missing store hours and importer test copy visible checkout blockers, and let authorized staff correct store details.
+- Changes made: Added a scoped, audited store update route; a seven-day hours editor in admin; hours and description readiness checks; weekly-hours rendering in the store directory; and a transition from prelaunch store copy when checkout is enabled.
+- Tests run: Backend route and migrated-database readiness tests; backend/frontend typechecks, builds, and lint; focused desktop/mobile admin and store-directory browser tests.
+- Results: Focused tests and builds pass. Lint has existing unrelated warnings. Public production checkout remains closed.
+- Decisions: See ADR-007. The readiness checks do not certify the correctness of entered business data.
+- Remaining blockers: Verified store location/hours, product copy/prices/physical stock, delivery fees/areas, policies, Google sign-in, production COD fulfilment, operational drills, and named approvals.
+- Recommended next action: Store and catalogue owners enter and verify the business records; complete the remaining release evidence before opening checkout.
+
 ## 2026-08-14 - Nepal market configuration
 
 - Active launch market is now Nepal: NPR, `en-NP`, `Asia/Kathmandu`, IRD/VAT, Nepal phone/postal validation, Kathmandu seed data, and Nepal storefront copy.

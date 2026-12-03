@@ -1,5 +1,11 @@
 # Implementation Status
 
+## Current update — 2026-12-03
+
+Phase 11 production release gate is **IN PROGRESS**. The public preview is live at `www.khaacho.com`, while website COD checkout remains closed. The latest store readiness slice adds a scoped, audited admin store editor; a seven-day hours contract; non-placeholder product-description and hours checks before the checkout switch can open; and correct weekly-hours rendering when checkout is enabled. Backend route, migrated-database readiness, and desktop/mobile browser checks pass. The historical phase table below records earlier development status, not current production approval.
+
+Remaining release evidence: operator-confirmed address/hours and catalogue/physical stock, delivery zones and fees, approved legal policies, Google sign-in, a real COD order through fulfilment and cash/inventory reconciliation, restore/rollback and monitoring evidence, and named business/security/tax approvals. Do not open checkout until these are recorded.
+
 Last updated: 2026-08-14
 
 Active market: Nepal — NPR, `en-NP`, `Asia/Kathmandu`, IRD/VAT; COD customer checkout and cash POS.

@@ -35,6 +35,21 @@ test.describe('public catalogue preview', () => {
     });
   });
 
+  test('shows a published weekly store schedule when website checkout opens', async ({ page }) => {
+    await page.route('**/api/public/checkout-status', (route) => route.fulfill({ json: { enabled: true } }));
+    await page.route('**/api/public/stores', (route) => route.fulfill({ json: [{
+      id: 'store-1', name: 'PASALHO Birendranagar', address: 'Ward 6, Birendranagar, Surkhet',
+      phone: '9800000011', hours: {
+        monday: '09:00–18:00', tuesday: '09:00–18:00', wednesday: '09:00–18:00',
+        thursday: '09:00–18:00', friday: '09:00–18:00', saturday: '09:00–18:00', sunday: 'Closed',
+      },
+    }] }));
+    await page.goto('/stores');
+    await expect(page.getByRole('heading', { name: 'Pasalho stores in Birendranagar, Surkhet' })).toBeVisible();
+    await expect(page.getByText('Monday: 09:00–18:00')).toBeVisible();
+    await expect(page.getByText('Sunday: Closed')).toBeVisible();
+  });
+
   test('hides unverified campaign, discounts and availability claims', async ({ page, isMobile, request }) => {
     test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
     await page.goto('/');
