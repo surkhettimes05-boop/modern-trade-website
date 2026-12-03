@@ -28,7 +28,7 @@ const cols: Record<string, FooterLink[]> = {
     { label: 'Franchise', href: '/contact' }, { label: 'Partner portal', href: '/contact' },
   ],
   Policies: [
-    { label: 'Privacy', href: '/privacy' }, { label: 'Terms of use', href: '/terms' }, { label: 'Editorial policy', href: '/editorial-policy' },
+    { label: 'Privacy status', href: '/privacy' }, { label: 'Terms status', href: '/terms' }, { label: 'Editorial policy', href: '/editorial-policy' },
     { label: 'Accessibility', href: '/about#accessibility' }, { label: 'Cookie choices', href: '/privacy#cookies' },
   ],
 };
@@ -53,8 +53,8 @@ const previewCols: Record<string, FooterLink[]> = {
   ],
   'About PASALHO': [
     { label: 'Our story', href: '/about' },
-    { label: 'Privacy', href: '/privacy' },
-    { label: 'Terms', href: '/terms' },
+    { label: 'Privacy status', href: '/privacy' },
+    { label: 'Terms status', href: '/terms' },
   ],
 };
 
