@@ -41,7 +41,7 @@ export function BuyBox({ product }: { product: Product }) {
   const save = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
   const unavailable = isUnavailable(product);
   return <div className="buy-box">
-    <span className="brand">{product.brand}</span><h1>{product.name}</h1>
+    {product.brand !== 'Brand not specified' && <span className="brand">{product.brand}</span>}<h1>{product.name}</h1>
     {product.imageIllustrative && <p className="text-sm text-slate-600">Illustrative ingredient photo. Actual brand and packaging may differ.</p>}
     {!browseOnly && <div className="pdp-rating">★ {product.rating || '—'} <a href="#reviews">{product.reviews} reviews</a></div>}
     <div className="pdp-price"><strong>{formatPrice(product.price)}</strong>{!browseOnly && product.originalPrice && <><del>{formatPrice(product.originalPrice)}</del><span>Save {save}%</span></>}</div>
