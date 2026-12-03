@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? await getWebCheckoutEnabled()
       ? `${product.name} is listed in PASALHO's Birendranagar catalogue. Place a cash-on-delivery order online; current price, stock, and fulfilment are checked at checkout.`
       : `${product.name} is listed in the PASALHO catalogue preview for Birendranagar, Surkhet. Send a manual WhatsApp request; price, stock, and fulfilment require store confirmation.`
-    : description.length >= 70 ? description : `${description}${description ? ' ' : ''}Shop ${product.name} from ${product.brand} with Pasalho in Birendranagar, Surkhet. Check current NPR pricing and store availability.`;
+    : description.length >= 70 ? description : `${description}${description ? ' ' : ''}Shop ${product.name}${product.brand === 'Brand not specified' ? '' : ` from ${product.brand}`} with Pasalho in Birendranagar, Surkhet. Check current NPR pricing and store availability.`;
   return buildMetadata({ title: product.name, description: metaDescription, path: `/product/${product.slug}`, image: product.imageIllustrative ? undefined : product.image });
 }
 
