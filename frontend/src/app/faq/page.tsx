@@ -1,10 +1,13 @@
 import JsonLd from '@/components/JsonLd';
 import { isBrowseOnly } from '@/lib/publicLaunch';
+import { getWebCheckoutEnabled } from '@/lib/webCheckoutStatus';
 
-export default function FAQPage() {
-  const faqs = isBrowseOnly() ? [
+export default async function FAQPage() {
+  const browseOnly = isBrowseOnly();
+  const webCheckoutEnabled = await getWebCheckoutEnabled();
+  const faqs = browseOnly ? [
     { question: 'Is PASALHO open yet?', answer: 'PASALHO is preparing to open in Birendranagar, Surkhet. The store location and opening date will be announced when confirmed.' },
-    { question: 'Can I order online?', answer: 'Website checkout and online payments are not open. You can browse products and prepare a manual WhatsApp request. PASALHO will confirm stock, final price, delivery details, and whether it can accept the request.' },
+    { question: 'Can I order online?', answer: webCheckoutEnabled ? 'Website cash-on-delivery checkout is open. Sign in and review the current price, stock, and delivery or pickup options before placing an order. Card and wallet payments are not active.' : 'Website checkout and online payments are not open. You can browse products and prepare a manual WhatsApp request. PASALHO will confirm stock, final price, delivery details, and whether it can accept the request.' },
     { question: 'How can I contact PASALHO?', answer: 'Call +977 9822403262 or use the WhatsApp enquiry link on the contact page.' },
   ] : [
     {
@@ -56,7 +59,7 @@ export default function FAQPage() {
 
         <div className="mt-12 p-6 bg-emerald-50 border border-emerald-200 rounded-lg">
           <h2 className="text-lg font-semibold text-emerald-900 mb-2">Still need help?</h2>
-          <p className="text-emerald-800">{isBrowseOnly() ? 'Contact PASALHO on WhatsApp or call +977 9822403262 for current information.' : 'Contact Pasalho support or ask the team at your selected store for information specific to your location.'}</p>
+          <p className="text-emerald-800">{browseOnly ? 'Contact PASALHO on WhatsApp or call +977 9822403262 for current information.' : 'Contact Pasalho support or ask the team at your selected store for information specific to your location.'}</p>
         </div>
       </div>
     </div>

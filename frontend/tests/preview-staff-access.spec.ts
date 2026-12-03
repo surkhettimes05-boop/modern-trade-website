@@ -28,6 +28,9 @@ test('production preview keeps staff pages reachable without opening customer ro
 });
 
 test('only staff API namespaces may mutate during preview', () => {
+  expect(shouldBlockBrowseOnlyMutation('/api/web-vitals', 'POST')).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/web-vitals/other', 'POST')).toBe(true);
+  expect(shouldBlockBrowseOnlyMutation('/api/web-vitals', 'PUT')).toBe(true);
   for (const path of ['/api/operations-auth/login', '/api/operations-auth/logout', '/api/admin/products', '/api/admin/campaigns', '/api/creators']) {
     expect(isStaffManagementApi(path)).toBe(true);
     expect(shouldBlockBrowseOnlyMutation(path, 'POST')).toBe(false);

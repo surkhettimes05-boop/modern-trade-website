@@ -1,13 +1,15 @@
 import Link from 'next/link';
 import { isBrowseOnly } from '@/lib/publicLaunch';
+import { getWebCheckoutEnabled } from '@/lib/webCheckoutStatus';
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const webCheckoutEnabled = await getWebCheckoutEnabled();
   if (isBrowseOnly()) return <div className="shell page max-w-3xl">
     <p className="eyebrow">PASALHO SERVICES</p>
     <h1 className="text-4xl font-bold">Preparing to open in Birendranagar</h1>
-    <p className="mt-4 text-lg text-slate-700">Store location, operating hours, pickup, and delivery areas have not been confirmed. Website checkout and online payments are not open.</p>
-    <p className="mt-4 text-slate-700">Browse our published catalogue and prepare a manual WhatsApp request. PASALHO will confirm stock, final price, fulfilment, and acceptance.</p>
-    <div className="mt-7 flex flex-wrap gap-3"><Link className="primary-btn" href="/shop">Browse products</Link><Link className="secondary-btn" href="/contact">Contact PASALHO</Link></div>
+    <p className="mt-4 text-lg text-slate-700">Store location, operating hours, pickup, and delivery areas have not been confirmed. {webCheckoutEnabled ? 'Website cash-on-delivery checkout is open for eligible orders. Card and wallet payments are not active.' : 'Website checkout and online payments are not open.'}</p>
+    <p className="mt-4 text-slate-700">{webCheckoutEnabled ? 'Browse our published catalogue and sign in to review the current price, stock, and delivery or pickup options before placing an order.' : 'Browse our published catalogue and prepare a manual WhatsApp request. PASALHO will confirm stock, final price, fulfilment, and acceptance.'}</p>
+    <div className="mt-7 flex flex-wrap gap-3"><Link className="primary-btn" href="/shop">Browse products</Link>{webCheckoutEnabled && <Link className="secondary-btn" href="/account">Sign in</Link>}<Link className="secondary-btn" href="/contact">Contact PASALHO</Link></div>
   </div>;
   return (
     <div className="min-h-screen bg-gray-50">

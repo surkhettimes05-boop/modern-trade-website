@@ -32,7 +32,7 @@ export default function RouteChrome({
         webCheckoutEnabled={webCheckoutEnabled}
         creatorPortalEnabled={creatorPortalEnabled}
       />
-      {browseOnly && pathname !== "/" && <div role="status" className="border-b border-amber-300 bg-amber-100 px-4 py-3 text-center text-sm font-semibold text-amber-950">
+      {browseOnly && pathname !== "/" && <div role="status" className="preview-banner">
         {webCheckoutEnabled
           ? 'PASALHO catalogue preview — website COD checkout is open. Listed prices and stock are confirmed during checkout; the store will review each order.'
           : 'PASALHO catalogue preview — browse products or send a manual request through WhatsApp. Store location and opening details are to be announced. PASALHO must confirm stock, price, delivery, and acceptance.'}

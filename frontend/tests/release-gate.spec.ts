@@ -69,12 +69,12 @@ test.describe("release browser gate", () => {
 
   test("storefront browsing and cart persistence work", async ({ page }) => {
     await page.goto("/shop", { waitUntil: "domcontentloaded" });
-    const firstProduct = page.locator(".product-card").first();
+    const firstProduct = page.locator(".product-card").filter({ has: page.locator('.add-btn:not([disabled])') }).first();
     await expect(page.getByText("Loading products...")).toHaveCount(0, { timeout: 12_000 });
     await expect(firstProduct).toBeVisible({ timeout: 12_000 });
     const productHref = await firstProduct.locator("a").first().getAttribute("href");
     expect(productHref).toMatch(/^\/product\//);
-    await firstProduct.getByRole("button", { name: /add to cart/i }).click();
+    await firstProduct.getByRole("button", { name: /add to (?:cart|WhatsApp request)/i }).click();
     await expect(page.getByRole("dialog", { name: "Cart (1)" })).toBeVisible();
     await page.goto("/cart");
     await expect(page.getByRole("heading", { name: "Your cart", exact: true })).toBeVisible();
@@ -89,7 +89,7 @@ test.describe("release browser gate", () => {
   test("guest can prepare a complete WhatsApp order request", async ({ page }) => {
     await page.goto("/shop", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Loading products...")).toHaveCount(0, { timeout: 12_000 });
-    await page.locator(".product-card").first().getByRole("button", { name: /add to cart/i }).click();
+    await page.locator(".product-card .add-btn:not([disabled])").first().click();
     await page.goto("/whatsapp-order");
 
     await page.getByLabel("Full name").fill("Ram Sharma");
@@ -125,10 +125,20 @@ test.describe("release browser gate", () => {
     await expect(page.getByRole("button", { name: "Close" })).toBeHidden();
 
     await page.goto("/account/dashboard");
-    await expect(page).toHaveURL(/\/account(?:\?next=\/account\/dashboard)?$/);
-    await page.goto("/account");
-    await expect(page.getByRole("heading", { name: "Pasalho Account" })).toBeVisible();
-    await expect(page.getByLabel(/phone/i)).toHaveCount(0);
+    const checkoutStatus = await page.request.get('/api/public/checkout-status');
+    expect(checkoutStatus.ok()).toBe(true);
+    const { enabled } = await checkoutStatus.json() as { enabled: boolean };
+    const browseOnly = await page.locator('.preview-banner').count() > 0;
+    if (enabled || !browseOnly) {
+      await expect(page).toHaveURL(/\/account(?:\?next=\/account\/dashboard)?$/);
+      await page.goto('/account');
+      await expect(page.getByRole('heading', { name: 'Pasalho Account' })).toBeVisible();
+      await expect(page.getByLabel(/phone/i)).toHaveCount(0);
+    } else {
+      await expect(page).toHaveURL(/\/launch-info$/);
+      await page.goto('/account');
+      await expect(page).toHaveURL(/\/launch-info$/);
+    }
   });
 
   test("loyalty enrollment is unavailable on the public website", async ({ page }) => {

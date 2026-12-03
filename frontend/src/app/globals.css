@@ -142,3 +142,20 @@
 .mobile-panel-brand{display:inline-flex;width:max-content;align-items:center;padding-bottom:8px;border-bottom:1px solid #d9e5dc}
 .founding-join{color:#fff!important}
 @media(max-width:800px){.brand-logo-wordmark{font-size:16px}}
+
+/* Keep the storefront palette aligned with the PASALHO mark. */
+:root{--ink:#103d2b;--brand:#103d2b;--brand2:#1c6b4a;--lime:#ffbd2e;--cream:#fff9e9;--warm:#f5f0df;--line:#dfe6dc;--danger:#b34b3d;--shadow:0 12px 36px rgba(16,61,43,.12)}
+.utility{background:var(--cream);border-bottom-color:var(--line)}
+.quick-hero-offer,.quick-hero-cta{background:var(--lime);color:var(--ink)}
+.quick-hero-cta:hover{background:#e6a91f}
+.quick-hero-kicker,.quick-hero-note{color:#fff0b8}
+.quick-promo-lime{background:#6c7b35}.quick-promo-teal{background:#176b51}.quick-promo-gold{background:#9b751f}.quick-promo-blue{background:#35584a}
+.preview-banner{border-bottom:1px solid #e5c15a;background:#fff4cf;color:#4c3a0b;padding:12px 16px;text-align:center;font-size:14px;font-weight:700}
+.brand-logo-wordmark{color:var(--brand)}
+.brand-logo-light .brand-logo-wordmark{color:var(--cream)}
+.footer-top,.footer-bottom{border-color:#315844}
+.footer-bottom{color:#b4c9be}
+footer{background:var(--ink)}
+.category-card-placeholder{background:linear-gradient(135deg,#f7edc8,var(--cream))!important;color:var(--brand)}
+.illustrative-badge{color:var(--brand)}
+.mobile-nav a[aria-current="page"]{background:#fff4cf;color:var(--brand)}

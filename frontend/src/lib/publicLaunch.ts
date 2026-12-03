@@ -49,6 +49,7 @@ export function shouldBlockBrowseOnlyMutation(
     /^\/api\/creator-portal\/(?:google|logout)$/.test(pathname);
   return pathname.startsWith('/api/') &&
     !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
+    !(pathname === '/api/web-vitals' && method === 'POST') &&
     !isStaffManagementApi(pathname) &&
     !(webCheckoutEnabled && webCheckoutApi) &&
     !creatorPortalApi;

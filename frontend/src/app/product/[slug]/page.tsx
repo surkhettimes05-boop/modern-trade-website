@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import JsonLd from '@/components/JsonLd';
 import { ProductCard } from '@/components/CommerceClient';
-import { BuyBox, ProductGallery } from '@/components/ProductDetailClient';
+import { BuyBox, ProductDetailFallback, ProductGallery } from '@/components/ProductDetailClient';
 import { formatPrice } from '@/lib/catalog';
 import { isBrowseOnly } from '@/lib/publicLaunch';
 import { getWebCheckoutEnabled } from '@/lib/webCheckoutStatus';
@@ -30,7 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
-  if (!product) notFound();
+  if (!product) {
+    const { productsAvailable } = await getCatalog();
+    return productsAvailable ? notFound() : <ProductDetailFallback slug={slug} />;
+  }
   const browseOnly = isBrowseOnly();
   const webCheckoutEnabled = await getWebCheckoutEnabled();
   const { products, categories } = await getCatalog();
