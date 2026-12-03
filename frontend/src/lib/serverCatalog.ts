@@ -19,18 +19,23 @@ function apiBaseUrl() {
 async function fetchPublic<T>(path: string): Promise<T[]> {
   const base = apiBaseUrl();
   if (!base) return [];
-  try {
-    const response = await fetch(new URL(`/api/public/${path}`, base), {
-      cache: 'no-store',
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) return [];
-    const value: unknown = await response.json();
-    return Array.isArray(value) ? value as T[] : [];
-  } catch {
-    return [];
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(new URL(`/api/public/${path}`, base), {
+        cache: 'no-store',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (response.ok) {
+        const value: unknown = await response.json();
+        return Array.isArray(value) ? value as T[] : [];
+      }
+    } catch {
+      // A transient catalog failure should not turn valid product URLs into 404s.
+    }
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
   }
+  return [];
 }
 
 export const getCatalog = cache(async (): Promise<CatalogData> => {
