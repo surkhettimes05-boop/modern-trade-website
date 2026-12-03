@@ -9,16 +9,48 @@ import { resilientFetch } from '@/lib/resilientFetch';
 import BrandLogo from '@/components/BrandLogo';
 
 type CartItem = { product: Product; qty: number };
+type ServerCartItem = { product_id: string; quantity: number };
+const cartSnapshot = (value: CartItem[]) => JSON.stringify(value.map(({ product, qty }) => ({ product_id: product.id, quantity: qty })).sort((a, b) => a.product_id.localeCompare(b.product_id)));
+function applyCartEdits(base: CartItem[], before: CartItem[], after: CartItem[]): CartItem[] {
+  const result = new Map(base.map((item) => [item.product.id, { ...item }]));
+  const original = new Map(before.map((item) => [item.product.id, item.qty]));
+  for (const item of after) {
+    const delta = item.qty - (original.get(item.product.id) || 0);
+    if (delta) result.set(item.product.id, { product: item.product, qty: Math.min(999, (result.get(item.product.id)?.qty || 0) + delta) });
+    original.delete(item.product.id);
+  }
+  for (const [id, qty] of original) {
+    const current = result.get(id);
+    if (current) result.set(id, { ...current, qty: current.qty - qty });
+  }
+  return [...result.values()].filter((item) => item.qty > 0);
+}
 type DisplayPrice = { sku: string; regularUnitPrice: string; appliedUnitPrice: string; savingPerUnit: string; promotionSnapshot: { id: string; name: string; version: number } | null };
 type PricingQuoteItem = Omit<DisplayPrice, 'savingPerUnit'> & { quantity: string; lineDiscount: string; lineTotal: string };
 type PricingQuote = { quoteId: string; channel: 'WEB'; items: PricingQuoteItem[]; subtotal: string; discountTotal: string; finalTotal: string; campaignPromotion: { id: string; name: string; promotionType: 'PERCENTAGE'; discountValue: string } | null; currency: 'NPR'; issuedAt: string; expiresAt: string; signedQuoteToken: string };
-type ShopContext = { browseOnly: boolean; webCheckoutEnabled: boolean; items: CartItem[]; products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[]; selectedStore: Store | null; setSelectedStore: (store: Store) => void; add: (product: Product) => void; change: (id: string, delta: number) => void; clear: () => void; drawer: boolean; setDrawer: (value: boolean) => void; loading: boolean; catalogAvailable: boolean; authenticated: boolean | null; pricingQuote: PricingQuote | null; pricingQuoteNeedsConfirmation: boolean; requirePricingQuoteConfirmation: () => void; confirmPricingQuote: () => void; pricingBusy: boolean; pricingError: string; refreshPricingQuote: () => Promise<PricingQuote>; };
+type ShopContext = { browseOnly: boolean; webCheckoutEnabled: boolean; items: CartItem[]; products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[]; selectedStore: Store | null; setSelectedStore: (store: Store) => void; add: (product: Product) => void; change: (id: string, delta: number) => void; clear: () => void; drawer: boolean; setDrawer: (value: boolean) => void; loading: boolean; catalogAvailable: boolean; authenticated: boolean | null; cartSyncError: string; retryCartSync: () => void; pricingQuote: PricingQuote | null; pricingQuoteNeedsConfirmation: boolean; requirePricingQuoteConfirmation: () => void; confirmPricingQuote: () => void; pricingBusy: boolean; pricingError: string; refreshPricingQuote: () => Promise<PricingQuote>; };
 const Ctx = createContext<ShopContext | null>(null);
 
 export function CommerceProvider({ children, browseOnly = false, webCheckoutEnabled: initialWebCheckoutEnabled = false, initialProducts = [], initialCategories = [], initialStores = [], initialOffers = [], initialCampaigns = [] }: { children: React.ReactNode; browseOnly?: boolean; webCheckoutEnabled?: boolean; initialProducts?: Product[]; initialCategories?: StorefrontCategory[]; initialStores?: Store[]; initialOffers?: Offer[]; initialCampaigns?: Campaign[] }) {
   const [webCheckoutEnabled, setWebCheckoutEnabled] = useState(initialWebCheckoutEnabled);
   const [products, setProducts] = useState<Product[]>(initialProducts); const [categories, setCategories] = useState<StorefrontCategory[]>(initialCategories); const [stores, setStores] = useState<Store[]>(initialStores); const [offers, setOffers] = useState<Offer[]>(initialOffers); const [campaigns, setCampaigns] = useState<Campaign[]>(initialCampaigns); const [loading, setLoading] = useState(!(initialProducts.length && initialCategories.length)); const [catalogAvailable, setCatalogAvailable] = useState(Boolean(initialProducts.length || initialCategories.length || initialStores.length)); const [items, setItems] = useState<CartItem[]>([]); const [drawer, setDrawer] = useState(false); const [selectedStore, setSelectedStoreState] = useState<Store | null>(initialStores.find((store) => !store.is_temporarily_closed) || null); const [hydrated, setHydrated] = useState(false);
   const [authenticated, setAuthenticated] = useState<boolean | null>(browseOnly && !webCheckoutEnabled ? false : null);
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [authEpoch, setAuthEpoch] = useState(0);
+  const [cartSyncError, setCartSyncError] = useState('');
+  const [cartRetryEpoch, setCartRetryEpoch] = useState(0);
+  const [cartSync, setCartSync] = useState<{ key: string; cartId: string; snapshot: string } | null>(null);
+  const cartSessionKey = useRef('');
+  const cartMutationVersion = useRef(0);
+  const cartSyncInFlight = useRef(false);
+  const itemsRef = useRef(items);
+  useEffect(() => { itemsRef.current = items; }, [items]);
+  useEffect(() => {
+    const refresh = () => setAuthEpoch((value) => value + 1);
+    window.addEventListener('pasalho:customer-auth-changed', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { window.removeEventListener('pasalho:customer-auth-changed', refresh); window.removeEventListener('focus', refresh); };
+  }, []);
   useEffect(() => {
     if (!browseOnly) return;
     const controller = new AbortController();
@@ -29,10 +61,10 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
         if (!controller.signal.aborted) {
           const enabled = Boolean(body && typeof body === 'object' && (body as { enabled?: unknown }).enabled === true);
           setWebCheckoutEnabled(enabled);
-          if (!enabled) setAuthenticated(false);
+          if (!enabled) { setAuthenticated(false); setCustomerId(null); setCartSync(null); cartSessionKey.current = ''; }
         }
       } catch {
-        if (!controller.signal.aborted) { setWebCheckoutEnabled(false); setAuthenticated(false); }
+        if (!controller.signal.aborted) { setWebCheckoutEnabled(false); setAuthenticated(false); setCustomerId(null); setCartSync(null); cartSessionKey.current = ''; }
       }
     };
     void refresh();
@@ -85,17 +117,34 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
     }
   }, [requestPricingQuote]);
   useEffect(() => {
-    if (browseOnly && !webCheckoutEnabled) return;
+    if (browseOnly && !webCheckoutEnabled && authEpoch === 0) return;
     const controller = new AbortController();
     resilientFetch('/api/auth/session/validate', {
       credentials: 'include',
       cache: 'no-store',
       signal: controller.signal,
     })
-      .then((response) => setAuthenticated(response.ok))
-      .catch(() => { if (!controller.signal.aborted) setAuthenticated(false); });
+      .then(async (response) => {
+        const body = response.ok ? await response.json() : null;
+        if (controller.signal.aborted) return;
+        const id = typeof body?.customer?.id === 'string' ? body.customer.id : null;
+        setAuthenticated(Boolean(id));
+        setCustomerId(id);
+        if (!id) {
+          setCartSync(null);
+          cartSessionKey.current = '';
+          if (localStorage.getItem('pasalho-cart-owner')) {
+            localStorage.removeItem('pasalho-cart-owner');
+            localStorage.removeItem('pasalho-cart-source');
+            localStorage.removeItem('pasalho-cart-dirty');
+            localStorage.removeItem('pasalho-cart-merge-pending');
+            setItems([]);
+          }
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) { setAuthenticated(false); setCustomerId(null); setCartSync(null); cartSessionKey.current = ''; } });
     return () => controller.abort();
-  }, [browseOnly, webCheckoutEnabled]);
+  }, [browseOnly, webCheckoutEnabled, authEpoch]);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -138,17 +187,110 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
     }, Math.max(0, delay));
     return () => window.clearTimeout(timer);
   }, [pricingQuote, refreshPricingQuote]);
-  useEffect(() => { const timer = window.setTimeout(() => { try { const saved = localStorage.getItem('pasalho-cart-v1'); if (saved) setItems(JSON.parse(saved)); const storeId = localStorage.getItem('pasalho-store'); if (storeId) setSelectedStoreState({ id: storeId, name: 'Selected store' }); } catch { /* ignore malformed browser state */ } finally { setHydrated(true); } }, 0); return () => window.clearTimeout(timer); }, []);
+  useEffect(() => { const timer = window.setTimeout(() => { try { const saved = localStorage.getItem('pasalho-cart-v1'); if (saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) { setItems(parsed); if (parsed.length && !localStorage.getItem('pasalho-cart-owner') && !localStorage.getItem('pasalho-cart-source')) localStorage.setItem('pasalho-cart-source', crypto.randomUUID()); } } const storeId = localStorage.getItem('pasalho-store'); if (storeId) setSelectedStoreState({ id: storeId, name: 'Selected store' }); } catch { /* ignore malformed browser state */ } finally { setHydrated(true); } }, 0); return () => window.clearTimeout(timer); }, []);
   useEffect(() => { if (hydrated) localStorage.setItem('pasalho-cart-v1', JSON.stringify(items)); }, [hydrated, items]);
   useEffect(() => { if (!hydrated || !products.length) return; const timer = window.setTimeout(() => { const productsBySku = new Map(products.map((product) => [product.sku || product.id, product])); setItems((current) => current.flatMap((item) => { const product = productsBySku.get(item.product.sku || item.product.id); return product ? [{ ...item, product }] : []; })); }, 0); return () => window.clearTimeout(timer); }, [hydrated, products]);
+  useEffect(() => {
+    if (!hydrated || !customerId || !selectedStore || !products.length || (browseOnly && !webCheckoutEnabled)) return;
+    const key = `${customerId}:${selectedStore.id}`;
+    if (cartSessionKey.current === key) return;
+    cartSessionKey.current = key;
+    let active = true;
+    const reconcile = async () => {
+      let localBefore = itemsRef.current;
+      const version = cartMutationVersion.current;
+      const owner = localStorage.getItem('pasalho-cart-owner');
+      let sourceId = localStorage.getItem('pasalho-cart-source');
+      if (owner && owner !== customerId) {
+        localBefore = [];
+        sourceId = null;
+        localStorage.removeItem('pasalho-cart-source');
+        localStorage.removeItem('pasalho-cart-dirty');
+        localStorage.removeItem('pasalho-cart-merge-pending');
+        setItems([]);
+      }
+      if (localBefore.length && !owner && !sourceId) {
+        sourceId = crypto.randomUUID();
+        localStorage.setItem('pasalho-cart-source', sourceId);
+      }
+      const headers = { 'Content-Type': 'application/json', 'x-csrf-token': csrf() };
+      let cartId: string;
+      let rows: ServerCartItem[];
+      let mergeBefore = localBefore;
+      const pendingRaw = localStorage.getItem('pasalho-cart-merge-pending');
+      if (sourceId && (localBefore.length || pendingRaw)) {
+        const pending = pendingRaw ? JSON.parse(pendingRaw) as { store_id: string; source_id: string; items: ServerCartItem[] } : null;
+        const mergeItems: ServerCartItem[] = pending?.source_id === sourceId && pending.store_id === selectedStore.id && Array.isArray(pending.items)
+          ? pending.items : JSON.parse(cartSnapshot(localBefore));
+        const catalog = new Map(products.map((product) => [product.id, product]));
+        mergeBefore = mergeItems.map((row) => ({ product: catalog.get(row.product_id)!, qty: row.quantity }));
+        if (mergeBefore.some((item) => !item.product)) throw new Error('A browser cart product is no longer in the catalogue. Please review your cart.');
+        const payload = { store_id: selectedStore.id, source_id: sourceId, items: mergeItems };
+        localStorage.setItem('pasalho-cart-merge-pending', JSON.stringify(payload));
+        const response = await resilientFetch('/api/shopping-cart/merge-browser', { method: 'POST', credentials: 'include', headers, body: JSON.stringify(payload) });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          if (body.code === 'CART_REVIEW_REQUIRED') localStorage.removeItem('pasalho-cart-merge-pending');
+          throw new Error(typeof body.error === 'string' ? body.error : 'Could not merge your browser cart.');
+        }
+        cartId = body.cart_id;
+        rows = body.items;
+      } else {
+        const response = await resilientFetch('/api/shopping-cart', { method: 'POST', credentials: 'include', headers, body: JSON.stringify({ store_id: selectedStore.id }) });
+        const cart = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(typeof cart.error === 'string' ? cart.error : 'Could not load your saved cart.');
+        cartId = cart.id;
+        if (owner === customerId && localStorage.getItem('pasalho-cart-dirty') === '1') {
+          if (localBefore.some((item) => !products.some((product) => product.id === item.product.id))) throw new Error('A cart product is no longer in the catalogue. Please review your cart.');
+          const snapshot = cartSnapshot(localBefore);
+          const syncResponse = await resilientFetch(`/api/shopping-cart/${cartId}/items`, { method: 'PUT', credentials: 'include', headers, body: JSON.stringify({ items: JSON.parse(snapshot) }) });
+          if (!syncResponse.ok) { const body = await syncResponse.json().catch(() => ({})); throw new Error(typeof body.error === 'string' ? body.error : 'Could not save your cart.'); }
+          rows = JSON.parse(snapshot);
+        } else {
+          const itemsResponse = await resilientFetch(`/api/shopping-cart/${cartId}/items`, { credentials: 'include', cache: 'no-store' });
+          if (!itemsResponse.ok) throw new Error('Could not load your saved cart.');
+          rows = await itemsResponse.json();
+        }
+      }
+      if (!active) return;
+      const catalog = new Map(products.map((product) => [product.id, product]));
+      if (!Array.isArray(rows) || rows.some((row) => !catalog.has(row.product_id))) throw new Error('A saved cart product is no longer in the catalogue. Please contact support before changing your cart.');
+      const base = rows.flatMap((row) => { const product = catalog.get(row.product_id); return product ? [{ product, qty: Number(row.quantity) }] : []; });
+      localStorage.setItem('pasalho-cart-owner', customerId);
+      localStorage.removeItem('pasalho-cart-source');
+      localStorage.removeItem('pasalho-cart-merge-pending');
+      const changedDuringMerge = cartMutationVersion.current !== version || cartSnapshot(mergeBefore) !== cartSnapshot(localBefore);
+      if (!changedDuringMerge) localStorage.removeItem('pasalho-cart-dirty');
+      else localStorage.setItem('pasalho-cart-dirty', '1');
+      setCartSync({ key, cartId, snapshot: cartSnapshot(base) });
+      setItems((current) => changedDuringMerge ? applyCartEdits(base, mergeBefore, current) : base);
+      setCartSyncError('');
+    };
+    void reconcile().catch((error) => { if (active) { cartSessionKey.current = ''; setCartSyncError(error instanceof Error ? error.message : 'Could not sync your cart.'); } });
+    return () => { active = false; };
+  }, [hydrated, customerId, selectedStore, products, browseOnly, webCheckoutEnabled, cartRetryEpoch]);
+  useEffect(() => {
+    if (!cartSync || cartSync.key !== `${customerId}:${selectedStore?.id}` || cartSync.snapshot === cartSnapshot(items) || cartSyncInFlight.current) return;
+    const snapshot = cartSnapshot(items);
+    const timer = window.setTimeout(() => {
+      if (cartSyncInFlight.current) return;
+      cartSyncInFlight.current = true;
+      void resilientFetch(`/api/shopping-cart/${cartSync.cartId}/items`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf() }, body: JSON.stringify({ items: JSON.parse(snapshot) }) })
+        .then(async (response) => { if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(typeof body.error === 'string' ? body.error : 'Could not save your cart.'); } setCartSync((current) => current?.key === cartSync.key ? { ...current, snapshot } : current); if (cartSnapshot(itemsRef.current) === snapshot) localStorage.removeItem('pasalho-cart-dirty'); setCartSyncError(''); })
+        .catch((error) => setCartSyncError(error instanceof Error ? error.message : 'Could not save your cart.'))
+        .finally(() => { cartSyncInFlight.current = false; if (cartSessionKey.current !== cartSync.key) setCartRetryEpoch((value) => value + 1); });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [items, cartSync, customerId, selectedStore, cartRetryEpoch]);
   useEffect(() => { if (initialProducts.length && initialCategories.length && initialStores.length) return; const controller = new AbortController(); const fetchArray = async (url: string) => { const response = await resilientFetch(url, { signal: controller.signal, timeoutMs: 5000, retries: 1 }); if (!response.ok) throw new Error(`Catalog request failed (${response.status})`); const body: unknown = await response.json(); if (!Array.isArray(body)) throw new Error('Catalog response is invalid'); return body; }; Promise.all([fetchArray('/api/public/products?limit=2500'), fetchArray('/api/public/categories'), fetchArray('/api/public/stores'), fetchArray('/api/public/offers')]).then(([productRows, categoryRows, storeRows, offerRows]) => { const nextStores = storeRows as Store[]; const apiProducts = (productRows as Record<string, unknown>[]).map(mapProduct).filter((p) => p.price > 0); const apiCategories = (categoryRows as Record<string, unknown>[]).map(mapCategory); setProducts(apiProducts); setCategories(apiCategories); setStores(nextStores); setOffers(offerRows as Offer[]); void fetchArray('/api/public/campaigns?channel=WEB').then((campaignRows) => setCampaigns(campaignRows as Campaign[])).catch(() => setCampaigns([])); setCatalogAvailable(true); setSelectedStoreState((current) => current?.id && nextStores.find((s) => s.id === current.id && !s.is_temporarily_closed) || nextStores.find((s) => !s.is_temporarily_closed) || null); }).catch(() => { if (!controller.signal.aborted) { setProducts([]); setCategories([]); setStores([]); setOffers([]); setCampaigns([]); setCatalogAvailable(false); } }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [initialCategories.length, initialProducts.length, initialStores.length]);
   const selected = (store: Store) => { setSelectedStoreState(store); localStorage.setItem('pasalho-store', store.id); };
-  const add = (product: Product) => { setItems((current) => { const found = current.find((item) => item.product.id === product.id); return found ? current.map((item) => item.product.id === product.id ? { ...item, qty: item.qty + 1 } : item) : [...current, { product, qty: 1 }]; }); setDrawer(true); };
-  const change = (id: string, delta: number) => setItems((current) => current.map((item) => item.product.id === id ? { ...item, qty: item.qty + delta } : item).filter((item) => item.qty > 0));
-  const clear = () => { setItems([]); setPricingQuoteNeedsConfirmation(false); setDrawer(false); };
+  const noteCartMutation = () => { cartMutationVersion.current += 1; if (localStorage.getItem('pasalho-cart-owner')) localStorage.setItem('pasalho-cart-dirty', '1'); };
+  const add = (product: Product) => { if (!cartSync && !localStorage.getItem('pasalho-cart-owner') && !localStorage.getItem('pasalho-cart-source')) localStorage.setItem('pasalho-cart-source', crypto.randomUUID()); noteCartMutation(); setItems((current) => { const found = current.find((item) => item.product.id === product.id); return found ? current.map((item) => item.product.id === product.id ? { ...item, qty: Math.min(999, item.qty + 1) } : item) : [...current, { product, qty: 1 }]; }); setDrawer(true); };
+  const change = (id: string, delta: number) => { noteCartMutation(); setItems((current) => current.map((item) => item.product.id === id ? { ...item, qty: Math.min(999, item.qty + delta) } : item).filter((item) => item.qty > 0)); };
+  const clear = () => { noteCartMutation(); setItems([]); setPricingQuoteNeedsConfirmation(false); setDrawer(false); };
   const requirePricingQuoteConfirmation = () => setPricingQuoteNeedsConfirmation(true);
   const confirmPricingQuote = () => setPricingQuoteNeedsConfirmation(false);
-  return <Ctx.Provider value={{ browseOnly, webCheckoutEnabled, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote }}>{children}<CartDrawer /></Ctx.Provider>;
+  return <Ctx.Provider value={{ browseOnly, webCheckoutEnabled, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, cartSyncError, retryCartSync: () => setCartRetryEpoch((value) => value + 1), pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote }}>{children}<CartDrawer /></Ctx.Provider>;
 }
 export const useShop = () => { const value = useContext(Ctx); if (!value) throw new Error('shop provider missing'); return value; };
 
@@ -185,7 +327,7 @@ export function ProductCard({ product, compact = false }: { product: Product; co
 export function Quantity({ id, qty }: { id: string; qty: number }) { const { change } = useShop(); return <div className="quantity"><button onClick={() => change(id, -1)} aria-label="Decrease quantity"><Minus size={16} /></button><span>{qty}</span><button onClick={() => change(id, 1)} aria-label="Increase quantity"><Plus size={16} /></button></div>; }
 export function CartButton() { const { items, setDrawer } = useShop(); const count = items.reduce((n, item) => n + item.qty, 0); return <button className="nav-action" onClick={() => setDrawer(true)} aria-label={`Cart with ${count} items`}><ShoppingCart /><span>Cart</span>{count ? <i>{count}</i> : null}</button>; }
 function CartDrawer() {
-  const { items, drawer, setDrawer, authenticated, pricingQuote, pricingBusy, pricingError, browseOnly, webCheckoutEnabled } = useShop();
+  const { items, drawer, setDrawer, authenticated, cartSyncError, retryCartSync, pricingQuote, pricingBusy, pricingError, browseOnly, webCheckoutEnabled } = useShop();
   const subtotal = pricingQuote ? Number(pricingQuote.finalTotal) : authenticated === false ? items.reduce((n, item) => n + item.product.price * item.qty, 0) : 0;
   const quoteLines = new Map(pricingQuote?.items.map((line) => [line.sku, line]) || []);
   const dialogRef = useRef<HTMLElement>(null);
@@ -230,7 +372,7 @@ function CartDrawer() {
   }, [drawer, setDrawer]);
 
   if (!drawer) return null;
-  return <><button className="drawer-backdrop" onClick={() => setDrawer(false)} aria-label="Close cart" /><aside className="cart-drawer open" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" ref={dialogRef}><header><div><p className="eyebrow">Your basket</p><h2 id="cart-drawer-title">Cart ({items.length})</h2></div><button onClick={() => setDrawer(false)} aria-label="Close" ref={closeRef}><X /></button></header>{items.length ? <><div className="drawer-items">{items.map((item) => { const line = item.product.sku ? quoteLines.get(item.product.sku) : undefined; return <div className="drawer-item" key={item.product.id}><Image src={item.product.image} width={80} height={80} alt="" /><div><b>{item.product.name}</b><strong>{line ? formatPrice(Number(line.lineTotal)) : authenticated === false ? formatPrice(item.product.price * item.qty) : pricingBusy ? 'Updating price…' : 'Price unavailable'}</strong>{line && <small className="block text-slate-500">Regular {formatPrice(Number(line.regularUnitPrice))} · Applied {formatPrice(Number(line.appliedUnitPrice))}</small>}<Quantity id={item.product.id} qty={item.qty} /></div></div>; })}</div><div className="drawer-summary"><p><span>{browseOnly && !webCheckoutEnabled ? 'Estimated subtotal' : 'Payable'}</span><strong>{pricingBusy ? 'Updating price…' : pricingQuote || authenticated === false ? formatPrice(subtotal) : 'Price unavailable'}</strong></p>{pricingQuote && Number(pricingQuote.discountTotal) > 0 && <p className="text-sm text-emerald-800">Savings{pricingQuote.campaignPromotion ? ` · ${pricingQuote.campaignPromotion.name}` : ''} {formatPrice(Number(pricingQuote.discountTotal))}</p>}{pricingError && <p role="alert" className="text-sm text-red-700">{pricingError}</p>}<Link href="/cart" onClick={() => setDrawer(false)} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#168b52] px-5 py-3 font-bold text-white"><ShoppingCart size={19} /> {browseOnly && !webCheckoutEnabled ? 'Review request' : 'Review cart & checkout'}</Link><Link href="/whatsapp-order" onClick={() => setDrawer(false)} className="mt-3 flex items-center justify-center gap-2 text-center text-sm font-bold text-emerald-800"><MessageCircle size={17} /> {browseOnly && !webCheckoutEnabled ? 'Prepare WhatsApp request' : 'Order through WhatsApp'}</Link>{browseOnly && !webCheckoutEnabled && <small className="mt-2 block text-slate-600">The store confirms stock, price, and delivery before accepting.</small>}</div></> : <div className="empty-cart"><ShoppingCart size={48} /><h3>Your cart is ready for good things</h3><button className="primary-btn" onClick={() => setDrawer(false)}>Start shopping</button></div>}</aside></>;
+    return <><button className="drawer-backdrop" onClick={() => setDrawer(false)} aria-label="Close cart" /><aside className="cart-drawer open" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" ref={dialogRef}><header><div><p className="eyebrow">Your basket</p><h2 id="cart-drawer-title">Cart ({items.length})</h2></div><button onClick={() => setDrawer(false)} aria-label="Close" ref={closeRef}><X /></button></header>{cartSyncError && <div className="px-4 py-2 text-sm text-red-700"><p role="alert">{cartSyncError}</p><button type="button" className="underline" onClick={retryCartSync}>Retry cart sync</button></div>}{items.length ? <><div className="drawer-items">{items.map((item) => { const line = item.product.sku ? quoteLines.get(item.product.sku) : undefined; return <div className="drawer-item" key={item.product.id}><Image src={item.product.image} width={80} height={80} alt="" /><div><b>{item.product.name}</b><strong>{line ? formatPrice(Number(line.lineTotal)) : authenticated === false ? formatPrice(item.product.price * item.qty) : pricingBusy ? 'Updating price…' : 'Price unavailable'}</strong>{line && <small className="block text-slate-500">Regular {formatPrice(Number(line.regularUnitPrice))} · Applied {formatPrice(Number(line.appliedUnitPrice))}</small>}<Quantity id={item.product.id} qty={item.qty} /></div></div>; })}</div><div className="drawer-summary"><p><span>{browseOnly && !webCheckoutEnabled ? 'Estimated subtotal' : 'Payable'}</span><strong>{pricingBusy ? 'Updating price…' : pricingQuote || authenticated === false ? formatPrice(subtotal) : 'Price unavailable'}</strong></p>{pricingQuote && Number(pricingQuote.discountTotal) > 0 && <p className="text-sm text-emerald-800">Savings{pricingQuote.campaignPromotion ? ` · ${pricingQuote.campaignPromotion.name}` : ''} {formatPrice(Number(pricingQuote.discountTotal))}</p>}{pricingError && <p role="alert" className="text-sm text-red-700">{pricingError}</p>}<Link href="/cart" onClick={() => setDrawer(false)} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#168b52] px-5 py-3 font-bold text-white"><ShoppingCart size={19} /> {browseOnly && !webCheckoutEnabled ? 'Review request' : 'Review cart & checkout'}</Link><Link href="/whatsapp-order" onClick={() => setDrawer(false)} className="mt-3 flex items-center justify-center gap-2 text-center text-sm font-bold text-emerald-800"><MessageCircle size={17} /> {browseOnly && !webCheckoutEnabled ? 'Prepare WhatsApp request' : 'Order through WhatsApp'}</Link>{browseOnly && !webCheckoutEnabled && <small className="mt-2 block text-slate-600">The store confirms stock, price, and delivery before accepting.</small>}</div></> : <div className="empty-cart"><ShoppingCart size={48} /><h3>Your cart is ready for good things</h3><button className="primary-btn" onClick={() => setDrawer(false)}>Start shopping</button></div>}</aside></>;
 }
 export function MobileNav() {
   const { items } = useShop();

@@ -2,6 +2,14 @@
 
 Record decisions that materially affect implementation. Do not rewrite past entries; supersede them with a new entry.
 
+## ADR-008 - Idempotent browser cart handoff after customer sign-in
+
+- Date: 2026-12-03
+- Status: Accepted for the Nepal COD pilot
+- Context: The guest cart lived only in browser storage, while checkout used a customer-owned server cart. The existing merge route required both carts to be owned by the same customer, so it could not hand off the anonymous cart. Client navigation after Google sign-in also left the root provider's session state stale.
+- Decision: A signed-in customer submits a browser cart source UUID and immutable pending snapshot to a CSRF-protected route. The backend transaction validates the canonical store price and stock, combines quantities with the active customer cart, and records the source and payload hash before committing. Retries with the same payload return the existing cart; changed or cross-customer retries fail. The browser keeps pending edits until the server confirms them, then saves subsequent customer cart snapshots by customer and store.
+- Consequences: A cart with unavailable stock requires review before merge; no unverified item is silently discarded. The website checkout switch remains closed until production data and operational release evidence pass. Legacy anonymous local storage entries receive a new source UUID on hydration.
+
 ## ADR-007 - Weekly store hours and catalogue copy are checkout prerequisites
 
 - Date: 2026-12-03

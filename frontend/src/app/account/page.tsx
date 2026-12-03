@@ -33,6 +33,7 @@ export default function AccountPage() {
       if (!response.ok) {
         throw new Error(typeof body.error === "string" ? body.error : "Google sign-in failed.");
       }
+      window.dispatchEvent(new Event('pasalho:customer-auth-changed'));
       router.push(nextDestination());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Google sign-in failed.");

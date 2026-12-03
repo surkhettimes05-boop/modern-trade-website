@@ -6,7 +6,7 @@ import { Quantity, useShop } from '@/components/CommerceClient';
 import { formatPrice } from '@/lib/catalog';
 
 export default function CartPage() {
-  const { items, authenticated, pricingQuote, pricingBusy, pricingError, browseOnly, webCheckoutEnabled } = useShop();
+  const { items, authenticated, cartSyncError, retryCartSync, pricingQuote, pricingBusy, pricingError, browseOnly, webCheckoutEnabled } = useShop();
   const subtotal = pricingQuote
     ? Number(pricingQuote.finalTotal)
     : authenticated === false
@@ -18,6 +18,7 @@ export default function CartPage() {
     <div className="shell page cart-page">
       <nav className="breadcrumbs"><Link href="/">Home</Link><span>›</span>Cart</nav>
       <h1>Your cart</h1>
+      {cartSyncError && <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"><p role="alert">{cartSyncError}</p><button type="button" className="mt-1 underline" onClick={retryCartSync}>Retry cart sync</button></div>}
       {items.length ? (
         <div className="cart-layout">
           <div>

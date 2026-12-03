@@ -1,4 +1,15 @@
 import { query, getPool } from "../database/connection.js";
+import { createHash } from "node:crypto";
+import { loadCanonicalCartItems } from "./cartValidationService.js";
+
+export class BrowserCartMergeError extends Error {
+  constructor(
+    public readonly code: "SOURCE_REUSED" | "CART_REVIEW_REQUIRED",
+    public readonly issues: Array<{ product_id: string; code: string }> = [],
+  ) {
+    super(code === "SOURCE_REUSED" ? "This browser cart was already merged with different details" : "Review cart availability before merging");
+  }
+}
 
 interface ShoppingCart {
   id: string;
@@ -25,6 +36,92 @@ interface CartItem {
 }
 
 export class ShoppingCartService {
+  async mergeBrowserCart(input: {
+    customerId: string;
+    storeId: string;
+    sourceId: string;
+    items: Array<{ product_id: string; quantity: number }>;
+  }): Promise<{ cart_id: string | null; items: Array<{ product_id: string; quantity: number }>; merged: boolean }> {
+    const sorted = [...input.items].sort((a, b) => a.product_id.localeCompare(b.product_id));
+    const payloadHash = createHash("sha256")
+      .update(JSON.stringify({ storeId: input.storeId, items: sorted }))
+      .digest("hex");
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${input.customerId}:${input.storeId}`]);
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [input.sourceId]);
+      const prior = await client.query(
+        "SELECT customer_id, store_id, cart_id, payload_hash FROM browser_cart_merges WHERE source_id = $1 FOR UPDATE",
+        [input.sourceId],
+      );
+      if (prior.rowCount) {
+        const source = prior.rows[0];
+        if (source.customer_id !== input.customerId || source.store_id !== input.storeId || source.payload_hash !== payloadHash)
+          throw new BrowserCartMergeError("SOURCE_REUSED");
+        const existing = await client.query(
+          `SELECT ci.product_id, ci.quantity
+             FROM cart_items ci JOIN shopping_carts sc ON sc.id = ci.cart_id
+            WHERE sc.id = $1 AND sc.customer_id = $2 AND sc.status = 'ACTIVE'
+            ORDER BY ci.product_id`,
+          [source.cart_id, input.customerId],
+        );
+        await client.query("COMMIT");
+        return { cart_id: source.cart_id, items: existing.rows, merged: false };
+      }
+
+      const cart = await client.query(
+        `SELECT id FROM shopping_carts
+          WHERE customer_id = $1 AND store_id = $2 AND status = 'ACTIVE'
+          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+        [input.customerId, input.storeId],
+      );
+      const cartId = cart.rows[0]?.id || (await client.query(
+        `INSERT INTO shopping_carts (customer_id, store_id, status, expires_at)
+         VALUES ($1, $2, 'ACTIVE', NOW() + INTERVAL '24 hours') RETURNING id`,
+        [input.customerId, input.storeId],
+      )).rows[0].id;
+      const current = await client.query(
+        "SELECT product_id, quantity FROM cart_items WHERE cart_id = $1 FOR UPDATE",
+        [cartId],
+      );
+      const quantities = new Map<string, number>();
+      for (const item of current.rows) {
+        const id = String(item.product_id);
+        quantities.set(id, (quantities.get(id) || 0) + Number(item.quantity));
+      }
+      for (const item of sorted)
+        quantities.set(item.product_id, (quantities.get(item.product_id) || 0) + item.quantity);
+      if (quantities.size > 100 || [...quantities.values()].some((quantity) => quantity > 999))
+        throw new BrowserCartMergeError("CART_REVIEW_REQUIRED");
+
+      const mergedItems = [...quantities].map(([product_id, quantity]) => ({ product_id, quantity }));
+      const canonical = await loadCanonicalCartItems(client, input.storeId, mergedItems);
+      const issues = canonical.flatMap((item) => item.status === "VALID" ? [] : item.issues.map((issue) => ({ product_id: item.product_id, code: issue.code })));
+      if (issues.length) throw new BrowserCartMergeError("CART_REVIEW_REQUIRED", issues);
+      await client.query("DELETE FROM cart_items WHERE cart_id = $1", [cartId]);
+      for (const item of canonical) {
+        await client.query(
+          `INSERT INTO cart_items (cart_id, product_id, quantity, unit_price, discount_amount, line_total)
+           VALUES ($1, $2, $3, $4, 0, $5)`,
+          [cartId, item.product_id, item.quantity, item.authoritative_price, item.line_total],
+        );
+      }
+      await client.query(
+        `INSERT INTO browser_cart_merges (source_id, customer_id, store_id, cart_id, payload_hash)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [input.sourceId, input.customerId, input.storeId, cartId, payloadHash],
+      );
+      await client.query("COMMIT");
+      return { cart_id: cartId, items: mergedItems, merged: true };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   private async getAvailableQuantity(
     productId: string,
     storeId: string,

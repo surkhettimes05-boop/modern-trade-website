@@ -214,5 +214,9 @@
   [
     "051_google_only_launch",
     "../database/051_google_only_launch.sql"
+  ],
+  [
+    "052_browser_cart_merge",
+    "../database/052_browser_cart_merge.sql"
   ]
 ]
