@@ -2,6 +2,14 @@
 
 Record decisions that materially affect implementation. Do not rewrite past entries; supersede them with a new entry.
 
+## ADR-007 - Weekly store hours and catalogue copy are checkout prerequisites
+
+- Date: 2026-12-03
+- Status: Accepted for the Nepal COD pilot
+- Context: The public store listing has no operating hours and four of five published product records still contain importer test copy. The admin had no route to correct an existing store, while its checkout switch could pass readiness without these fields.
+- Decision: Store editors enter an English value for each weekday, using `Closed` for days without service. The checkout switch requires all seven entries for every open published store and non-placeholder English descriptions for all published products. A scoped, audited store update route and editor make the hours and location maintainable. The public store page renders the JSON schedule as text.
+- Consequences: These are data presence checks, not evidence that the business details are accurate. The store and catalogue owners must confirm the real values, and legal, inventory, fulfilment, and operational release gates remain separate.
+
 ## ADR-001 - Initial operating market
 
 - Date: 2026-08-13
