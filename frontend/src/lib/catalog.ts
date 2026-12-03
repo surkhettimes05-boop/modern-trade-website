@@ -165,7 +165,7 @@ export function mapProduct(row: Record<string, unknown>): Product {
   const unit = packSize && !baseUnit.toLowerCase().includes(packSize.toLowerCase())
     ? `${packSize} ${baseUnit}`.trim()
     : baseUnit || packSize;
-  // Importer notes are not customer-facing descriptions. Preserve the source record in the API/database.
+  // Keep importer notes out of customer-facing copy even if an older API returns one.
   const rawDescription = String(row.description || '').trim();
   const description = /^(?:test catalog\s*\/\s*stock import|test catalog|stock import)$/i.test(rawDescription)
     ? 'Detailed product information is being verified by PASALHO.'
