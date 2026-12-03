@@ -90,7 +90,10 @@ test.describe("release browser gate", () => {
     await page.goto("/shop", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Loading products...")).toHaveCount(0, { timeout: 12_000 });
     await page.locator(".product-card .add-btn:not([disabled])").first().click();
-    await page.goto("/whatsapp-order");
+    const cart = page.getByRole('dialog', { name: 'Cart (1)' });
+    await expect(cart).toBeVisible();
+    await cart.getByRole('link', { name: /(?:Prepare WhatsApp request|Order through WhatsApp)/ }).click();
+    await expect(page).toHaveURL(/\/whatsapp-order$/);
 
     await page.getByLabel("Full name").fill("Ram Sharma");
     await page.getByLabel("Delivery phone").fill("9812345678");
