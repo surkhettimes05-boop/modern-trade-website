@@ -71,7 +71,9 @@ import { webCheckoutAcceptingOrders } from "../services/webCheckoutControlServic
 const langSchema = z.enum(["en", "ne"]).optional().default("en");
 
 export async function publicRoutes(fastify: FastifyInstance) {
-  fastify.get("/checkout-status", async (_request, reply) => {
+  // The layout checks this on every public page. It returns only a release
+  // boolean; global IP limits would otherwise block catalogue browsing.
+  fastify.get("/checkout-status", { config: { rateLimit: false } }, async (_request, reply) => {
     reply.header("cache-control", "no-store");
     try {
       return { enabled: await webCheckoutAcceptingOrders() };

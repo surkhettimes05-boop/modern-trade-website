@@ -22,7 +22,9 @@ async function fetchPublic<T>(path: string): Promise<T[]> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await fetch(new URL(`/api/public/${path}`, base), {
-        cache: 'no-store',
+        // Public listing prices are indicative. Checkout obtains a fresh server
+        // quote, so short-lived caching here avoids five backend reads per page.
+        next: { revalidate: 120 },
         headers: { accept: 'application/json' },
         signal: AbortSignal.timeout(5_000),
       });
@@ -30,6 +32,8 @@ async function fetchPublic<T>(path: string): Promise<T[]> {
         const value: unknown = await response.json();
         return Array.isArray(value) ? value as T[] : [];
       }
+      // Retrying a rate limit or another client error amplifies the failure.
+      if (response.status < 500) return [];
     } catch {
       // A transient catalog failure should not turn valid product URLs into 404s.
     }
