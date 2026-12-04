@@ -58,7 +58,7 @@ export function shouldBlockBrowseOnlyMutation(
 export function isWebCheckoutApi(pathname: string, method: string): boolean {
   return (
     (method === 'POST' &&
-      /^\/api\/(?:auth\/(?:google|logout)|customer-pricing\/web\/(?:prices|quotes)|checkout\/(?:cart\/validate|delivery-quote|cod)|shopping-cart|addresses|consent\/(?:grant|withdraw|data-request))$/.test(
+      /^\/api\/(?:auth\/(?:google|logout)|customer-pricing\/web\/(?:prices|quotes)|checkout\/(?:cart\/validate|delivery-quote|cod)|shopping-cart(?:\/merge-browser)?|addresses|consent\/(?:grant|withdraw|data-request))$/.test(
         pathname,
       ) || /^\/api\/addresses\/customer\/[0-9a-f-]+\/default\/[0-9a-f-]+$/i.test(pathname)) ||
     (method === 'PUT' &&
