@@ -30,7 +30,7 @@ export function isStaffManagementRoute(pathname: string): boolean {
 // customer API mutation blocked; only staff-authenticated API routes pass.
 export function isStaffManagementApi(pathname: string): boolean {
   return (
-    /^\/api\/(?:admin|operations-auth|creators|creator-payouts|pos|shifts)(?:\/|$)/.test(pathname) ||
+    /^\/api\/(?:admin|operations-auth|creators|creator-payouts|pos|shifts|receiving)(?:\/|$)/.test(pathname) ||
     /^\/api\/web-orders\/[^/]+\/(?:status|payment-status|cancel|cod-settlement|fulfillment\/assign)$/.test(
       pathname,
     )

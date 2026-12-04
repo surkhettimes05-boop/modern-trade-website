@@ -4,15 +4,41 @@ import { ReceivingService } from "../services/receivingService.js";
 
 const receivingService = new ReceivingService();
 
+function receivingError(reply: import("fastify").FastifyReply, error: unknown) {
+  const known = new Set([
+    "A store purchase order is required for receiving",
+    "Purchase order is not approved for receiving",
+    "Received quantity must equal accepted plus rejected quantity",
+    "Receiving record is not open",
+    "Purchase order item is not part of an open receipt",
+    "Receiving record not found",
+    "Only an open store purchase-order receipt can be completed",
+    "Receiving has no items",
+    "Receiving item quantities are invalid",
+    "Receiving item does not match the purchase order",
+    "Accepted stock needs a passed quality check, batch, and expiry",
+    "Rejected stock needs discrepancy notes",
+    "Over receipt requires an overage discrepancy",
+    "Batch ID has a different expiry date",
+    "Only an open receipt can be cancelled",
+    "Only open receiving items can be quality checked",
+    "Only open receiving items can be updated",
+    "Receiving cost is set by the approved purchase order",
+    "No fields to update",
+  ]);
+  if (error instanceof Error && known.has(error.message)) {
+    return reply.status(409).send({ error: error.message });
+  }
+  return reply.status(500).send({ error: "Receiving operation failed" });
+}
+
 export async function receivingRoutes(fastify: FastifyInstance) {
   // Receiving: Create receiving record
   fastify.post("/receiving", async (request, reply) => {
     const schema = z.object({
-      po_id: z.string().uuid().optional(),
+      po_id: z.string().uuid(),
       supplier_id: z.string().uuid(),
-      store_id: z.string().uuid().optional(),
-      warehouse_id: z.string().uuid().optional(),
-      received_by: z.string(),
+      store_id: z.string().uuid(),
       notes: z.string().optional(),
       metadata: z.any().optional(),
     });
@@ -20,12 +46,13 @@ export async function receivingRoutes(fastify: FastifyInstance) {
     const receivingData = schema.parse(request.body);
 
     try {
-      const receiving = await receivingService.createReceiving(receivingData);
+      const receiving = await receivingService.createReceiving({
+        ...receivingData,
+        received_by: (request.user as { id: string }).id,
+      });
       return reply.status(201).send(receiving);
-    } catch {
-      return reply
-        .status(500)
-        .send({ error: "Failed to create receiving record" });
+    } catch (error) {
+      return receivingError(reply, error);
     }
   });
 
@@ -121,12 +148,12 @@ export async function receivingRoutes(fastify: FastifyInstance) {
     });
 
     const bodySchema = z.object({
-      po_item_id: z.string().uuid().optional(),
+      po_item_id: z.string().uuid(),
       product_id: z.string().uuid(),
-      quantity_ordered: z.number().positive(),
-      quantity_received: z.number().positive(),
-      quantity_accepted: z.number().positive(),
-      quantity_rejected: z.number().optional(),
+      quantity_ordered: z.number().int().positive(),
+      quantity_received: z.number().int().positive(),
+      quantity_accepted: z.number().int().min(0),
+      quantity_rejected: z.number().int().min(0).optional(),
       batch_id: z.string().optional(),
       expiry_date: z.coerce.date().optional(),
       manufacturing_date: z.coerce.date().optional(),
@@ -134,7 +161,7 @@ export async function receivingRoutes(fastify: FastifyInstance) {
       discrepancy_type: z
         .enum(["SHORTAGE", "OVERAGE", "DAMAGED", "WRONG_ITEM"])
         .optional(),
-      discrepancy_quantity: z.number().optional(),
+      discrepancy_quantity: z.number().int().min(0).optional(),
       discrepancy_notes: z.string().optional(),
       notes: z.string().optional(),
       metadata: z.any().optional(),
@@ -149,8 +176,8 @@ export async function receivingRoutes(fastify: FastifyInstance) {
         receiving_id: receivingId,
       });
       return reply.status(201).send(item);
-    } catch {
-      return reply.status(500).send({ error: "Failed to add receiving item" });
+    } catch (error) {
+      return receivingError(reply, error);
     }
   });
 
@@ -161,9 +188,9 @@ export async function receivingRoutes(fastify: FastifyInstance) {
     });
 
     const bodySchema = z.object({
-      quantity_received: z.number().positive().optional(),
-      quantity_accepted: z.number().positive().optional(),
-      quantity_rejected: z.number().optional(),
+      quantity_received: z.number().int().positive().optional(),
+      quantity_accepted: z.number().int().min(0).optional(),
+      quantity_rejected: z.number().int().min(0).optional(),
       batch_id: z.string().optional(),
       expiry_date: z.coerce.date().optional(),
       manufacturing_date: z.coerce.date().optional(),
@@ -171,7 +198,7 @@ export async function receivingRoutes(fastify: FastifyInstance) {
       discrepancy_type: z
         .enum(["SHORTAGE", "OVERAGE", "DAMAGED", "WRONG_ITEM"])
         .optional(),
-      discrepancy_quantity: z.number().optional(),
+      discrepancy_quantity: z.number().int().min(0).optional(),
       discrepancy_notes: z.string().optional(),
       notes: z.string().optional(),
     });
@@ -186,9 +213,7 @@ export async function receivingRoutes(fastify: FastifyInstance) {
       if (error instanceof Error && error.message === "No fields to update") {
         return reply.status(400).send({ error: "No fields to update" });
       }
-      return reply
-        .status(500)
-        .send({ error: "Failed to update receiving item" });
+      return receivingError(reply, error);
     }
   });
 
@@ -203,11 +228,13 @@ export async function receivingRoutes(fastify: FastifyInstance) {
       const bodySchema = z.object({
         quality_check_status: z.enum(["PASSED", "FAILED"]),
         quality_check_notes: z.string().optional(),
-        quality_checked_by: z.string(),
       });
 
       const { itemId } = paramsSchema.parse(request.params);
-      const checkData = bodySchema.parse(request.body);
+      const checkData = {
+        ...bodySchema.parse(request.body),
+        quality_checked_by: (request.user as { id: string }).id,
+      };
 
       try {
         const item = await receivingService.performQualityCheck(
@@ -215,10 +242,8 @@ export async function receivingRoutes(fastify: FastifyInstance) {
           checkData,
         );
         return reply.send(item);
-      } catch {
-        return reply
-          .status(500)
-          .send({ error: "Failed to perform quality check" });
+      } catch (error) {
+        return receivingError(reply, error);
       }
     },
   );
@@ -234,8 +259,8 @@ export async function receivingRoutes(fastify: FastifyInstance) {
     try {
       const receiving = await receivingService.completeReceiving(receivingId);
       return reply.send(receiving);
-    } catch {
-      return reply.status(500).send({ error: "Failed to complete receiving" });
+    } catch (error) {
+      return receivingError(reply, error);
     }
   });
 
@@ -250,8 +275,8 @@ export async function receivingRoutes(fastify: FastifyInstance) {
     try {
       const receiving = await receivingService.cancelReceiving(receivingId);
       return reply.send(receiving);
-    } catch {
-      return reply.status(500).send({ error: "Failed to cancel receiving" });
+    } catch (error) {
+      return receivingError(reply, error);
     }
   });
 

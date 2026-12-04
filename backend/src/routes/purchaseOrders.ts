@@ -4,6 +4,20 @@ import { PurchaseOrderService } from "../services/purchaseOrderService.js";
 
 const purchaseOrderService = new PurchaseOrderService();
 
+function purchaseOrderError(reply: import("fastify").FastifyReply, error: unknown) {
+  const known = new Set([
+    "Only a pending draft purchase order can be approved",
+    "Only a pending draft purchase order can be rejected",
+    "Only an approved draft purchase order can be sent",
+    "Only a sent purchase order can be acknowledged",
+    "A received or cancelled purchase order cannot be cancelled",
+  ]);
+  if (error instanceof Error && known.has(error.message)) {
+    return reply.status(409).send({ error: error.message });
+  }
+  return reply.status(500).send({ error: "Purchase order operation failed" });
+}
+
 export async function purchaseOrderRoutes(fastify: FastifyInstance) {
   // Purchase Order: Create PO
   fastify.post("/purchase-orders", async (request, reply) => {
@@ -36,13 +50,14 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
       notes: z.string().optional(),
       idempotency_key: z.string().optional(),
       metadata: z.any().optional(),
-      created_by: z.string(),
     });
 
     const poData = schema.parse(request.body);
 
     try {
-      const po = await purchaseOrderService.createPurchaseOrder(poData);
+      const po = await purchaseOrderService.createPurchaseOrder({
+        ...poData, created_by: (request.user as { id: string }).id,
+      });
       return reply.status(201).send(po);
     } catch {
       return reply
@@ -179,12 +194,8 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
       poId: z.string().uuid(),
     });
 
-    const bodySchema = z.object({
-      approved_by: z.string(),
-    });
-
     const { poId } = paramsSchema.parse(request.params);
-    const { approved_by } = bodySchema.parse(request.body);
+    const approved_by = (request.user as { id: string }).id;
 
     try {
       const po = await purchaseOrderService.approvePurchaseOrder(
@@ -192,10 +203,8 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
         approved_by,
       );
       return reply.send(po);
-    } catch {
-      return reply
-        .status(500)
-        .send({ error: "Failed to approve purchase order" });
+    } catch (error) {
+      return purchaseOrderError(reply, error);
     }
   });
 
@@ -205,12 +214,8 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
       poId: z.string().uuid(),
     });
 
-    const bodySchema = z.object({
-      approved_by: z.string(),
-    });
-
     const { poId } = paramsSchema.parse(request.params);
-    const { approved_by } = bodySchema.parse(request.body);
+    const approved_by = (request.user as { id: string }).id;
 
     try {
       const po = await purchaseOrderService.rejectPurchaseOrder(
@@ -218,10 +223,8 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
         approved_by,
       );
       return reply.send(po);
-    } catch {
-      return reply
-        .status(500)
-        .send({ error: "Failed to reject purchase order" });
+    } catch (error) {
+      return purchaseOrderError(reply, error);
     }
   });
 
@@ -236,8 +239,8 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
     try {
       const po = await purchaseOrderService.sendPurchaseOrder(poId);
       return reply.send(po);
-    } catch {
-      return reply.status(500).send({ error: "Failed to send purchase order" });
+    } catch (error) {
+      return purchaseOrderError(reply, error);
     }
   });
 
@@ -252,10 +255,8 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
     try {
       const po = await purchaseOrderService.acknowledgePurchaseOrder(poId);
       return reply.send(po);
-    } catch {
-      return reply
-        .status(500)
-        .send({ error: "Failed to acknowledge purchase order" });
+    } catch (error) {
+      return purchaseOrderError(reply, error);
     }
   });
 
@@ -270,59 +271,28 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
     try {
       const po = await purchaseOrderService.cancelPurchaseOrder(poId);
       return reply.send(po);
-    } catch {
-      return reply
-        .status(500)
-        .send({ error: "Failed to cancel purchase order" });
+    } catch (error) {
+      return purchaseOrderError(reply, error);
     }
   });
 
   // Purchase Order: Update item received quantity
   fastify.put(
     "/purchase-orders/items/:itemId/received",
-    async (request, reply) => {
-      const paramsSchema = z.object({
-        itemId: z.string().uuid(),
+    async (_request, reply) => {
+      return reply.status(409).send({
+        error: "Received quantities are recorded through purchase receiving",
       });
-
-      const bodySchema = z.object({
-        quantity_received: z.number().min(0),
-      });
-
-      const { itemId } = paramsSchema.parse(request.params);
-      const { quantity_received } = bodySchema.parse(request.body);
-
-      try {
-        const item = await purchaseOrderService.updateItemReceivedQuantity(
-          itemId,
-          quantity_received,
-        );
-        return reply.send(item);
-      } catch {
-        return reply
-          .status(500)
-          .send({ error: "Failed to update item received quantity" });
-      }
     },
   );
 
   // Purchase Order: Update PO status after receiving
   fastify.post(
     "/purchase-orders/:poId/update-status",
-    async (request, reply) => {
-      const schema = z.object({
-        poId: z.string().uuid(),
+    async (_request, reply) => {
+      return reply.status(409).send({
+        error: "Purchase order receipt status is set by completed receiving",
       });
-
-      const { poId } = schema.parse(request.params);
-
-      try {
-        const po =
-          await purchaseOrderService.updatePOStatusAfterReceiving(poId);
-        return reply.send(po);
-      } catch {
-        return reply.status(500).send({ error: "Failed to update PO status" });
-      }
     },
   );
 
