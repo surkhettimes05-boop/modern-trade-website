@@ -34,7 +34,7 @@ Turn the existing admin shell into a usable management application.
 - [x] Accessible forms and field validation
 - [x] Loading, empty, error, forbidden, and expired states
 - [ ] Confirmation dialog and destructive-action safeguards
-- [ ] Audit-history drawer
+- [x] Audit-history drawer
 - [x] Store selector and date/currency controls
 
 ## Acceptance gate
@@ -44,4 +44,4 @@ Turn the existing admin shell into a usable management application.
 - [x] Admin mutations use capability checks and existing audit paths; complete route-by-route audit remains a release risk.
 - [x] Administrator, manager, and read-only roles are capability-filtered server/client-side; browser verification remains a release risk.
 
-Phase boundary: this phase delivers the protected admin workbench and live resource surfaces. Destructive confirmation dialogs, audit-history drawer, and browser/E2E verification remain explicit follow-up items because their underlying workflows are not yet fully implemented.
+Phase boundary: this phase delivers the protected admin workbench, live resource surfaces, and a scoped audit-history drawer on record details. Destructive confirmation dialogs and broader workflow browser/E2E verification remain explicit follow-up items.

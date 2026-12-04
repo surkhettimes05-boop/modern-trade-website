@@ -267,6 +267,36 @@ test.describe("admin workspace", () => {
     await expect(page.getByText("Ward 6, Birendranagar, Surkhet")).toBeVisible();
   });
 
+  test("opens scoped audit history from a record and returns focus on close", async ({ page }) => {
+    const storeId = "30000000-0000-4000-8000-000000000001";
+    await mockAdmin(page);
+    await page.route(`**/api/admin/stores/${storeId}`, (route) =>
+      route.fulfill({ json: { id: storeId, name_en: "PASALHO Birendranagar", status: "PUBLISHED" } }),
+    );
+    let requestedEntityId = "";
+    await page.route("**/api/admin/audit?**", (route) => {
+      requestedEntityId = new URL(route.request().url()).searchParams.get("entity_id") || "";
+      return route.fulfill({ json: { items: [{
+        id: "70000000-0000-4000-8000-000000000001",
+        created_at: "2026-12-03T10:00:00Z",
+        event_type: "STORE_UPDATED",
+        actor_name: "Maya Manager",
+        actor_role: "store_manager",
+        changes: { fields: ["address_en"] },
+      }], total: 1 } });
+    });
+    await page.goto(`/admin/stores/${storeId}`);
+    await page.getByRole("button", { name: "View audit history" }).click();
+    const dialog = page.getByRole("dialog", { name: "Audit history" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("STORE_UPDATED")).toBeVisible();
+    await expect(dialog.getByText("Maya Manager", { exact: false })).toBeVisible();
+    expect(requestedEntityId).toBe(storeId);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "View audit history" })).toBeFocused();
+  });
+
   test("renders live dashboard, capability navigation, command palette, and store scope", async ({
     page,
   }) => {

@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-04 - Phase 03 scoped record audit history
+
+- Objective: Make the existing audit trail visible from authorized admin record details.
+- Changes made: Added an exact `entity_id` filter to the scoped admin audit route; added a capability-gated history drawer with loading, empty, error, and keyboard-close states; restored focus to its trigger on close.
+- Tests run: Focused migrated-database route tests (4/4), desktop/mobile admin browser suite (30/30), frontend and backend typechecks/builds, changed-file lint, and diff validation passed locally.
+- Remaining blockers: Accessible destructive confirmation dialogs, broader admin workflow browser evidence, the complete route capability audit, and production business/operations release evidence.
+
 ## 2026-12-04 - Phase 02 staff browser session revalidation
 
 - Objective: Close the staff browser redirect and forbidden-state verification gap.
