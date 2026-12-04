@@ -14,6 +14,7 @@ Deliver a complete COD-first customer purchase journey with correct stock and or
 - [x] COD eligibility boundary; COD-first checkout rejects unavailable stock and requires authenticated customer
 - [x] Order review and confirmation
 - [x] Stock reservation with expiry and release primitives
+- [x] Database-backed concurrent checkout proof: distinct carts competing for the final stock create one order and never reserve beyond physical stock
 - [x] Idempotent order submission
 - [x] Enforced order state machine remains available for staff lifecycle transitions
 - [x] Staff-entered counted COD cash at delivery or pickup completion, with amount checked against the order total
@@ -31,4 +32,4 @@ Deliver a complete COD-first customer purchase journey with correct stock and or
 - [x] Illegal lifecycle transitions are rejected and written transition events are available.
 - [x] Customer order detail reads the same order/event records used by staff APIs.
 
-Phase boundary: COD checkout, customer ownership, transactional price/stock validation, idempotency, reservations, order events, lifecycle-safe customer order views, cancellation, support-ticket requests and replies, basic staff fulfillment, and counted COD cash settlement are implemented. A return request is a staff review request only; it does not issue a refund. Promotions/loyalty redemption, approved return/refund settlement, database-backed concurrency tests, a real cash handoff drill, and business-approved launch records remain release-gate follow-up work.
+Phase boundary: COD checkout, customer ownership, transactional price/stock validation, idempotency, reservations, order events, lifecycle-safe customer order views, cancellation, support-ticket requests and replies, basic staff fulfillment, and counted COD cash settlement are implemented. A return request is a staff review request only; it does not issue a refund. The disposable PostgreSQL journey now checks same-key retries and different-key competition for final stock. Promotions/loyalty redemption, approved return/refund settlement, a real cash handoff drill, and business-approved launch records remain release-gate follow-up work.
