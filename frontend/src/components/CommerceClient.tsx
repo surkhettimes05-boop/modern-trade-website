@@ -189,7 +189,7 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
   }, [pricingQuote, refreshPricingQuote]);
   useEffect(() => { const timer = window.setTimeout(() => { try { const saved = localStorage.getItem('pasalho-cart-v1'); if (saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) { setItems(parsed); if (parsed.length && !localStorage.getItem('pasalho-cart-owner') && !localStorage.getItem('pasalho-cart-source')) localStorage.setItem('pasalho-cart-source', crypto.randomUUID()); } } const storeId = localStorage.getItem('pasalho-store'); if (storeId) setSelectedStoreState({ id: storeId, name: 'Selected store' }); } catch { /* ignore malformed browser state */ } finally { setHydrated(true); } }, 0); return () => window.clearTimeout(timer); }, []);
   useEffect(() => { if (hydrated) localStorage.setItem('pasalho-cart-v1', JSON.stringify(items)); }, [hydrated, items]);
-  useEffect(() => { if (!hydrated || !products.length) return; const timer = window.setTimeout(() => { const productsBySku = new Map(products.map((product) => [product.sku || product.id, product])); setItems((current) => current.flatMap((item) => { const product = productsBySku.get(item.product.sku || item.product.id); return product ? [{ ...item, product }] : []; })); }, 0); return () => window.clearTimeout(timer); }, [hydrated, products]);
+  useEffect(() => { if (!hydrated || !products.length) return; const timer = window.setTimeout(() => { const productsById = new Map(products.map((product) => [product.id, product])); setItems((current) => current.map((item) => { const product = productsById.get(item.product.id); return product ? { ...item, product } : item; })); }, 0); return () => window.clearTimeout(timer); }, [hydrated, products]);
   useEffect(() => {
     if (!hydrated || !customerId || !selectedStore || !products.length || (browseOnly && !webCheckoutEnabled)) return;
     const key = `${customerId}:${selectedStore.id}`;
@@ -231,7 +231,11 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
         const body = await response.json().catch(() => ({}));
         if (!response.ok) {
           if (body.code === 'CART_REVIEW_REQUIRED') localStorage.removeItem('pasalho-cart-merge-pending');
-          throw new Error(typeof body.error === 'string' ? body.error : 'Could not merge your browser cart.');
+          const issue = Array.isArray(body.issues) ? body.issues[0] as { product_id?: string; code?: string } | undefined : undefined;
+          const affectedProduct = products.find((product) => product.id === issue?.product_id);
+          throw new Error(issue?.code
+            ? `${affectedProduct?.name || 'A cart product'}: ${issue.code.replaceAll('_', ' ').toLowerCase()}. Adjust your cart and retry.`
+            : typeof body.error === 'string' ? body.error : 'Could not merge your browser cart.');
         }
         cartId = body.cart_id;
         rows = body.items;
