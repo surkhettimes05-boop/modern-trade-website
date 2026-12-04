@@ -42,7 +42,7 @@ export default function StaffLoginPage() {
       }
       const requested = new URLSearchParams(window.location.search).get("next");
       const destination =
-        requested && requested.startsWith("/") && !requested.startsWith("//")
+        requested && /^\/(?:admin|operations)(?:\/|$|\?)/.test(requested) && !requested.includes("\\")
           ? requested
           : "/operations/dashboard";
       router.replace(destination);

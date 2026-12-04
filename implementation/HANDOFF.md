@@ -2,6 +2,14 @@
 
 Add the newest entry at the top.
 
+## 2026-12-04 - Phase 02 staff browser session revalidation
+
+- Objective: Close the staff browser redirect and forbidden-state verification gap.
+- Finding: An open admin tab continued to display protected content after the session endpoint began returning 401. The staff login `next` parameter also accepted a backslash path that could leave the intended staff area.
+- Changes made: Revalidate staff sessions on focus, route changes, and a visible-tab interval; discard stale overlapping responses; restrict post-login destinations to safe admin and operations paths.
+- Tests run: Desktop and mobile Playwright coverage for missing/expired admin sessions, admin navigation, denied admin and operations capabilities, expired operations sessions, and unsafe login destination. The complete admin browser spec, frontend typecheck, lint, and production build passed locally.
+- Remaining blockers: Revoked-session browser proof against a server session and the wider release gate, including verified business records, COD fulfilment, operational drills, and named approvals.
+
 ## 2026-12-04 - Phase 05 cart merge checkout gate
 
 - Objective: Carry the newly merged browser-cart endpoint through the production frontend gate once checkout is approved.

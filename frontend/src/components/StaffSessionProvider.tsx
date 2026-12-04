@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -57,8 +58,11 @@ export function StaffSessionProvider({
   const pathname = usePathname();
   const [session, setSession] = useState<StaffSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const requestId = useRef(0);
+  const lastPathname = useRef(pathname);
 
   const refresh = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
     try {
       const response = await resilientFetch("/api/operations-auth/session", {
@@ -66,20 +70,34 @@ export function StaffSessionProvider({
         cache: "no-store",
       });
       const next = (await response.json()) as StaffSession;
-      setSession(response.ok && next.authenticated ? next : null);
+      if (currentRequest === requestId.current)
+        setSession(response.ok && next.authenticated ? next : null);
     } catch {
-      setSession(null);
+      if (currentRequest === requestId.current) setSession(null);
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void refresh();
-    }, 0);
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(() => { void refresh(); }, 0);
+    const onFocus = () => { void refresh(); };
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 60_000);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [refresh]);
+  useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
+    const timer = window.setTimeout(() => { void refresh(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [pathname, refresh]);
   useEffect(() => {
     if (!loading && !session)
       router.replace(`/staff-login?next=${encodeURIComponent(pathname)}`);
@@ -111,7 +129,10 @@ export function StaffSessionProvider({
         </div>
       </div>
     );
-  if (area === "admin" && !value.hasCapability("dashboard.read"))
+  const hasDashboardAccess = session?.role?.key === "platform_admin" ||
+    session?.capabilities?.includes("system.manage") ||
+    session?.capabilities?.includes("dashboard.read");
+  if (area === "admin" && !hasDashboardAccess)
     return (
       <UnauthorizedState message="Your staff account does not have administration dashboard access." />
     );
