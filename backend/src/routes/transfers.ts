@@ -67,6 +67,23 @@ export async function transferRoutes(fastify: FastifyInstance) {
     return { items: result.rows };
   });
 
+  fastify.get("/transfers/destinations", async (request) => {
+    const { from_store_id } = z
+      .object({ from_store_id: z.string().uuid() })
+      .parse(request.query);
+    const result = await query(
+      `SELECT destination.id, destination.name_en AS name
+         FROM stores source
+         JOIN stores destination
+           ON destination.organization_id = source.organization_id
+        WHERE source.id = $1 AND source.status = 'PUBLISHED'
+          AND destination.status = 'PUBLISHED' AND destination.id <> source.id
+        ORDER BY destination.name_en`,
+      [from_store_id],
+    );
+    return { items: result.rows };
+  });
+
   fastify.get("/transfers/source-batches", async (request) => {
     const { store_id } = z
       .object({ store_id: z.string().uuid() })

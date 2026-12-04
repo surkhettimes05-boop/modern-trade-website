@@ -66,7 +66,7 @@ describe("protected resource scope", () => {
     );
   });
 
-  it("checks both stores involved in a transfer", async () => {
+  it("lets source staff request a transfer to another store", async () => {
     const transfer = request({
       method: "POST",
       url: "/api/transfers",
@@ -80,14 +80,10 @@ describe("protected resource scope", () => {
       transfer,
       "store-a",
     );
-    expect(mockedRequireStoreAccess).toHaveBeenNthCalledWith(
-      2,
-      transfer,
-      "store-b",
-    );
+    expect(mockedRequireStoreAccess).toHaveBeenCalledTimes(1);
   });
 
-  it("resolves both authoritative stores for an existing transfer", async () => {
+  it("lets destination staff read an incoming transfer", async () => {
     mockedQuery.mockResolvedValue({
       rows: [{ from_store_id: "store-a", to_store_id: "store-b" }],
       rowCount: 1,
@@ -96,10 +92,94 @@ describe("protected resource scope", () => {
       url: "/api/transfers/transfer-b",
       params: { transferId: "transfer-b" },
       query: {},
+      user: {
+        ...request().user,
+        scopeStoreIds: ["store-b"],
+        storeId: "store-b",
+      },
     });
 
     await assertProtectedResourceScope(transfer);
 
+    expect(mockedRequireStoreAccess).not.toHaveBeenCalled();
+  });
+
+  it("rejects unrelated staff even with a decoy store ID", async () => {
+    mockedQuery.mockResolvedValue({
+      rows: [{ from_store_id: "store-b", to_store_id: "store-c" }],
+      rowCount: 1,
+    } as any);
+    await expect(
+      assertProtectedResourceScope(
+        request({
+          url: "/api/transfers/transfer-b?store_id=store-a",
+          params: { transferId: "transfer-b" },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "STORE_SCOPE_DENIED" });
+  });
+
+  it("checks organization membership when reading a transfer by number", async () => {
+    mockedQuery
+      .mockResolvedValueOnce({
+        rows: [{ from_store_id: "store-a", to_store_id: "store-b" }],
+        rowCount: 1,
+      } as any)
+      .mockResolvedValueOnce({ rows: [{ "?column?": 1 }], rowCount: 1 } as any);
+    const transfer = request({
+      url: "/api/transfers/number/TRF-1",
+      params: { transferNumber: "TRF-1" },
+      query: {},
+      user: {
+        ...request().user,
+        scopeType: "ORGANIZATION",
+        scopeOrganizationId: "org-a",
+        scopeStoreIds: [],
+      },
+    });
+    await assertProtectedResourceScope(transfer);
+    expect(mockedQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("organization_id = $2"),
+      [["store-a", "store-b"], "org-a"],
+    );
+  });
+
+  it.each([
+    ["ship", "store-a"],
+    ["cancel", "store-a"],
+    ["receive", "store-b"],
+  ])("requires the correct store for %s", async (action, expectedStore) => {
+    mockedQuery.mockResolvedValue({
+      rows: [{ from_store_id: "store-a", to_store_id: "store-b" }],
+      rowCount: 1,
+    } as any);
+    const transfer = request({
+      method: "POST",
+      url: `/api/transfers/transfer-b/${action}`,
+      params: { transferId: "transfer-b" },
+      query: {},
+    });
+    await assertProtectedResourceScope(transfer);
+    expect(mockedRequireStoreAccess).toHaveBeenCalledTimes(1);
+    expect(mockedRequireStoreAccess).toHaveBeenCalledWith(
+      transfer,
+      expectedStore,
+    );
+  });
+
+  it("requires both stores for approval", async () => {
+    mockedQuery.mockResolvedValue({
+      rows: [{ from_store_id: "store-a", to_store_id: "store-b" }],
+      rowCount: 1,
+    } as any);
+    const transfer = request({
+      method: "POST",
+      url: "/api/transfers/transfer-b/approve",
+      params: { transferId: "transfer-b" },
+      query: {},
+    });
+    await assertProtectedResourceScope(transfer);
     expect(mockedRequireStoreAccess).toHaveBeenNthCalledWith(
       1,
       transfer,
@@ -228,6 +308,16 @@ describe("protected resource scope", () => {
       ),
     ).resolves.toBeUndefined();
     expect(mockedRequireStoreAccess).not.toHaveBeenCalled();
+  });
+
+  it("scopes transfer destinations to the requested source store", async () => {
+    const transfer = request({
+      url: "/api/transfers/destinations?from_store_id=store-a",
+      params: {},
+      query: { from_store_id: "store-a" },
+    });
+    await assertProtectedResourceScope(transfer);
+    expect(mockedRequireStoreAccess).toHaveBeenCalledWith(transfer, "store-a");
   });
 
   it("uses the target staff store instead of a supplied store", async () => {
