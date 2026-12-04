@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { resilientFetch } from "@/lib/resilientFetch";
 import { useStaffSession } from "@/components/StaffSessionProvider";
+import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
 
 type ReadinessCheck = { key: string; label: string; ready: boolean; detail: string };
 type CheckoutControl = { enabled: boolean; readiness: ReadinessCheck[]; error?: string };
@@ -19,6 +20,7 @@ export function CheckoutControlPanel() {
   const [status, setStatus] = useState<CheckoutControl | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -41,9 +43,6 @@ export function CheckoutControlPanel() {
     if (!status || !canChange) return;
     const enabled = !status.enabled;
     const action = enabled ? "OPEN CHECKOUT" : "CLOSE CHECKOUT";
-    if (!window.confirm(enabled
-      ? "Open website cash-on-delivery checkout for customers now? Real orders can be placed immediately."
-      : "Close website checkout now? New orders will be refused.")) return;
     setBusy(true);
     setError("");
     try {
@@ -64,6 +63,7 @@ export function CheckoutControlPanel() {
       setError(cause instanceof Error ? cause.message : "Could not change checkout status");
     } finally {
       setBusy(false);
+      setConfirmOpen(false);
     }
   }
 
@@ -86,12 +86,21 @@ export function CheckoutControlPanel() {
     </ul>
     {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
     <div className="mt-5 flex flex-wrap items-center gap-3">
-      {canChange && <button type="button" onClick={() => void changeCheckout()} disabled={!status || busy || (!status.enabled && !ready)} className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+      {canChange && <button type="button" onClick={() => setConfirmOpen(true)} disabled={!status || busy || (!status.enabled && !ready)} className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
         {busy ? "Saving…" : status?.enabled ? "Close website checkout" : "Open website checkout"}
       </button>}
       <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800">Refresh checks</button>
     </div>
     {!canChange && <p className="mt-3 text-sm text-slate-600">A global system administrator can change checkout status.</p>}
     {!ready && <p className="mt-3 text-sm text-amber-900">Complete the checks above before opening checkout. Test Google sign-in and a real order before launch.</p>}
+    {confirmOpen && status && <ConfirmActionDialog
+      title={status.enabled ? "Close website checkout" : "Open website checkout"}
+      description={status.enabled ? "New customer orders will be refused immediately." : "Customers can place real cash on delivery orders immediately. Confirm that all launch approvals and operational checks are complete."}
+      confirmLabel={status.enabled ? "Close checkout" : "Open checkout"}
+      confirmationPhrase={status.enabled ? "CLOSE CHECKOUT" : "OPEN CHECKOUT"}
+      busy={busy}
+      onClose={() => setConfirmOpen(false)}
+      onConfirm={() => void changeCheckout()}
+    />}
   </section>;
 }

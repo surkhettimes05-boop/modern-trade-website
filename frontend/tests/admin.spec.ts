@@ -297,6 +297,82 @@ test.describe("admin workspace", () => {
     await expect(page.getByRole("button", { name: "View audit history" })).toBeFocused();
   });
 
+  test("requires a reason before cancelling an order", async ({ page }) => {
+    const orderId = "50000000-0000-4000-8000-000000000001";
+    await mockAdmin(page);
+    await page.route(`**/api/admin/orders/${orderId}`, (route) =>
+      route.fulfill({ json: { id: orderId, order_number: "WEB-001", status: "RECEIVED" } }),
+    );
+    await page.route(`**/api/admin/orders/${orderId}/items`, (route) =>
+      route.fulfill({ json: { items: [] } }),
+    );
+    let cancellation: Record<string, unknown> | undefined;
+    await page.route(`**/api/web-orders/${orderId}/cancel`, (route) => {
+      cancellation = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { id: orderId, order_number: "WEB-001", status: "CANCELLED" } });
+    });
+    await page.goto(`/admin/commerce/orders/${orderId}`);
+    await page.getByRole("button", { name: "Cancel order" }).click();
+    const dialog = page.getByRole("dialog", { name: "Cancel order" });
+    await expect(dialog.getByRole("button", { name: "Confirm cancellation" })).toBeDisabled();
+    await dialog.getByRole("textbox", { name: "Cancellation reason" }).fill("Customer requested cancellation");
+    await dialog.getByRole("button", { name: "Confirm cancellation" }).click();
+    await expect.poll(() => cancellation?.reason).toBe("Customer requested cancellation");
+    await expect(page.getByText("CANCELLED", { exact: true }).first()).toBeVisible();
+  });
+
+  test("requires the typed checkout action before changing the website switch", async ({ page }) => {
+    await mockAdmin(page, {
+      ...session,
+      role: { key: "platform_admin", name: "Platform administrator", level: 9 },
+      scope: { ...session.scope, type: "GLOBAL" },
+    });
+    let change: Record<string, unknown> | undefined;
+    await page.route("**/api/admin/checkout-control", (route) => {
+      const readiness = [{ key: "catalog", label: "Catalog", ready: true, detail: "Ready" }];
+      if (route.request().method() === "PATCH") {
+        change = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({ json: { enabled: true, readiness } });
+      }
+      return route.fulfill({ json: { enabled: false, readiness } });
+    });
+    await page.goto("/admin/settings");
+    await page.getByRole("button", { name: "Open website checkout" }).click();
+    const dialog = page.getByRole("dialog", { name: "Open website checkout" });
+    await expect(dialog.getByRole("button", { name: "Open checkout" })).toBeDisabled();
+    await dialog.getByRole("textbox", { name: "Type OPEN CHECKOUT to confirm" }).fill("OPEN CHECKOUT");
+    await dialog.getByRole("button", { name: "Open checkout" }).click();
+    await expect.poll(() => change).toMatchObject({ enabled: true, confirmation: "OPEN CHECKOUT" });
+    await expect(page.getByRole("button", { name: "Close website checkout" })).toBeVisible();
+  });
+
+  test("confirms creator settlement details before recording paid", async ({ page }) => {
+    await mockAdmin(page, {
+      ...session,
+      capabilities: [...session.capabilities, "system.manage"],
+      mfa: { enabled: true, verified: true },
+    });
+    await page.route("**/api/creators", (route) => route.fulfill({ json: { items: [] } }));
+    await page.route("**/api/creator-payouts", (route) => route.fulfill({ json: {
+      eligible: [{ creator_id: "60000000-0000-4000-8000-000000000001", display_name: "Asha", creator_code: "ASHA01", approved_balance_npr: "120.00", approved_purchase_events: 2 }],
+      settlements: [],
+    } }));
+    let settlement: Record<string, unknown> | undefined;
+    await page.route("**/api/creators/60000000-0000-4000-8000-000000000001/payouts", (route) => {
+      settlement = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { payout: { amount_npr: "120.00" } } });
+    });
+    await page.goto("/admin/marketing/creators");
+    await page.getByRole("textbox", { name: "Actual payment reference" }).fill("BANK-123");
+    await page.getByRole("button", { name: "Record paid" }).click();
+    const dialog = page.getByRole("dialog", { name: "Record creator settlement" });
+    await expect(dialog).toContainText("BANK-123");
+    await expect(dialog.getByRole("button", { name: "Record paid" })).toBeDisabled();
+    await dialog.getByRole("textbox", { name: "Type ASHA01 to confirm" }).fill("ASHA01");
+    await dialog.getByRole("button", { name: "Record paid" }).click();
+    await expect.poll(() => settlement?.payment_reference).toBe("BANK-123");
+  });
+
   test("renders live dashboard, capability navigation, command palette, and store scope", async ({
     page,
   }) => {

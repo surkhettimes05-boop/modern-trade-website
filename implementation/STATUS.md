@@ -8,6 +8,8 @@ Staff browser session handling now revalidates on tab focus, admin or operations
 
 Admin record details now offer a capability-gated audit-history drawer. The backend applies an exact entity ID filter within the actor's existing audit scope; desktop and mobile tests cover the drawer and keyboard return focus.
 
+Admin destructive actions now use a keyboard-accessible confirmation dialog. Order cancellation requires a reason, checkout switching requires the exact action phrase, and creator settlement recording requires the creator code after the external payment reference is entered. These UI safeguards supplement the existing backend gates; they do not approve production checkout.
+
 Remaining release evidence: operator-confirmed address/hours and catalogue/physical stock, delivery zones and fees, approved legal policies, Google sign-in, a real COD order through fulfilment and cash/inventory reconciliation, restore/rollback and monitoring evidence, and named business/security/tax approvals. Do not open checkout until these are recorded.
 
 Last updated: 2026-08-14
@@ -33,7 +35,7 @@ Active market: Nepal — NPR, `en-NP`, `Asia/Kathmandu`, IRD/VAT; COD customer c
 | 00 Baseline and scope | COMPLETE WITH RISKS | Nepal/NPR MVP supersedes the original India decision; migration adoption, staff bootstrap, admin UI, and E2E coverage remain release risks |
 | 01 Platform contracts | COMPLETE WITH RISKS | Canonical Nepal contracts, phone validation, market migration, and seed tooling added; existing legacy provider adapters and broad route/UI adoption remain for later phases |
 | 02 Staff authentication | COMPLETE WITH RISKS | Database-backed staff sessions, lockout/revocation/idle expiry, CSRF, bootstrap-admin, protected layouts, capability navigation, and desktop/mobile redirect/forbidden browser coverage; full route mutation audit and revoked-session browser proof remain |
-| 03 Admin MVP | COMPLETE WITH RISKS | Protected live-data admin workbench, dashboard, resource routes, search/create surfaces, capability states, no-404 catch-all, and scoped record audit drawer implemented; destructive confirmation and broader browser/E2E coverage remain |
+| 03 Admin MVP | COMPLETE WITH RISKS | Protected live-data admin workbench, dashboard, resource routes, search/create surfaces, capability states, no-404 catch-all, scoped record audit drawer, and destructive confirmation dialogs implemented; broader browser/E2E coverage and unavailable backend workflows remain |
 | 04 Operations | COMPLETE WITH RISKS | Route-complete live operations workbench, redirect, device registration, capability gates, and explicit store-scope enforcement; browser/E2E workflow verification and full DB isolation audit remain |
 | 05 Storefront | COMPLETE WITH RISKS | Backend-authoritative catalog/pricing/availability, store selection, real product/category/search surfaces, persistent browser and authenticated carts, idempotent login merge, and server-side cart revalidation implemented; wishlist APIs and broader browser/E2E coverage remain |
 | 06 Checkout/orders | COMPLETE WITH RISKS | Authenticated COD checkout, idempotency, transactional price/stock validation, reservations, order events, customer order history/detail/cancellation, and lifecycle boundary implemented; promotions, returns/support, staff fulfillment, and browser/concurrency verification remain |
