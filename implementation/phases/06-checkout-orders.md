@@ -17,10 +17,11 @@ Deliver a complete COD-first customer purchase journey with correct stock and or
 - [x] Idempotent order submission
 - [x] Enforced order state machine remains available for staff lifecycle transitions
 - [x] Staff-entered counted COD cash at delivery or pickup completion, with amount checked against the order total
+- [x] Separate store-scoped COD cash settlement recording with discrepancy reason and queue
 - [x] Customer order list, detail, timeline, and cancellation
 - [x] Customer support and return-request tickets, customer replies, and scoped staff review/reply/status UI
 - [ ] Approved return/refund policy and financial settlement workflow
-- [ ] Staff fulfillment screens remain Phase 08/operations follow-up
+- [x] Store staff order queue, processing, dispatch, pickup, and delivery completion screen
 
 ## Acceptance gate
 
@@ -30,4 +31,4 @@ Deliver a complete COD-first customer purchase journey with correct stock and or
 - [x] Illegal lifecycle transitions are rejected and written transition events are available.
 - [x] Customer order detail reads the same order/event records used by staff APIs.
 
-Phase boundary: COD checkout, customer ownership, transactional price/stock validation, idempotency, reservations, order events, lifecycle-safe customer order views, cancellation, and support-ticket requests and replies are implemented. A return request is a staff review request only; it does not issue a refund. Promotions/loyalty redemption, approved return/refund settlement, staff fulfillment screens, database-backed concurrency tests, and browser/E2E checkout verification remain release-gate follow-up work.
+Phase boundary: COD checkout, customer ownership, transactional price/stock validation, idempotency, reservations, order events, lifecycle-safe customer order views, cancellation, support-ticket requests and replies, basic staff fulfillment, and counted COD cash settlement are implemented. A return request is a staff review request only; it does not issue a refund. Promotions/loyalty redemption, approved return/refund settlement, database-backed concurrency tests, a real cash handoff drill, and business-approved launch records remain release-gate follow-up work.

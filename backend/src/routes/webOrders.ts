@@ -25,8 +25,11 @@ export async function webOrderRoutes(fastify: FastifyInstance) {
       user.capabilities?.includes("system.manage");
     const requestBody = (request.body || {}) as Record<string, unknown>;
     const path = request.url.split("?", 1)[0];
+    const cashReconciliationRoute = path === "/api/web-orders/cod-collections" || path.endsWith("/cod-settlement");
     const capability =
-      request.method === "GET"
+      cashReconciliationRoute
+        ? "reconciliation.manage"
+        : request.method === "GET"
         ? "orders.read"
         : path.endsWith("/cancel") || requestBody.status === "CANCELLED"
           ? "orders.cancel"
@@ -275,10 +278,43 @@ export async function webOrderRoutes(fastify: FastifyInstance) {
     }
   });
 
+  // Cash collected at order completion is immutable. Show an authorized store's
+  // unsettled collections and recorded variances so a second staff action can
+  // reconcile physical cash against the collection record.
+  fastify.get("/web-orders/cod-collections", async (request) => {
+    const input = z.object({
+      store_id: z.string().uuid(),
+      status: z.enum(["UNSETTLED", "MATCHED", "DISCREPANCY", "RESOLVED"]).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      offset: z.coerce.number().int().min(0).max(100_000).default(0),
+    }).strict().parse(request.query);
+    const result = await query(
+      `SELECT cc.id,cc.order_id,wo.order_number,cc.store_id,cc.amount AS collected_amount,
+              cc.currency,cc.collected_at,COALESCE(cs.status,'UNSETTLED') AS status,
+              cs.counted_amount,cs.variance,cs.reason,cs.settled_at,
+              COUNT(*) OVER()::int AS total_count
+         FROM cod_cash_collections cc
+         JOIN web_orders wo ON wo.id=cc.order_id
+         LEFT JOIN cod_cash_settlements cs ON cs.collection_id=cc.id
+        WHERE cc.store_id=$1
+          AND ($2::text IS NULL OR COALESCE(cs.status,'UNSETTLED')=$2::text)
+        ORDER BY cc.collected_at DESC,cc.id DESC
+        LIMIT $3 OFFSET $4`,
+      [input.store_id, input.status || null, input.limit, input.offset],
+    );
+    return {
+      items: result.rows.map(({ total_count: _total, ...row }) => row),
+      total: Number(result.rows[0]?.total_count || 0),
+    };
+  });
+
   fastify.post("/web-orders/:orderId/cod-settlement", async (request, reply) => {
     const { orderId } = z.object({ orderId: z.string().uuid() }).parse(request.params);
     const body = z.object({
-      counted_amount: z.coerce.number().nonnegative(),
+      counted_amount: z.number().finite().nonnegative().refine(
+        (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < 1e-7,
+        "Counted cash must have at most two decimal places",
+      ),
       idempotency_key: z.string().trim().min(8).max(200),
       reason: z.string().trim().min(1).max(500).optional(),
     }).parse(request.body);

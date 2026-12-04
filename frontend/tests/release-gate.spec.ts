@@ -309,6 +309,25 @@ test("complete Pasalho COD order flow reconciles inventory and payment", async (
   expect(completedOrder.payment_status).toBe("PAID");
   expect(completedOrder.cod_collected_at).toBeTruthy();
 
+  const settlement = await page.evaluate(async ({ id, amount }) => {
+    const csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]+)/)?.[1] || "";
+    const response = await fetch(`/api/web-orders/${id}/cod-settlement`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", "x-csrf-token": csrf },
+      body: JSON.stringify({ counted_amount: amount, idempotency_key: `qa-cod-settlement:${id}` }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || "COD settlement failed");
+    return body;
+  }, { id: orderId, amount: Number(order.total_amount) }) as { status: string; variance: string };
+  expect(settlement.status).toBe("MATCHED");
+  expect(Number(settlement.variance)).toBe(0);
+  const cashQueue = await staffGet<{ items: Array<{ order_id: string; status: string }> }>(
+    `/api/web-orders/cod-collections?store_id=${order.store_id}&status=MATCHED`,
+  );
+  expect(cashQueue.items).toContainEqual(expect.objectContaining({ order_id: orderId, status: "MATCHED" }));
+
   const reservationsAfter = await staffGet<Array<{ status: string }>>(
     `/api/web-orders/${orderId}/reservations`,
   );
