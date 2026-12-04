@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-04 - Phase 03 admin confirmation safeguards
+
+- Objective: Replace native browser prompts on the three consequential admin actions with explicit, accessible confirmation.
+- Changes made: Added a shared modal confirmation component; order cancellation now requires a written reason, checkout switching requires a typed open/close phrase, and creator settlement recording requires the creator code after an external payment reference is entered.
+- Tests run: Frontend typecheck, changed-file lint, production build, and the full desktop/mobile admin browser suite (36/36) passed locally.
+- Remaining blockers: Backend readiness and named business approval still govern production checkout. Unavailable admin backend workflows and broader role/store-scope verification remain release risks.
+
 ## 2026-12-04 - Phase 03 scoped record audit history
 
 - Objective: Make the existing audit trail visible from authorized admin record details.

@@ -51,6 +51,7 @@ import { OpeningStockButton } from "@/components/admin/OpeningStockTools";
 import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
 import { StaffMfaSetup } from "@/components/admin/StaffMfaSetup";
 import { AuditHistoryDrawer } from "@/components/admin/AuditHistoryDrawer";
+import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
 
 const CreatorAdminWorkbench = dynamic(() => import("@/components/admin/AdminWorkbench").then((module) => module.AdminWorkbench));
 
@@ -806,6 +807,7 @@ function OrderActions({
   const { hasCapability } = useStaffSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
   const transition = nextOrderStatus[asText(record.status, "")];
   async function change(status: string, reason?: string, cancel = false) {
     setBusy(true);
@@ -837,17 +839,6 @@ function OrderActions({
       setBusy(false);
     }
   }
-  function cancel() {
-    if (
-      !window.confirm(
-        "Cancel this order? This releases active stock reservations and records the cancellation in the order history.",
-      )
-    )
-      return;
-    const reason = window.prompt("Enter a cancellation reason.");
-    if (!reason?.trim()) return;
-    void change("CANCELLED", reason.trim(), true);
-  }
   const cancellable = ![
     "DELIVERED",
     "RETURNED",
@@ -871,11 +862,22 @@ function OrderActions({
           </Button>
         )}
         {cancellable && hasCapability("orders.cancel") && (
-          <Button busy={busy} variant="danger" onClick={cancel}>
+          <Button busy={busy} variant="danger" onClick={() => setCancelOpen(true)}>
             Cancel order
           </Button>
         )}
       </div>
+      {cancelOpen && <ConfirmActionDialog
+        title="Cancel order"
+        description="This releases active stock reservations and records the cancellation in the order history."
+        confirmLabel="Confirm cancellation"
+        reasonLabel="Cancellation reason"
+        onClose={() => setCancelOpen(false)}
+        onConfirm={(reason) => {
+          setCancelOpen(false);
+          void change("CANCELLED", reason, true);
+        }}
+      />}
     </div>
   );
 }
