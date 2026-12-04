@@ -2,6 +2,14 @@
 
 Add the newest entry at the top.
 
+## 2026-12-04 - Phase 05 cart merge checkout gate
+
+- Objective: Carry the newly merged browser-cart endpoint through the production frontend gate once checkout is approved.
+- Finding: The backend route deployed and returned HTTP 401 without authentication, while the public frontend returned the intended preview HTTP 503. The frontend allowlist omitted this new route and would have continued blocking it after checkout opened.
+- Changes made: Added the exact `POST /api/shopping-cart/merge-browser` route to the checkout-enabled allowlist; unrelated mutation paths stay blocked.
+- Tests run: Four checkout/staff gate tests, frontend typecheck, changed-file lint, and production build passed locally.
+- Remaining blockers: Production checkout remains closed until verified catalogue, stock, store, delivery, policy, Google sign-in, COD fulfilment, restore/monitoring, and named approval evidence are complete.
+
 ## 2026-12-03 - Phase 05 login cart handoff
 
 - Objective: Preserve a browser cart when a shopper signs in and avoid duplicate quantities after timeout or refresh.

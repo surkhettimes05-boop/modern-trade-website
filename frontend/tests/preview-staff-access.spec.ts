@@ -78,6 +78,9 @@ test('the backend checkout state opens customer routes and mutations together', 
   expect(isClosedCustomerRoute('/account', production, true)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/checkout/cod', 'POST', production, false)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/checkout/cod', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/shopping-cart/merge-browser', 'POST', production, false)).toBe(true);
+  expect(shouldBlockBrowseOnlyMutation('/api/shopping-cart/merge-browser', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/shopping-cart/merge-browser/extra', 'POST', production, true)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/auth/google', 'POST', production, true)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/auth/otp/request', 'POST', production, true)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/auth/logout', 'POST', production, true)).toBe(false);

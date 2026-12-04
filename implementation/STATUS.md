@@ -2,7 +2,7 @@
 
 ## Current update — 2026-12-03
 
-Phase 11 production release gate is **IN PROGRESS**. The public preview is live at `www.khaacho.com`, while website COD checkout remains closed. The latest engineering slice adds idempotent guest-to-customer cart merge, immediate sign-in session refresh, authenticated cart persistence, and a retry path for interrupted saves. The prior store readiness slice added a scoped, audited store editor and seven-day hours and non-placeholder copy checks. The historical phase table below records earlier development status, not current production approval.
+Phase 11 production release gate is **IN PROGRESS**. The public preview is live at `www.khaacho.com`, while website COD checkout remains closed. The latest engineering slice adds idempotent guest-to-customer cart merge, immediate sign-in session refresh, authenticated cart persistence, and a retry path for interrupted saves. A production probe found and corrected the frontend checkout allowlist so the merge endpoint can pass through when the backend checkout switch is enabled; the closed preview still blocks the mutation. The prior store readiness slice added a scoped, audited store editor and seven-day hours and non-placeholder copy checks. The historical phase table below records earlier development status, not current production approval.
 
 Remaining release evidence: operator-confirmed address/hours and catalogue/physical stock, delivery zones and fees, approved legal policies, Google sign-in, a real COD order through fulfilment and cash/inventory reconciliation, restore/rollback and monitoring evidence, and named business/security/tax approvals. Do not open checkout until these are recorded.
 
