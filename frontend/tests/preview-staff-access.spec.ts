@@ -31,12 +31,12 @@ test('only staff API namespaces may mutate during preview', () => {
   expect(shouldBlockBrowseOnlyMutation('/api/web-vitals', 'POST')).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/web-vitals/other', 'POST')).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/web-vitals', 'PUT')).toBe(true);
-  for (const path of ['/api/operations-auth/login', '/api/operations-auth/logout', '/api/admin/products', '/api/admin/campaigns', '/api/creators', '/api/pos/sale', '/api/shifts', '/api/receiving', '/api/receiving/123/complete']) {
+  for (const path of ['/api/operations-auth/login', '/api/operations-auth/logout', '/api/admin/products', '/api/admin/campaigns', '/api/creators', '/api/pos/sale', '/api/shifts', '/api/receiving', '/api/receiving/123/complete', '/api/transfers', '/api/transfers/123/receive']) {
     expect(isStaffManagementApi(path)).toBe(true);
     expect(shouldBlockBrowseOnlyMutation(path, 'POST')).toBe(false);
   }
 
-  for (const path of ['/api/checkout', '/api/orders', '/api/auth/register', '/api/admin-malicious/products', '/api/pos-malicious/sale', '/api/receiving-malicious/123', '/api/creator-portal/signup']) {
+  for (const path of ['/api/checkout', '/api/orders', '/api/auth/register', '/api/admin-malicious/products', '/api/pos-malicious/sale', '/api/receiving-malicious/123', '/api/transfers-malicious/123', '/api/creator-portal/signup']) {
     expect(isStaffManagementApi(path)).toBe(false);
     expect(shouldBlockBrowseOnlyMutation(path, 'POST')).toBe(true);
     expect(shouldBlockBrowseOnlyMutation(path, 'GET')).toBe(false);
