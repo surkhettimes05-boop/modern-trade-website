@@ -17,6 +17,7 @@ import { webOrderRoutes } from "./routes/webOrders.js";
 import { operationsAuthRoutes } from "./routes/operationsAuth.js";
 import { checkoutRoutes } from "./routes/checkout.js";
 import { addressRoutes } from "./routes/addresses.js";
+import { customerSupportRoutes } from "./routes/support.js";
 import { protectedOperations } from "./plugins/protectedOperations.js";
 import { privilegedAdministration } from "./plugins/privilegedAdministration.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -208,6 +209,7 @@ export async function buildApp(
   await fastify.register(shoppingCartRoutes, { prefix: "/api" });
   await fastify.register(checkoutRoutes, { prefix: "/api" });
   await fastify.register(addressRoutes, { prefix: "/api" });
+  await fastify.register(customerSupportRoutes, { prefix: "/api" });
   await fastify.register(loyaltyMvpRoutes, { prefix: "/api" });
   await fastify.register(creatorAttributionRoutes, { prefix: "/api" });
   await fastify.register(creatorPortalRoutes, { prefix: "/api/creator-portal" });

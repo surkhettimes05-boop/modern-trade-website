@@ -7,7 +7,7 @@ import { orderLifecycleRoutes } from "../routes/orderLifecycle.js";
 import { productSearchRoutes } from "../routes/productSearch.js";
 import { deliveryRoutes } from "../routes/deliveries.js";
 import { notificationRoutes } from "../routes/notifications.js";
-import { supportRoutes } from "../routes/support.js";
+import { supportRoutes } from "../routes/legacySupport.js";
 import { productionCacheRoutes } from "../routes/productionCache.js";
 import { observabilityRoutes } from "../routes/observability.js";
 import { auditTrailRoutes } from "../routes/auditTrails.js";

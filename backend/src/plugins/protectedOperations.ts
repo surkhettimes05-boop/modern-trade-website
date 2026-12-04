@@ -23,6 +23,7 @@ import { auditReportRoutes } from "../routes/auditReports.js";
 import { posDeviceRoutes } from "../routes/posDevices.js";
 import { campaignAdminRoutes } from "../routes/campaigns.js";
 import { memberPricingRoutes } from "../routes/memberPricing.js";
+import { staffSupportRoutes } from "../routes/support.js";
 import { authenticateStaff } from "../middleware/authentication.js";
 import { csrfMatches } from "../utils/csrf.js";
 import { deferredFeatureEnabled } from "../config/releaseFeatures.js";
@@ -124,6 +125,7 @@ const capabilityAccess: Array<{
     write: ["orders.modify"],
   },
   { prefix: "/staff", read: ["staff.read"], write: ["staff.manage"] },
+  { prefix: "/admin/support", read: ["customers.read"], write: ["customers.manage"] },
   {
     prefix: "/admin/campaigns",
     read: ["content.read"],
@@ -278,6 +280,7 @@ export async function protectedOperations(fastify: FastifyInstance) {
   });
 
   await fastify.register(adminRoutes, { prefix: "/admin" });
+  await fastify.register(staffSupportRoutes);
   await fastify.register(campaignAdminRoutes, { prefix: "/admin" });
   await fastify.register(memberPricingRoutes);
   await fastify.register(customerRoutes, { prefix: "/customers" });
