@@ -17,7 +17,6 @@ export default function StoresPage() {
       <p className="mt-3 text-slate-700">Our exact location, opening date, hours, pickup, and delivery areas will be published after they are confirmed.</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <a className="primary-btn" href={WHATSAPP_ENQUIRY_URL} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a>
-        <a className="secondary-btn" href="tel:+9779822403262">Call PASALHO</a>
       </div>
     </div>
   </div>;

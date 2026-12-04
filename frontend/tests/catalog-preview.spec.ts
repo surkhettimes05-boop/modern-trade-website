@@ -264,7 +264,8 @@ test.describe('public catalogue preview', () => {
     await expect(page.getByText('PASALHO Birendranagar', { exact: true })).toHaveCount(0);
     await page.goto('/contact');
     await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779822403262/);
-    await expect(page.getByRole('link', { name: /Call \+977/ })).toHaveAttribute('href', 'tel:+9779822403262');
+    await expect(page.getByRole('link', { name: /Call \+977/ })).toHaveCount(0);
+    await expect(page.getByText(/public store phone will be published after/i)).toBeVisible();
     await expect(page.locator('main form')).toHaveCount(0);
     await page.goto('/shop');
     const addButton = page.locator('.product-card .add-btn:not([disabled])').first();

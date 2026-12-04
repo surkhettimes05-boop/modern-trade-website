@@ -76,6 +76,18 @@ import { webCheckoutAcceptingOrders } from "../services/webCheckoutControlServic
 // Validation schemas
 const langSchema = z.enum(["en", "ne"]).optional().default("en");
 
+const unverifiedStoreFields = [
+  "address", "landmark", "phone", "email", "map_url", "latitude", "longitude",
+  "hours", "services",
+] as const;
+
+export function publicStoreDetails(store: Record<string, unknown>, checkoutOpen: boolean) {
+  if (checkoutOpen) return store;
+  const preview = { ...store };
+  for (const field of unverifiedStoreFields) delete preview[field];
+  return preview;
+}
+
 export async function publicRoutes(fastify: FastifyInstance) {
   // The layout checks this on every public page. It returns only a release
   // boolean; global IP limits would otherwise block catalogue browsing.
@@ -125,6 +137,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
 
   // Get all published stores
   fastify.get("/stores", async (request, reply) => {
+    reply.header("cache-control", "no-store");
     const { lang } = request.query as { lang?: string };
     const validatedLang = langSchema.parse(lang);
 
@@ -155,7 +168,8 @@ export async function publicRoutes(fastify: FastifyInstance) {
         [],
       );
 
-      return result.rows;
+      const checkoutOpen = await webCheckoutAcceptingOrders().catch(() => false);
+      return result.rows.map((store) => publicStoreDetails(store, checkoutOpen));
     } catch {
       reply.status(500);
       return { error: "Failed to fetch stores" };
@@ -164,6 +178,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
 
   // Get single store
   fastify.get("/stores/:id", async (request, reply) => {
+    reply.header("cache-control", "no-store");
     const { id } = request.params as { id: string };
     const { lang } = request.query as { lang?: string };
     const validatedLang = langSchema.parse(lang);
@@ -199,7 +214,8 @@ export async function publicRoutes(fastify: FastifyInstance) {
         return { error: "Store not found" };
       }
 
-      return result.rows[0];
+      const checkoutOpen = await webCheckoutAcceptingOrders().catch(() => false);
+      return publicStoreDetails(result.rows[0], checkoutOpen);
     } catch {
       reply.status(500);
       return { error: "Failed to fetch store" };

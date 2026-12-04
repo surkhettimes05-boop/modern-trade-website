@@ -72,6 +72,25 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
     window.addEventListener('focus', refresh);
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, [browseOnly]);
+  useEffect(() => {
+    if (!browseOnly) return;
+    const controller = new AbortController();
+    void resilientFetch('/api/public/stores', { cache: 'no-store', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Store listing unavailable');
+        const body: unknown = await response.json();
+        if (!Array.isArray(body)) throw new Error('Store listing invalid');
+        if (controller.signal.aborted) return;
+        const nextStores = body as Store[];
+        setStores(nextStores);
+        setSelectedStoreState((current) =>
+          nextStores.find((store) => store.id === current?.id && !store.is_temporarily_closed) ||
+          nextStores.find((store) => !store.is_temporarily_closed) || null,
+        );
+      })
+      .catch(() => { /* Retain the last valid listing during a transient error. */ });
+    return () => controller.abort();
+  }, [browseOnly, webCheckoutEnabled]);
   const [pricingQuote, setPricingQuote] = useState<PricingQuote | null>(null);
   const [pricingQuoteNeedsConfirmation, setPricingQuoteNeedsConfirmation] = useState(false);
   const [pricingBusy, setPricingBusy] = useState(false);
