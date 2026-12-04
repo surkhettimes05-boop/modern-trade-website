@@ -1,5 +1,18 @@
 import { describe, it, expect, beforeAll, afterAll } from "@jest/globals";
 import { build } from "./helper.js";
+import { publicStoreDetails } from "../public.js";
+
+it("keeps unverified store contact and location fields out of the browse preview", () => {
+  const store = {
+    id: "store-id", name: "Pasalho Birendranagar", address: "Unverified address",
+    phone: "Unverified number", map_url: "https://example.com", hours: { monday: "09:00" },
+    latitude: 1, longitude: 2, is_temporarily_closed: false,
+  };
+  expect(publicStoreDetails(store, false)).toEqual({
+    id: "store-id", name: "Pasalho Birendranagar", is_temporarily_closed: false,
+  });
+  expect(publicStoreDetails(store, true)).toEqual(store);
+});
 
 describe("Public API Endpoints", () => {
   let app: any;
@@ -31,6 +44,19 @@ describe("Public API Endpoints", () => {
       });
 
       expect(response.statusCode).toBe(200);
+    });
+
+    it("does not publish store contact details while checkout is closed", async () => {
+      const status = await app.inject({ method: "GET", url: "/api/public/checkout-status" });
+      expect(status.statusCode).toBe(200);
+      if (status.json().enabled) throw new Error("Test database unexpectedly has public checkout open");
+      const list = await app.inject({ method: "GET", url: "/api/public/stores" });
+      expect(list.statusCode).toBe(200);
+      for (const store of list.json()) {
+        expect(store).not.toHaveProperty("address");
+        expect(store).not.toHaveProperty("phone");
+        expect(store).not.toHaveProperty("map_url");
+      }
     });
   });
 

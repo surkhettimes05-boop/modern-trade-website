@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { MapPin, MessageCircle, Phone } from 'lucide-react';
-import { WHATSAPP_ENQUIRY_URL, WHATSAPP_ORDER_DISPLAY_NUMBER } from '@/lib/whatsappOrder';
+import { WHATSAPP_ENQUIRY_URL } from '@/lib/whatsappOrder';
 
 export default function ContactPage() {
   return <div className="shell page max-w-4xl">
@@ -14,9 +14,8 @@ export default function ContactPage() {
         <a className="primary-btn mt-5 w-full" href={WHATSAPP_ENQUIRY_URL} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
       </section>
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <Phone className="text-emerald-800" aria-hidden="true" /><h2 className="mt-4 text-xl font-bold">Call us</h2>
-        <p className="mt-2 text-slate-600">Speak to PASALHO at {WHATSAPP_ORDER_DISPLAY_NUMBER}.</p>
-        <a className="secondary-btn mt-5 w-full" href="tel:+9779822403262">Call {WHATSAPP_ORDER_DISPLAY_NUMBER}</a>
+        <Phone className="text-emerald-800" aria-hidden="true" /><h2 className="mt-4 text-xl font-bold">Store phone</h2>
+        <p className="mt-2 text-slate-600">The public store phone will be published after the business confirms it. For now, use the WhatsApp enquiry link.</p>
       </section>
     </div>
     <div className="mt-8 rounded-2xl bg-[#f6f3eb] p-6"><div className="flex items-start gap-3"><MapPin className="shrink-0 text-emerald-800" aria-hidden="true" /><div><h2 className="font-bold">Preparing to open in Birendranagar, Surkhet</h2><p className="mt-1 text-slate-700">The store location, opening date, hours, and delivery area will be announced after they are confirmed.</p></div></div></div>

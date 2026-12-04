@@ -24,8 +24,9 @@ async function fetchPublic<T>(path: string): Promise<PublicRows<T>> {
     try {
       const response = await fetch(new URL(`/api/public/${path}`, base), {
         // Public listing prices are indicative. Checkout obtains a fresh server
-        // quote, so short-lived caching here avoids five backend reads per page.
-        next: { revalidate: 120 },
+        // quote, so short-lived caching avoids repeated catalogue reads. Store
+        // contact fields change with the checkout gate and must be read fresh.
+        ...(path === 'stores' ? { cache: 'no-store' as const } : { next: { revalidate: 120 } }),
         headers: { accept: 'application/json' },
         signal: AbortSignal.timeout(5_000),
       });

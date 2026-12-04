@@ -2,6 +2,14 @@
 
 Add the newest entry at the top.
 
+## 2026-12-04 - Public preview unverified store details
+
+- Objective: Avoid publishing store contact and location records the operator has not verified.
+- Finding: The public store API returned a broad address and phone even though the preview said the location was to be announced. The contact and FAQ pages described the WhatsApp enquiry number as a callable store phone.
+- Changes made: Redact unverified store contact, location, hours, and services in public store list/detail responses while checkout is closed; fetch store data without a stale server cache; remove public call claims and links in the preview. Manual WhatsApp enquiry remains available pending confirmation of that channel's number.
+- Tests run: Frontend/backend typechecks and changed-file lint passed. The local public API test stalled during setup and was stopped; clean CI verification remains pending.
+- Remaining blockers: Verified store address/phone/hours, catalogue/stock, delivery areas/fees, approved policies, and confirmation of the WhatsApp enquiry number.
+
 ## 2026-12-04 - Phase 04/06 COD cash reconciliation
 
 - Objective: Give authorized store staff a separate physical cash count and reconciliation queue for completed COD orders.

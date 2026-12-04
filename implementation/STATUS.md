@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-04 unverified store contact
+
+The public store list and detail API withhold exact address, phone, map, coordinates, hours, and service claims while website checkout is closed. The store name remains available for catalogue browsing. The public preview no longer presents the WhatsApp enquiry number as a verified store phone or call option. Confirmation of the WhatsApp enquiry number itself is pending; no store contact, location, or hours have been invented.
+
 ## Current engineering slice — 2026-12-04 COD cash reconciliation
 
 The store operations screen now lists collected COD cash for the assigned store and allows authorized reconciliation staff to record the physical count. Matching counts and discrepancies are recorded separately; a discrepancy requires a reason. The route uses `reconciliation.manage` and store scope. The full order release gate now checks collection, settlement, and the matched queue. A real physical handoff drill, discrepancy resolution procedure, and operator signoff are still required. Checkout remains closed.

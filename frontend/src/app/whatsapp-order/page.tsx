@@ -317,12 +317,6 @@ export default function WhatsAppOrderPage() {
               <MessageCircle size={20} /> Open WhatsApp{" "}
               <ExternalLink size={16} />
             </a>
-            <a
-              href={`tel:${WHATSAPP_ORDER_DISPLAY_NUMBER.replaceAll(" ", "")}`}
-              className="mt-3 block text-center text-sm font-bold text-emerald-800"
-            >
-              WhatsApp unavailable? Call the store
-            </a>
             <p className="mt-5 border-t border-slate-200 pt-5 text-xs leading-5 text-slate-500">
               Do not clear your cart yet. Opening WhatsApp does not prove that
               the request was sent or accepted.
