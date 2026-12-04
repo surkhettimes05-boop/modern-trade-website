@@ -54,7 +54,7 @@ export class WebOrderService {
     RECEIVED: ["CONFIRMED", "CANCELLED", "FAILED"],
     CONFIRMED: ["PROCESSING", "CANCELLED"],
     PROCESSING: ["READY", "CANCELLED", "FAILED"],
-    READY: ["OUT_FOR_DELIVERY", "CANCELLED", "FAILED"],
+    READY: ["OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED", "FAILED"],
     OUT_FOR_DELIVERY: ["DELIVERED", "CANCELLED"],
     // Returns and refunds are deliberately unavailable for the COD pilot.
     // Historical rows remain readable, but no service transition can create
@@ -339,6 +339,7 @@ export class WebOrderService {
     actorId: string,
     reason?: string,
     codReceived = false,
+    codCollectedAmount?: number,
   ): Promise<WebOrder> {
     const client = await getPool().connect();
     let stage = "begin";
@@ -354,12 +355,33 @@ export class WebOrderService {
       if (!this.validStatusTransitions[order.status]?.includes(status)) {
         throw new Error(`Invalid transition from ${order.status} to ${status}`);
       }
+      if (status === "OUT_FOR_DELIVERY" && order.delivery_type !== "DELIVERY") {
+        throw new Error("Pickup orders cannot be dispatched for delivery");
+      }
+      if (status === "DELIVERED" && order.status === "READY" && order.delivery_type !== "PICKUP") {
+        throw new Error("Delivery orders must be dispatched before completion");
+      }
+      if (status === "DELIVERED" && order.status === "OUT_FOR_DELIVERY" && order.delivery_type !== "DELIVERY") {
+        throw new Error("Pickup orders must be completed from READY");
+      }
       if (
         status === "DELIVERED" &&
         order.payment_method === "COD" &&
-        !codReceived
+        (!codReceived || codCollectedAmount === undefined)
       ) {
-        throw new Error("COD cash receipt must be confirmed before delivery");
+        throw new Error("COD cash receipt and counted amount must be confirmed before completion");
+      }
+      if (status === "DELIVERED" && order.payment_method === "COD" &&
+          (!Number.isFinite(codCollectedAmount) ||
+           Math.abs(codCollectedAmount! * 100 - Math.round(codCollectedAmount! * 100)) > 1e-7 ||
+           Math.round(codCollectedAmount! * 100) !== Math.round(Number(order.total_amount) * 100))) {
+        throw new Error("COD amount collected must match the order total");
+      }
+      if (status === "DELIVERED" && order.payment_method !== "COD" && (codReceived || codCollectedAmount !== undefined)) {
+        throw new Error("COD cash evidence is only valid for COD orders");
+      }
+      if (status !== "DELIVERED" && (codReceived || codCollectedAmount !== undefined)) {
+        throw new Error("COD cash evidence is only accepted at completion");
       }
 
       if (status === "OUT_FOR_DELIVERY") {
@@ -537,10 +559,10 @@ export class WebOrderService {
             order.store_id,
             fulfillment.rows[0]?.id || null,
             actorId,
-            order.total_amount,
+            codCollectedAmount,
             order.currency || "NPR",
             `cod-delivery:${orderId}`,
-            JSON.stringify({ source: "web_order_delivery" }),
+            JSON.stringify({ source: order.delivery_type === "PICKUP" ? "web_order_pickup" : "web_order_delivery", confirmed_amount: codCollectedAmount }),
           ],
         );
       }
@@ -637,6 +659,7 @@ export class WebOrderService {
           reason || null,
           JSON.stringify({
             cod_received: status === "DELIVERED" ? codReceived : false,
+            cod_collected_amount: status === "DELIVERED" && codReceived ? codCollectedAmount : null,
           }),
           actorId,
         ],

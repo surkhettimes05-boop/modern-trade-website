@@ -68,6 +68,8 @@ describe("web order lifecycle integrity", () => {
               status: "RECEIVED",
               payment_status: "PENDING",
               payment_method: "COD",
+              delivery_type: "DELIVERY",
+              total_amount: "120.00",
               cart_id: "cart-1",
               store_id: "store-1",
             },
@@ -114,6 +116,7 @@ describe("web order lifecycle integrity", () => {
               status: "OUT_FOR_DELIVERY",
               payment_status: "PENDING",
               payment_method: "COD",
+              delivery_type: "DELIVERY",
             },
           ],
         };
@@ -127,9 +130,58 @@ describe("web order lifecycle integrity", () => {
         "DELIVERED",
         "staff-1",
       ),
-    ).rejects.toThrow("COD cash receipt must be confirmed before delivery");
+    ).rejects.toThrow("COD cash receipt and counted amount must be confirmed before completion");
     expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
     expect(release).toHaveBeenCalled();
+  });
+
+  it("rejects a COD amount that differs from the order total", async () => {
+    clientQuery.mockImplementation(async (sql: string) => {
+      if (sql.startsWith("SELECT * FROM web_orders")) {
+        return { rows: [{ id: "order-1", status: "OUT_FOR_DELIVERY", payment_method: "COD", delivery_type: "DELIVERY", total_amount: "120.00" }] };
+      }
+      return { rows: [] };
+    });
+    await expect(new WebOrderService().updateWebOrderStatus(
+      "order-1", "DELIVERED", "staff-1", undefined, true, 100,
+    )).rejects.toThrow("COD amount collected must match the order total");
+    expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
+  });
+
+  it("completes a pickup from READY with counted COD cash and no delivery assignment", async () => {
+    clientQuery.mockImplementation(async (sql: string) => {
+      if (sql.startsWith("SELECT * FROM web_orders")) {
+        return { rows: [{ id: "order-1", status: "READY", payment_status: "PENDING", payment_method: "COD", delivery_type: "PICKUP", total_amount: "120.00", store_id: "store-1" }] };
+      }
+      if (sql.includes("FROM web_order_items")) return { rows: [{ product_id: "product-1", quantity: 1 }] };
+      if (sql.includes("FROM batch_inventory")) return { rows: [{ id: "batch-1", quantity: 2, unit_cost: "50" }] };
+      if (sql.includes("UPDATE web_orders")) return { rows: [{ id: "order-1", status: "DELIVERED", payment_status: "PAID" }] };
+      return { rows: [], rowCount: 0 };
+    });
+    const result = await new WebOrderService().updateWebOrderStatus(
+      "order-1", "DELIVERED", "staff-1", undefined, true, 120,
+    );
+    expect(result.status).toBe("DELIVERED");
+    const cashInsert = clientQuery.mock.calls.find(([sql]) => String(sql).includes("INSERT INTO cod_cash_collections"));
+    expect(cashInsert?.[1][4]).toBe(120);
+    expect(String(cashInsert?.[1][7])).toContain("web_order_pickup");
+    expect(clientQuery.mock.calls.some(([sql]) => String(sql).includes("Delivery assignment is required"))).toBe(false);
+    expect(clientQuery).toHaveBeenCalledWith("COMMIT");
+  });
+
+  it.each([
+    ["READY", "DELIVERY", "DELIVERED", "Delivery orders must be dispatched before completion"],
+    ["READY", "PICKUP", "OUT_FOR_DELIVERY", "Pickup orders cannot be dispatched for delivery"],
+  ])("rejects an invalid %s %s fulfillment path", async (currentStatus, deliveryType, nextStatus, expectedError) => {
+    clientQuery.mockImplementation(async (sql: string) => {
+      if (sql.startsWith("SELECT * FROM web_orders")) {
+        return { rows: [{ id: "order-1", status: currentStatus, delivery_type: deliveryType, payment_method: "COD", total_amount: "120.00" }] };
+      }
+      return { rows: [] };
+    });
+    await expect(new WebOrderService().updateWebOrderStatus("order-1", nextStatus, "staff-1"))
+      .rejects.toThrow(expectedError);
+    expect(clientQuery).toHaveBeenCalledWith("ROLLBACK");
   });
 
   it("deducts batch inventory and consumes reservations on delivery", async () => {
@@ -141,6 +193,7 @@ describe("web order lifecycle integrity", () => {
               id: "order-1",
               status: "OUT_FOR_DELIVERY",
               payment_status: "PENDING",
+              delivery_type: "DELIVERY",
               cart_id: "cart-1",
               store_id: "store-1",
             },
@@ -149,6 +202,9 @@ describe("web order lifecycle integrity", () => {
       }
       if (sql.includes("FROM web_order_items")) {
         return { rows: [{ product_id: "product-1", quantity: 2 }] };
+      }
+      if (sql.includes("FROM order_fulfillment")) {
+        return { rows: [{ id: "fulfillment-1", status: "IN_PROGRESS" }] };
       }
       if (sql.includes("FROM batch_inventory")) {
         return { rows: [{ id: "batch-1", quantity: 5 }] };
