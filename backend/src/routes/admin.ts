@@ -2595,6 +2595,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
       .object({
         search: z.string().max(100).optional(),
         event_type: z.string().max(50).optional(),
+        entity_id: z.string().uuid().optional(),
         store_id: z.string().uuid().optional(),
         limit: z.coerce.number().int().min(1).max(200).default(50),
         offset: z.coerce.number().int().min(0).default(0),
@@ -2607,13 +2608,15 @@ export async function adminRoutes(fastify: FastifyInstance) {
       FROM audit_events ae LEFT JOIN staff st ON st.id=ae.actor_id
       WHERE ($1::uuid[] IS NULL OR ae.actor_scope_store_ids && $1::uuid[] OR ae.actor_scope_type IN ('GLOBAL','ORGANIZATION'))
         AND ($2::text IS NULL OR ae.event_type ILIKE '%'||$2||'%' OR ae.entity_type ILIKE '%'||$2||'%' OR ae.entity_id::text ILIKE '%'||$2||'%')
-        AND ($3::text IS NULL OR ae.event_type=$3) ORDER BY ae.created_at DESC LIMIT $4 OFFSET $5`,
+        AND ($3::text IS NULL OR ae.event_type=$3)
+        AND ($6::uuid IS NULL OR ae.entity_id=$6) ORDER BY ae.created_at DESC LIMIT $4 OFFSET $5`,
       [
         storeIds,
         input.search || null,
         input.event_type || null,
         input.limit,
         input.offset,
+        input.entity_id || null,
       ],
     );
     return {

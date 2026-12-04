@@ -18,7 +18,7 @@ import {
   Users,
   Warehouse,
 } from "lucide-react";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   AdminDataTable,
   AdminRecord,
@@ -50,6 +50,7 @@ import { StoreDetailsEditor } from "@/components/admin/StoreDetailsEditor";
 import { OpeningStockButton } from "@/components/admin/OpeningStockTools";
 import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
 import { StaffMfaSetup } from "@/components/admin/StaffMfaSetup";
+import { AuditHistoryDrawer } from "@/components/admin/AuditHistoryDrawer";
 
 const CreatorAdminWorkbench = dynamic(() => import("@/components/admin/AdminWorkbench").then((module) => module.AdminWorkbench));
 
@@ -1398,6 +1399,9 @@ function Dashboard() {
 
 function DetailPage({ config, id }: { config: ResourceConfig; id: string }) {
   const { selectedStoreId } = useAdminShell();
+  const { hasCapability } = useStaffSession();
+  const historyButtonRef = useRef<HTMLButtonElement>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [record, setRecord] = useState<AdminRecord | null>(null);
   const [related, setRelated] = useState<AdminRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1565,8 +1569,17 @@ function DetailPage({ config, id }: { config: ResourceConfig; id: string }) {
               Updated {dateTime(record.updated_at)}
             </p>
           )}
+          {config.title !== "Audit log" && hasCapability("audit.read") && (
+            <button ref={historyButtonRef} type="button" onClick={() => setHistoryOpen(true)} className="mt-4 text-sm font-semibold text-emerald-700 hover:underline">
+              View audit history
+            </button>
+          )}
         </div>
       </div>
+      {historyOpen && <AuditHistoryDrawer entityId={id} onClose={() => {
+        setHistoryOpen(false);
+        window.setTimeout(() => historyButtonRef.current?.focus(), 0);
+      }} />}
       {config.relatedEndpoint && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-slate-950">

@@ -33,7 +33,7 @@ describe("admin store details", () => {
       (request as typeof request & { user: unknown }).user = {
         id: staffId,
         roleKey: "store_manager",
-        capabilities: ["stores.manage"],
+        capabilities: ["stores.manage", "audit.read"],
         scopeType: "STORE",
         scopeStoreIds: assignedStoreIds,
       };
@@ -85,5 +85,19 @@ describe("admin store details", () => {
       [storeId],
     );
     expect(audit.rows[0].changes.fields).toEqual(["address_en", "hours_en"]);
+  });
+
+  it("filters audit history by an exact record id", async () => {
+    const response = await app.inject({
+      method: "GET", url: `/api/admin/audit?entity_id=${storeId}`,
+    });
+    expect(response.statusCode).toBe(200);
+    const events = response.json().items as Array<{ entity_id: string }>;
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.every((event) => event.entity_id === storeId)).toBe(true);
+    const invalid = await app.inject({
+      method: "GET", url: "/api/admin/audit?entity_id=not-a-uuid",
+    });
+    expect(invalid.statusCode).toBe(400);
   });
 });
