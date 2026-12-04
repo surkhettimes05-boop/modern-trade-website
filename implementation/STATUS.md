@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-04 purchase receiving
+
+Approved store purchase orders now have a dedicated receiving screen. Delivered and accepted quantities are checked against purchase-order lines; accepted stock requires a batch, expiry, and passed quality check. Completing a receipt records batch stock, inventory transactions, purchase-order received totals, and status in one database transaction. Repeating completion does not post stock again. Damaged quantities require notes, over-receipt requires an overage discrepancy, and completed receipts cannot be edited or cancelled. The legacy purchase-order quantity/status mutation endpoints now reject direct changes. A disposable PostgreSQL integration test covers partial receipt, damage, retry, and final completion. A witnessed physical receiving drill and variance approval remain open.
+
 ## Current engineering slice — 2026-12-04 staff cash POS
 
 The assigned-store cash desk now supports a basket, server-priced draft, counted cash tender, receipt with change, and unpaid-draft void. Completing a sale records the tender, shift, batch issue, and sale status in one transaction. Repeating completion does not post a second tender or stock issue. Shift open and close count cash and record the variance; staff can no longer edit counted opening or closing cash through the generic update route or void a shift with completed sales. Migration `053_pos_cash_tender` is the new readiness floor. Local unit tests, a disposable PostgreSQL transaction test, and Chromium desktop/mobile cashier journeys passed. A witnessed cashier drill, physical stock reconciliation, and operator signoff remain open; public checkout stays closed.

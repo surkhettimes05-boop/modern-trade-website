@@ -6,6 +6,7 @@ import { resilientFetch } from '@/lib/resilientFetch';
 import { LiveOrderConsole } from '@/components/operations/LiveOrderConsole';
 import { CodReconciliationConsole } from '@/components/operations/CodReconciliationConsole';
 import { CashDesk, CashShifts } from '@/components/operations/CashDesk';
+import { ReceivingConsole } from '@/components/operations/ReceivingConsole';
 
 type Row = Record<string, unknown>;
 type Module = { title: string; endpoint?: string; capability: string; description: string; create?: { endpoint: string; label: string; fields: Array<{ name: string; label: string; type?: string; defaultValue?: string }> } };
@@ -63,6 +64,7 @@ export function OperationsWorkbench({ route }: { route: string }) {
   if (route === 'cod-cash') return <CodReconciliationConsole />;
   if (route === 'pos') return <CashDesk />;
   if (route === 'shifts') return <CashShifts />;
+  if (route === 'receiving') return <ReceivingConsole />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setNotice('');
