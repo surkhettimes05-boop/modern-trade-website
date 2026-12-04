@@ -658,29 +658,43 @@ test("customer → address → serviceability → assigned cart → COD recovery
         finalStock,
       ],
     );
-    const competing = await Promise.all(
-      competingCheckouts.map((request) => app.inject(request)),
-    );
-    expect(competing.map((response) => response.statusCode).sort()).toEqual([
-      201, 409,
-    ]);
-    const competitionState = await query(
-      `SELECT
-         (SELECT COUNT(*)::int FROM web_orders WHERE idempotency_key = ANY($1::text[])) AS new_orders,
-         (SELECT COALESCE(SUM(quantity), 0)::int FROM batch_inventory
-           WHERE store_id = $2 AND product_id = $3) AS stock,
-         (SELECT COALESCE(SUM(quantity), 0)::int FROM stock_reservations
-           WHERE store_id = $2 AND product_id = $3 AND status = 'ACTIVE'
-             AND (order_id IS NOT NULL OR expires_at > NOW())) AS reserved`,
-      [
-        competingKeys,
-        firstAssignment.fulfillment_store_id,
-        product.rows[0].product_id,
-      ],
-    );
-    expect(competitionState.rows[0].new_orders).toBe(1);
-    expect(competitionState.rows[0].stock).toBe(finalStock);
-    expect(competitionState.rows[0].reserved).toBe(finalStock);
+    try {
+      const competing = await Promise.all(
+        competingCheckouts.map((request) => app.inject(request)),
+      );
+      expect(competing.map((response) => response.statusCode).sort()).toEqual([
+        201, 409,
+      ]);
+      const competitionState = await query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM web_orders WHERE idempotency_key = ANY($1::text[])) AS new_orders,
+           (SELECT COALESCE(SUM(quantity), 0)::int FROM batch_inventory
+             WHERE store_id = $2 AND product_id = $3) AS stock,
+           (SELECT COALESCE(SUM(quantity), 0)::int FROM stock_reservations
+             WHERE store_id = $2 AND product_id = $3 AND status = 'ACTIVE'
+               AND (order_id IS NOT NULL OR expires_at > NOW())) AS reserved`,
+        [
+          competingKeys,
+          firstAssignment.fulfillment_store_id,
+          product.rows[0].product_id,
+        ],
+      );
+      expect(competitionState.rows[0].new_orders).toBe(1);
+      expect(competitionState.rows[0].stock).toBe(finalStock);
+      expect(competitionState.rows[0].reserved).toBe(finalStock);
+    } finally {
+      for (let index = 0; index < batches.rows.length; index++) {
+        await query(
+          "UPDATE batch_inventory SET quantity = $1 WHERE store_id = $2 AND product_id = $3 AND batch_id = $4",
+          [
+            originalQuantities[index],
+            firstAssignment.fulfillment_store_id,
+            product.rows[0].product_id,
+            batches.rows[index].batch_id,
+          ],
+        );
+      }
+    }
 
     // Check each successful primary order has exactly one of every transactional
     // child record despite its same-key retry.
