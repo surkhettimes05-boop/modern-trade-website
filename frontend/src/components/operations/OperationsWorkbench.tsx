@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useStaffSession } from '@/components/StaffSessionProvider';
 import { resilientFetch } from '@/lib/resilientFetch';
 import { LiveOrderConsole } from '@/components/operations/LiveOrderConsole';
+import { CodReconciliationConsole } from '@/components/operations/CodReconciliationConsole';
 
 type Row = Record<string, unknown>;
 type Module = { title: string; endpoint?: string; capability: string; description: string; create?: { endpoint: string; label: string; fields: Array<{ name: string; label: string; type?: string; defaultValue?: string }> } };
@@ -18,6 +19,7 @@ const modules: Record<string, Module> = {
   transfers: { title: 'Transfers', capability: 'transfers.request', description: 'Review transfer requests and their approval, dispatch, and receipt state.', endpoint: '/api/transfers' },
   shifts: { title: 'Shifts', capability: 'shifts.manage', description: 'Open, monitor, close, and reconcile cash shifts.', endpoint: '/api/shifts', create: { endpoint: '/api/shifts', label: 'Open shift', fields: [{ name: 'opening_cash', label: 'Opening cash', type: 'number', defaultValue: '5000' }] } },
   reconciliation: { title: 'Tender reconciliation', capability: 'reconciliation.manage', description: 'Review tender reconciliation records and variances.', endpoint: '/api/tender-reconciliations' },
+  'cod-cash': { title: 'COD cash reconciliation', capability: 'reconciliation.manage', description: 'Count collected COD cash and record variances.' },
   devices: { title: 'Devices and sync', capability: 'devices.manage', description: 'Monitor POS device registration and offline-sync health.', endpoint: '/api/pos-devices/offline' },
 };
 
@@ -56,6 +58,7 @@ export function OperationsWorkbench({ route }: { route: string }) {
   const summary = useMemo(() => ({ records: rows.length, store: session?.storeAssignment?.name || 'Assigned store', role: session?.role?.name || 'Staff' }), [rows.length, session]);
   if (!hasCapability(moduleConfig.capability)) return <section className="rounded-2xl bg-white p-8 shadow-sm"><h1 className="text-2xl font-bold text-slate-950">Access unavailable</h1><p className="mt-2 text-slate-600">This staff account does not have <code>{moduleConfig.capability}</code>.</p></section>;
   if (route === 'orders') return <LiveOrderConsole />;
+  if (route === 'cod-cash') return <CodReconciliationConsole />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setNotice('');

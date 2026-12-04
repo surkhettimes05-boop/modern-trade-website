@@ -93,6 +93,12 @@ export function OperationsSidebar() {
       capability: 'reconciliation.manage',
     },
     {
+      title: 'COD cash',
+      href: '/operations/cod-cash',
+      icon: <CreditCard className="h-5 w-5" />,
+      capability: 'reconciliation.manage',
+    },
+    {
       title: 'Devices',
       href: '/operations/devices',
       icon: <Package className="h-5 w-5" />,

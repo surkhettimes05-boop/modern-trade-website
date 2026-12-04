@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-04 COD cash reconciliation
+
+The store operations screen now lists collected COD cash for the assigned store and allows authorized reconciliation staff to record the physical count. Matching counts and discrepancies are recorded separately; a discrepancy requires a reason. The route uses `reconciliation.manage` and store scope. The full order release gate now checks collection, settlement, and the matched queue. A real physical handoff drill, discrepancy resolution procedure, and operator signoff are still required. Checkout remains closed.
+
 ## Current engineering slice — 2026-12-04 COD fulfilment evidence
 
 Store staff now enter and confirm the actual COD cash amount before a web order can be completed and marked paid. The backend rejects missing or mismatched amounts and records the counted amount with the order event and cash collection. Pickup orders can complete from READY without a delivery assignment; delivery orders still require dispatch and assignment. This is transaction evidence, not a production cash reconciliation signoff. The public checkout switch remains closed.

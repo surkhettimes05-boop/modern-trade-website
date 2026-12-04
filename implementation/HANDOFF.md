@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-04 - Phase 04/06 COD cash reconciliation
+
+- Objective: Give authorized store staff a separate physical cash count and reconciliation queue for completed COD orders.
+- Changes made: Added a store-scoped collection list protected by `reconciliation.manage`, amount precision checks, and an operations cash-count screen with discrepancy reasons. The full order release gate now verifies a matching settlement and queue record.
+- Tests run: Migrated PostgreSQL route tests (2/2), backend and frontend typechecks, and desktop/mobile cash-count browser tests. Full CI and live physical cash drill remain pending.
+- Remaining blockers: Real cash handoff, discrepancy resolution procedure and signoff, operator-approved business records and policies, and wider release evidence. Checkout stays closed.
+
 ## 2026-12-04 - Phase 06 counted COD cash and pickup completion
 
 - Objective: Require staff-entered cash evidence at completion and unblock the store pickup lifecycle.

@@ -16,6 +16,7 @@ Replace the single prototype console with complete store workflows.
 - [x] `/operations/transfers`
 - [x] `/operations/shifts`
 - [x] `/operations/reconciliation`
+- [x] `/operations/cod-cash`
 - [x] `/operations/devices`
 - [x] Redirect `/operations` to the dashboard.
 
@@ -27,6 +28,7 @@ Replace the single prototype console with complete store workflows.
 - [ ] Transfer request, approval, dispatch, receipt, variance, and cancellation
 - [ ] Shift open, cash movements, close, variance, and approval
 - [x] Device and offline-sync status (live device endpoint registered and surfaced)
+- [x] Store-scoped COD collection queue and physical cash count with variance reason
 - [x] Logout and live profile/store context; notifications, end-shift, and quick actions remain follow-up controls
 
 ## Acceptance gate
