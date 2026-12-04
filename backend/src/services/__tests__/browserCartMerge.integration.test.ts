@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import Fastify from "fastify";
+import cookie from "@fastify/cookie";
 import { query } from "../../database/connection.js";
+import { shoppingCartRoutes } from "../../routes/shoppingCart.js";
+import { errorHandler } from "../../middleware/errorHandler.js";
+import { SessionService } from "../sessionService.js";
 import { BrowserCartMergeError, ShoppingCartService } from "../shoppingCartService.js";
 
 test("browser cart merges once, keeps customer items, and rejects reused sources", async () => {
@@ -41,5 +46,30 @@ test("browser cart merges once, keeps customer items, and rejects reused sources
     expect(new Map(persisted.map((item) => [item.product_id, item.quantity]))).toEqual(new Map([[riceId, 3], [oilId, 1]]));
   } finally {
     await query("UPDATE batch_inventory SET quantity = $1 WHERE store_id = $2 AND product_id = $3", [stock.rows[0].quantity, storeId, oilId]);
+  }
+
+  const app = Fastify();
+  app.setErrorHandler(errorHandler);
+  await app.register(cookie);
+  await app.register(shoppingCartRoutes, { prefix: "/api" });
+  const session = await new SessionService().createSession({ customer_id: customerId });
+  const csrf = randomUUID();
+  const headers = { cookie: `customer_session=${session.session_token}; customer_csrf=${csrf}`, "x-csrf-token": csrf };
+  const routePayload = { store_id: storeId, source_id: randomUUID(), items: [{ product_id: riceId, quantity: 1 }] };
+  try {
+    expect((await app.inject({ method: "POST", url: "/api/shopping-cart/merge-browser", payload: routePayload })).statusCode).toBe(401);
+    expect((await app.inject({ method: "POST", url: "/api/shopping-cart/merge-browser", headers: { cookie: headers.cookie }, payload: routePayload })).statusCode).toBe(403);
+    expect((await app.inject({ method: "POST", url: "/api/shopping-cart/merge-browser", headers, payload: { ...routePayload, items: [routePayload.items[0], routePayload.items[0]] } })).statusCode).toBe(400);
+    const merged = await app.inject({ method: "POST", url: "/api/shopping-cart/merge-browser", headers, payload: routePayload });
+    expect(merged.statusCode).toBe(200);
+    expect(merged.json()).toMatchObject({ cart_id: existing.id, merged: true });
+    const repeat = await app.inject({ method: "POST", url: "/api/shopping-cart/merge-browser", headers, payload: routePayload });
+    expect(repeat.statusCode).toBe(200);
+    expect(repeat.json().merged).toBe(false);
+    const clear = await app.inject({ method: "PUT", url: `/api/shopping-cart/${existing.id}/items`, headers, payload: { items: [] } });
+    expect(clear.statusCode).toBe(200);
+    expect(await service.getCartItems(existing.id)).toHaveLength(0);
+  } finally {
+    await app.close();
   }
 }, 20_000);
