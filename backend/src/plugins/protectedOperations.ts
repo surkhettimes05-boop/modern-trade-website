@@ -125,7 +125,11 @@ const capabilityAccess: Array<{
     write: ["orders.modify"],
   },
   { prefix: "/staff", read: ["staff.read"], write: ["staff.manage"] },
-  { prefix: "/admin/support", read: ["customers.read"], write: ["customers.manage"] },
+  {
+    prefix: "/admin/support",
+    read: ["customers.read"],
+    write: ["customers.manage"],
+  },
   {
     prefix: "/admin/campaigns",
     read: ["content.read"],
@@ -143,12 +147,24 @@ export function requiredOperationsCapabilities(
   routePath: string,
   method: string,
 ): string[] {
-  let required = ["GET", "HEAD"].includes(method) ? resource.read : resource.write;
-  if (resource.prefix === "/shifts" && routePath === "/shifts/open" && method === "GET")
+  let required = ["GET", "HEAD"].includes(method)
+    ? resource.read
+    : resource.write;
+  if (
+    resource.prefix === "/shifts" &&
+    routePath === "/shifts/open" &&
+    method === "GET"
+  )
     required = ["shifts.manage", "pos.execute"];
+  if (resource.prefix === "/transfers" && !["GET", "HEAD"].includes(method)) {
+    required = /\/(?:approve|reject|resolve-variance)$/.test(routePath)
+      ? ["transfers.approve"]
+      : ["transfers.request"];
+  }
   if (resource.prefix === "/payments") {
     if (routePath.includes("/refund")) required = ["refunds.approve"];
-    else if (routePath.includes("/reconcile")) required = ["reconciliation.manage"];
+    else if (routePath.includes("/reconcile"))
+      required = ["reconciliation.manage"];
   }
   return required;
 }
@@ -220,7 +236,11 @@ export async function protectedOperations(fastify: FastifyInstance) {
       user.roleKey === "platform_admin" ||
       user.capabilities?.includes("system.manage");
     if (resource) {
-      const required = requiredOperationsCapabilities(resource, routePath, request.method);
+      const required = requiredOperationsCapabilities(
+        resource,
+        routePath,
+        request.method,
+      );
       if (
         !hasSystemAccess &&
         !required.some((capability) => user.capabilities?.includes(capability))

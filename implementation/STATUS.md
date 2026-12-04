@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-04 store transfers
+
+The operations transfer screen now supports store-scoped requests from a source batch, separate approval, counted dispatch, counted destination receipt, cancellation before dispatch, and manager review of shortages. Dispatch atomically deducts source batch stock and records `TRANSFER_OUT`; receipt atomically adds actual destination stock and records `TRANSFER_IN`. Repeated calls do not move stock twice. A shortage keeps the transfer in `VARIANCE` with a line reason and quantity until an authorized approver records a resolution. Direct transfer-line edits are rejected. A disposable PostgreSQL test covers status guards, double dispatch/receipt retries, stock and ledger balances, and shortage resolution. Physical handoff and variance signoff remain open.
+
 ## Current engineering slice — 2026-12-04 purchase receiving
 
 Approved store purchase orders now have a dedicated receiving screen. Delivered and accepted quantities are checked against purchase-order lines; accepted stock requires a batch, expiry, and passed quality check. Completing a receipt records batch stock, inventory transactions, purchase-order received totals, and status in one database transaction. Repeating completion does not post stock again. Damaged quantities require notes, over-receipt requires an overage discrepancy, and completed receipts cannot be edited or cancelled. The legacy purchase-order quantity/status mutation endpoints now reject direct changes. A disposable PostgreSQL integration test covers partial receipt, damage, retry, and final completion. A witnessed physical receiving drill and variance approval remain open.

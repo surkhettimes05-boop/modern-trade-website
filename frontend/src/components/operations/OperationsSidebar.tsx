@@ -117,7 +117,8 @@ export function OperationsSidebar() {
     const hasChildren = item.children && item.children.length > 0;
     const isExpanded = expandedSections.has(item.title);
 
-    if (item.capability && !hasCapability(item.capability)) return null;
+    if (item.capability && !hasCapability(item.capability) &&
+        !(item.href === '/operations/transfers' && hasCapability('transfers.approve'))) return null;
     return (<div key={item.href}>
         <Link
           href={hasChildren ? '#' : item.href}

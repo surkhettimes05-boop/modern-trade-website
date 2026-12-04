@@ -35,7 +35,7 @@ Replace the single prototype console with complete store workflows.
 
 - [x] No operations navigation link returns 404.
 - [x] Cashier-facing shift-open and cash-sale actions are wired to real protected APIs; the cash receipt journey passed local Chromium desktop and mobile checks. A witnessed production-equivalent cash count remains open.
-- [x] Receiving and transfers are surfaced through their real protected APIs. Purchase receiving now has a dedicated staff screen and a transactional PostgreSQL test for partial, damaged, and final receipts. Transfer inventory mutations and witnessed physical receiving remain open.
+- [x] Receiving and transfers have dedicated staff screens and transactional PostgreSQL tests for partial/damaged receipts and dispatch/arrival/shortage transfer states. Witnessed physical handoffs remain open.
 - [x] Store-scope checks are enforced in the protected operations hook for explicit store identifiers.
 
-Phase boundary: the operations application routes, live workbench states, device registration, capability gates, and explicit store-scope enforcement are complete. The cash cashier journey has local browser and database evidence; receiving, transfer, deeper isolation, and witnessed store cash-count evidence remain release-gate work.
+Phase boundary: operations routes, device registration, capability gates, and explicit store-scope enforcement are present. Cash, receiving, and transfer transactions have local database evidence; physical receiving/transfer handoff, deeper isolation, and witnessed store cash counts remain release-gate work.

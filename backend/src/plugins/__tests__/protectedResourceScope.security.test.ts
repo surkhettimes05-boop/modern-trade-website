@@ -221,6 +221,15 @@ describe("protected resource scope", () => {
     ).rejects.toMatchObject({ code: "STORE_ID_REQUIRED" });
   });
 
+  it("lets the transfer store selector derive staff scope server-side", async () => {
+    await expect(
+      assertProtectedResourceScope(
+        request({ url: "/api/transfers/stores", params: {}, query: {} }),
+      ),
+    ).resolves.toBeUndefined();
+    expect(mockedRequireStoreAccess).not.toHaveBeenCalled();
+  });
+
   it("uses the target staff store instead of a supplied store", async () => {
     mockedQuery.mockResolvedValue({
       rows: [
