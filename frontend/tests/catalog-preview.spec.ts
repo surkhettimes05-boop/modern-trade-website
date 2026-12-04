@@ -371,8 +371,10 @@ test.describe('public catalogue preview', () => {
     const open = page.getByRole('button', { name: 'Open website checkout' });
     await expect(open).toBeEnabled();
     try {
-      page.once('dialog', (dialog) => dialog.accept());
       await open.click();
+      const openDialog = page.getByRole('dialog', { name: 'Open website checkout' });
+      await openDialog.getByRole('textbox', { name: 'Type OPEN CHECKOUT to confirm' }).fill('OPEN CHECKOUT');
+      await openDialog.getByRole('button', { name: 'Open checkout' }).click();
       await expect(page.getByRole('button', { name: 'Close website checkout' })).toBeVisible();
       await page.goto('/checkout');
       await expect(page).toHaveURL(/\/checkout$/);
@@ -380,8 +382,10 @@ test.describe('public catalogue preview', () => {
       await page.goto('/admin/settings');
       const close = page.getByRole('button', { name: 'Close website checkout' });
       await expect(close).toBeVisible();
-      page.once('dialog', (dialog) => dialog.accept());
       await close.click();
+      const closeDialog = page.getByRole('dialog', { name: 'Close website checkout' });
+      await closeDialog.getByRole('textbox', { name: 'Type CLOSE CHECKOUT to confirm' }).fill('CLOSE CHECKOUT');
+      await closeDialog.getByRole('button', { name: 'Close checkout' }).click();
       await expect(page.getByRole('button', { name: 'Open website checkout' })).toBeVisible();
     } finally {
       // Restore the shared QA database even if an assertion fails mid-flow.
