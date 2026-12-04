@@ -1,6 +1,7 @@
 'use client';
 
 import { LogOut, Store } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useStaffSession } from '@/components/StaffSessionProvider';
@@ -8,7 +9,7 @@ import { resilientFetch } from '@/lib/resilientFetch';
 
 export function OperationsTopbar() {
   const router = useRouter();
-  const { session } = useStaffSession();
+  const { session, hasCapability } = useStaffSession();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const store = session?.storeAssignment;
@@ -34,13 +35,13 @@ export function OperationsTopbar() {
   }
 
   return (
-    <header className="border-b border-gray-200 bg-white px-6 py-4">
+    <header className="border-b border-gray-200 bg-white px-4 py-4 sm:px-6 print:hidden">
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2">
-          <Store className="h-4 w-4 text-blue-600" aria-hidden="true" />
+        <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2">
+          <Store className="h-4 w-4 text-emerald-700" aria-hidden="true" />
           <div>
-            <p className="text-sm font-medium text-blue-900">{store?.name || 'Assigned Nepal store'}</p>
-            <p className="text-xs text-blue-600">{store?.code || 'Store assignment required'}</p>
+            <p className="text-sm font-medium text-emerald-950">{store?.name || 'Assigned Nepal store'}</p>
+            <p className="text-xs text-emerald-700">{store?.code || 'Store assignment required'}</p>
           </div>
         </div>
 
@@ -90,6 +91,12 @@ export function OperationsTopbar() {
           ) : null}
         </div>
       </div>
+      <nav aria-label="Store operations" className="mt-3 flex flex-wrap gap-2 md:hidden">
+        {hasCapability('dashboard.read') && <Link href="/operations/dashboard" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950">Dashboard</Link>}
+        {hasCapability('orders.read') && <Link href="/operations/orders" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950">Orders</Link>}
+        {hasCapability('pos.execute') && <Link href="/operations/pos" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950">Cash desk</Link>}
+        {hasCapability('shifts.manage') && <Link href="/operations/shifts" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950">Shifts</Link>}
+      </nav>
     </header>
   );
 }

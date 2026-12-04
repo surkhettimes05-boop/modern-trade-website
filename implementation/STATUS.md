@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-04 staff cash POS
+
+The assigned-store cash desk now supports a basket, server-priced draft, counted cash tender, receipt with change, and unpaid-draft void. Completing a sale records the tender, shift, batch issue, and sale status in one transaction. Repeating completion does not post a second tender or stock issue. Shift open and close count cash and record the variance; staff can no longer edit counted opening or closing cash through the generic update route or void a shift with completed sales. Migration `053_pos_cash_tender` is the new readiness floor. Local unit tests, a disposable PostgreSQL transaction test, and Chromium desktop/mobile cashier journeys passed. A witnessed cashier drill, physical stock reconciliation, and operator signoff remain open; public checkout stays closed.
+
 ## Current engineering slice — 2026-12-04 unverified store contact
 
 The public store list and detail API withhold exact address, phone, map, coordinates, hours, and service claims while website checkout is closed. The store name remains available for catalogue browsing. The public preview no longer presents the WhatsApp enquiry number as a verified store phone or call option. Confirmation of the WhatsApp enquiry number itself is pending; no store contact, location, or hours have been invented.

@@ -58,6 +58,12 @@ export function OperationsSidebar() {
       capability: 'orders.read',
     },
     {
+      title: 'Cash desk',
+      href: '/operations/pos',
+      icon: <ShoppingCart className="h-5 w-5" />,
+      capability: 'pos.execute',
+    },
+    {
       title: 'Inventory',
       href: '/operations/inventory',
       icon: <Package className="h-5 w-5" />,
@@ -118,7 +124,7 @@ export function OperationsSidebar() {
           onClick={hasChildren ? (e) => { e.preventDefault(); toggleSection(item.title); } : undefined}
           className={`
             flex items-center gap-3 px-3 py-2 rounded-lg transition-colors
-            ${isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'}
+            ${isActive ? 'bg-emerald-50 text-emerald-800' : 'text-gray-700 hover:bg-gray-100'}
             ${level > 0 ? 'ml-4 text-sm' : ''}
           `}
         >
@@ -141,7 +147,7 @@ export function OperationsSidebar() {
   };
 
   return (
-    <div className="hidden w-64 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
+    <div className="hidden w-64 shrink-0 flex-col border-r border-gray-200 bg-white md:flex print:hidden">
       {/* Logo */}
       <div className="p-4 border-b border-gray-200">
         <h1 className="text-xl font-bold text-gray-900">Pasalho Operations</h1>

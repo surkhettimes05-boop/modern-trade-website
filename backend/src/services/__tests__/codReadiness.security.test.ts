@@ -172,11 +172,13 @@ test("POS completion preserves stock reserved for online orders", async () => {
             payment_method: "CASH",
             currency: "NPR",
             store_id: "store",
+            total_amount: "251.00",
           },
         ],
       };
     if (sql.includes("FROM sale_items"))
       return { rows: [{ product_id: "rice", quantity: 2 }] };
+    if (sql.includes("FROM shifts")) return { rows: [{ id: "shift" }] };
     if (sql.includes("FROM batch_inventory"))
       return { rows: [{ id: "batch", quantity: 5 }] };
     if (sql.includes("FROM stock_reservations"))
@@ -184,12 +186,39 @@ test("POS completion preserves stock reserved for online orders", async () => {
     return { rows: [] };
   });
   await expect(
-    new POSService().updateSaleStatus("sale", "COMPLETED", "staff"),
+    new POSService().updateSaleStatus("sale", "COMPLETED", "staff", 251),
   ).rejects.toThrow("Insufficient unreserved stock");
   expect(db).toHaveBeenCalledWith("ROLLBACK");
   expect(
     db.mock.calls.some(([sql]) => sql.includes("UPDATE batch_inventory")),
   ).toBe(false);
+});
+
+test("POS cash completion records tender, inventory, and shift exactly once", async () => {
+  let status = "DRAFT";
+  db.mockImplementation(async (sql: string) => {
+    if (sql.includes("FROM sales WHERE id"))
+      return { rows: [{ sale_status: status, payment_method: "CASH", currency: "NPR", store_id: "store", total_amount: "251.00", discount_amount: "0" }] };
+    if (sql.includes("FROM shifts")) return { rows: [{ id: "shift" }] };
+    if (sql.includes("FROM sale_items")) return { rows: [{ product_id: "rice", quantity: 2 }] };
+    if (sql.includes("FROM batch_inventory")) return { rows: [{ id: "batch", batch_id: "B1", quantity: 5 }] };
+    if (sql.includes("FROM stock_reservations")) return { rows: [{ quantity: 0 }] };
+    if (sql.includes("FROM tenders")) return { rows: [{ cash_received: "300.00" }] };
+    if (sql.includes("UPDATE sales SET sale_status")) {
+      status = "COMPLETED";
+      return { rows: [{ sale_status: status }] };
+    }
+    return { rows: [] };
+  });
+  const service = new POSService();
+  await expect(service.updateSaleStatus("sale", "COMPLETED", "staff", 300)).resolves.toMatchObject({ sale_status: "COMPLETED" });
+  const tender = db.mock.calls.find(([sql]) => sql.includes("INSERT INTO tenders"));
+  expect(tender?.[1]).toEqual(["sale", "251.00", "300.00", "49.00", "staff"]);
+  expect(db.mock.calls.some(([sql]) => sql.includes("UPDATE batch_inventory"))).toBe(true);
+  expect(db.mock.calls.some(([sql]) => sql.includes("UPDATE shifts SET transaction_count"))).toBe(true);
+  db.mockClear();
+  await service.updateSaleStatus("sale", "COMPLETED", "staff", 300);
+  expect(db.mock.calls.some(([sql]) => sql.includes("INSERT INTO tenders") || sql.includes("UPDATE batch_inventory"))).toBe(false);
 });
 
 test("configured development Twilio uses provider delivery/check, never a local-code fallback", async () => {

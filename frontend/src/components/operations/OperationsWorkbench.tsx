@@ -5,6 +5,7 @@ import { useStaffSession } from '@/components/StaffSessionProvider';
 import { resilientFetch } from '@/lib/resilientFetch';
 import { LiveOrderConsole } from '@/components/operations/LiveOrderConsole';
 import { CodReconciliationConsole } from '@/components/operations/CodReconciliationConsole';
+import { CashDesk, CashShifts } from '@/components/operations/CashDesk';
 
 type Row = Record<string, unknown>;
 type Module = { title: string; endpoint?: string; capability: string; description: string; create?: { endpoint: string; label: string; fields: Array<{ name: string; label: string; type?: string; defaultValue?: string }> } };
@@ -17,6 +18,7 @@ const modules: Record<string, Module> = {
   'inventory/adjustments': { title: 'Inventory adjustments', capability: 'inventory.adjust', description: 'Adjust stock with an auditable reason and batch reference.', endpoint: '/api/batches/inventory' },
   receiving: { title: 'Receiving', capability: 'procurement.read', description: 'Review purchase-order receipts, partials, damage, and variances.', endpoint: '/api/receiving' },
   transfers: { title: 'Transfers', capability: 'transfers.request', description: 'Review transfer requests and their approval, dispatch, and receipt state.', endpoint: '/api/transfers' },
+  pos: { title: 'Cash desk', capability: 'pos.execute', description: 'Take cash payments and print receipts.' },
   shifts: { title: 'Shifts', capability: 'shifts.manage', description: 'Open, monitor, close, and reconcile cash shifts.', endpoint: '/api/shifts', create: { endpoint: '/api/shifts', label: 'Open shift', fields: [{ name: 'opening_cash', label: 'Opening cash', type: 'number', defaultValue: '5000' }] } },
   reconciliation: { title: 'Tender reconciliation', capability: 'reconciliation.manage', description: 'Review tender reconciliation records and variances.', endpoint: '/api/tender-reconciliations' },
   'cod-cash': { title: 'COD cash reconciliation', capability: 'reconciliation.manage', description: 'Count collected COD cash and record variances.' },
@@ -59,6 +61,8 @@ export function OperationsWorkbench({ route }: { route: string }) {
   if (!hasCapability(moduleConfig.capability)) return <section className="rounded-2xl bg-white p-8 shadow-sm"><h1 className="text-2xl font-bold text-slate-950">Access unavailable</h1><p className="mt-2 text-slate-600">This staff account does not have <code>{moduleConfig.capability}</code>.</p></section>;
   if (route === 'orders') return <LiveOrderConsole />;
   if (route === 'cod-cash') return <CodReconciliationConsole />;
+  if (route === 'pos') return <CashDesk />;
+  if (route === 'shifts') return <CashShifts />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setNotice('');
