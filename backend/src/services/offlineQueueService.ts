@@ -134,7 +134,9 @@ export class OfflineQueueService {
       const saleId = saleResult.sale_id;
 
       // Update sale status to COMPLETED
-      await posService.updateSaleStatus(saleId, "COMPLETED", "OFFLINE_SYNC");
+      await posService.updateSaleStatus(
+        saleId, "COMPLETED", "OFFLINE_SYNC", saleData.cash_received,
+      );
 
       // Post earn points if customer exists
       if (entry.customer_id && entry.points_calculated > 0) {

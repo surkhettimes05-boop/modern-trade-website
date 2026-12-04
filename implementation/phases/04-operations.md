@@ -34,8 +34,8 @@ Replace the single prototype console with complete store workflows.
 ## Acceptance gate
 
 - [x] No operations navigation link returns 404.
-- [x] Cashier-facing shift-open and cash-sale actions are wired to real protected APIs; browser journey verification remains open.
+- [x] Cashier-facing shift-open and cash-sale actions are wired to real protected APIs; the cash receipt journey passed local Chromium desktop and mobile checks. A witnessed production-equivalent cash count remains open.
 - [x] Receiving and transfers are surfaced through their real protected APIs; end-to-end inventory mutation verification remains open.
 - [x] Store-scope checks are enforced in the protected operations hook for explicit store identifiers.
 
-Phase boundary: the operations application routes, live workbench states, device registration, capability gates, and explicit store-scope enforcement are complete. Browser/E2E cashier/receiving/transfer journeys and deeper database-level isolation audits remain release-gate work.
+Phase boundary: the operations application routes, live workbench states, device registration, capability gates, and explicit store-scope enforcement are complete. The cash cashier journey has local browser and database evidence; receiving, transfer, deeper isolation, and witnessed store cash-count evidence remain release-gate work.

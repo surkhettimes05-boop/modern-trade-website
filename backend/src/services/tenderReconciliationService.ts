@@ -217,12 +217,12 @@ export class TenderReconciliationService {
    */
   async calculateExpectedTenders(shiftId: string): Promise<any> {
     const result = await query(
-      `SELECT 
-        payment_method,
-        COALESCE(SUM(amount), 0) as expected_amount
-      FROM sales
-      WHERE shift_id = $1 AND status = 'COMPLETED'
-      GROUP BY payment_method`,
+      `SELECT t.tender_type AS payment_method,
+              COALESCE(SUM(t.amount), 0) AS expected_amount
+         FROM tenders t
+         JOIN sales s ON s.id = t.sale_id
+        WHERE s.shift_id = $1 AND s.sale_status = 'COMPLETED'
+        GROUP BY t.tender_type`,
       [shiftId],
     );
 

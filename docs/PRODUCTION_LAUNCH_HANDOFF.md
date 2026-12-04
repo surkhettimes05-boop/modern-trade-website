@@ -100,3 +100,7 @@ segments, offline sync, hardware, and fiscal integrations remain fail-closed.
 
 No secret value, customer identifier, phone, email, address, session token, OTP,
 or payment payload may be attached to the evidence bundle.
+
+## Cash POS pilot verification
+
+The staff cash desk, shift count workflow, and atomic cash tender implementation are described in [POS_CASH_PILOT.md](POS_CASH_PILOT.md). Migration `053_pos_cash_tender`, local PostgreSQL transaction checks, and Chromium desktop/mobile cashier journeys passed. A witnessed cashier transaction and reconciled physical cash/stock are still required before staff use. This does not open customer checkout. The store's exact contact details, hours, delivery fees, approved catalogue, prices, physical stock, and signed policy text are still undefined; the policy approver role is admin, but a named approver and approved copy are still needed.

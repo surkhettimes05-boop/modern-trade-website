@@ -318,7 +318,7 @@ export class POSService {
     }
   }
 
-  async updateSaleStatus(saleId: string, status: string, updatedBy: string) {
+  async updateSaleStatus(saleId: string, status: string, updatedBy: string, cashReceived?: number) {
     const client = await getPool().connect();
     try {
       await client.query("BEGIN");
@@ -329,18 +329,41 @@ export class POSService {
       const sale = result.rows[0];
       if (!sale) throw new Error("Sale not found");
       if (sale.sale_status === status) {
+        if (status === "COMPLETED") {
+          const tender = await client.query(
+            "SELECT cash_received FROM tenders WHERE sale_id = $1 AND tender_type = 'CASH' LIMIT 1",
+            [saleId],
+          );
+          if (!tender.rows[0]?.cash_received) throw new Error("Cash tender evidence unavailable");
+          if (cashReceived !== undefined && Number(tender.rows[0].cash_received) !== cashReceived)
+            throw new Error("Cash tender amount conflicts with completed sale");
+        }
         await client.query("COMMIT");
         return sale;
       }
       if (
         !["DRAFT", "PENDING"].includes(sale.sale_status) ||
-        !["PENDING", "COMPLETED", "VOIDED"].includes(status)
+        !["PENDING", "COMPLETED"].includes(status)
       ) {
         throw new Error("Sale transition unavailable in cash pilot");
       }
+      let shiftId: string | null = null;
       if (status === "COMPLETED") {
         if (sale.payment_method !== "CASH" || sale.currency !== "NPR")
           throw new Error("Cash NPR sale required");
+        if (cashReceived === undefined || !Number.isFinite(cashReceived) || cashReceived < 0 ||
+            Math.abs(cashReceived * 100 - Math.round(cashReceived * 100)) > 1e-7)
+          throw new Error("A two-decimal counted cash amount is required");
+        const totalPaisa = moneyCents(String(sale.total_amount));
+        const receivedPaisa = BigInt(Math.round(cashReceived * 100));
+        if (receivedPaisa < totalPaisa) throw new Error("Cash received is less than the sale total");
+        const shift = await client.query(
+          "SELECT id FROM shifts WHERE store_id = $1 AND status = 'OPEN' ORDER BY opened_at DESC LIMIT 2 FOR UPDATE",
+          [sale.store_id],
+        );
+        if (!shift.rows[0]) throw new Error("An open cash shift is required");
+        if (shift.rows.length > 1) throw new Error("Multiple open cash shifts require reconciliation");
+        shiftId = shift.rows[0].id;
         const items = await client.query(
           "SELECT * FROM sale_items WHERE sale_id = $1 ORDER BY product_id",
           [saleId],
@@ -390,10 +413,30 @@ export class POSService {
             remaining -= deduct;
           }
         }
+        await client.query(
+          `INSERT INTO tenders (sale_id, tender_type, amount, currency, cash_received,
+                                change_amount, collected_by)
+           VALUES ($1, 'CASH', $2::numeric, 'NPR', $3::numeric, $4::numeric, $5)`,
+          [saleId, centsMoney(totalPaisa), centsMoney(receivedPaisa),
+           centsMoney(receivedPaisa - totalPaisa), updatedBy],
+        );
+        await client.query(
+          `UPDATE shifts SET transaction_count = COALESCE(transaction_count, 0) + 1,
+                             gross_sales = COALESCE(gross_sales, 0) + $2::numeric,
+                             net_sales = COALESCE(net_sales, 0) + $2::numeric,
+                             total_discounts = COALESCE(total_discounts, 0) + $3::numeric,
+                             updated_at = NOW()
+            WHERE id = $1`,
+          [shiftId, centsMoney(totalPaisa), String(sale.discount_amount || 0)],
+        );
       }
       const updated = await client.query(
-        "UPDATE sales SET sale_status = $1, updated_by = $2 WHERE id = $3 RETURNING *",
-        [status, updatedBy, saleId],
+        `UPDATE sales SET sale_status = $1::varchar, updated_by = $2,
+                          completed_at = CASE WHEN $1::varchar = 'COMPLETED' THEN NOW() ELSE completed_at END,
+                          sale_timestamp = CASE WHEN $1::varchar = 'COMPLETED' THEN NOW() ELSE sale_timestamp END,
+                          shift_id = COALESCE($3::uuid, shift_id)
+          WHERE id = $4 RETURNING *`,
+        [status, updatedBy, shiftId, saleId],
       );
       await client.query("COMMIT");
       return updated.rows[0];
@@ -499,11 +542,19 @@ export class POSService {
         [saleId],
       );
 
+      const tenders = await query(
+        `SELECT tender_type, amount, currency, cash_received, change_amount, tender_timestamp
+           FROM tenders WHERE sale_id = $1 ORDER BY tender_timestamp`,
+        [saleId],
+      );
+
       return {
         ...result.rows[0],
         items: itemsResult.rows,
+        tenders: tenders.rows,
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "Sale not found") throw error;
       throw new Error("Failed to fetch sale");
     }
   }
@@ -513,7 +564,7 @@ export class POSService {
    */
   async getSaleByNumber(saleNumber: string) {
     try {
-      const result = await query(`SELECT * FROM sales WHERE sale_number = $1`, [
+      const result = await query(`SELECT id FROM sales WHERE sale_number = $1`, [
         saleNumber,
       ]);
 
@@ -521,17 +572,9 @@ export class POSService {
         throw new Error("Sale not found");
       }
 
-      // Get sale items
-      const itemsResult = await query(
-        `SELECT * FROM sale_items WHERE sale_id = $1`,
-        [result.rows[0].id],
-      );
-
-      return {
-        ...result.rows[0],
-        items: itemsResult.rows,
-      };
-    } catch {
+      return await this.getSale(result.rows[0].id);
+    } catch (error) {
+      if (error instanceof Error && error.message === "Sale not found") throw error;
       throw new Error("Failed to fetch sale");
     }
   }
@@ -744,113 +787,35 @@ export class POSService {
     }
   }
 
-  /**
-   * Void a sale (reverse all points)
-   */
+  /** Abandon a draft before stock and cash move. Completed sales need a return. */
   async voidSale(saleId: string, voidedBy: string, voidReason: string) {
+    if (!voidReason.trim()) throw new Error("A void reason is required");
+    const client = await getPool().connect();
     try {
-      // Get sale details
-      const sale = await this.getSale(saleId);
-
-      if (sale.sale_status === "VOIDED") {
-        throw new Error("Sale already voided");
-      }
-
-      if (sale.sale_status === "RETURNED") {
-        throw new Error("Sale already returned - use return process instead");
-      }
-
-      // Reverse earn points if any
-      if (sale.points_earned > 0) {
-        // Get the original earn ledger entry
-        const earnLedgerEntries = await ledgerService.getBySource(
-          "SALE",
-          sale.id,
-        );
-        const earnEntry = earnLedgerEntries.find(
-          (e) => e.entry_type === "EARN",
-        );
-
-        if (earnEntry) {
-          // Restore points to earn lots
-          await earnLotsService.restorePoints(
-            sale.customer_id!,
-            sale.points_earned,
-            earnEntry.id,
-          );
-
-          // Create reversal ledger entry
-          await ledgerService.createEntry({
-            customer_id: sale.customer_id!,
-            points_signed: -sale.points_earned,
-            entry_type: "REVERSAL",
-            effective_timestamp: new Date(),
-            source_type: "VOID",
-            source_id: sale.id,
-            location_id: sale.store_id,
-            idempotency_key: `sale_${sale.id}_void_earn`,
-            actor: voidedBy,
-            reason: voidReason,
-            reversal_of_id: earnEntry.id,
-            reversal_reason: "Sale voided",
-            calculation_metadata: {
-              sale_number: sale.sale_number,
-              points_reversed: sale.points_earned,
-            },
-          });
-        }
-      }
-
-      // Reverse redemption if any
-      if (sale.points_redeemed > 0) {
-        const redeemLedgerEntries = await ledgerService.getBySource(
-          "SALE",
-          sale.id,
-        );
-        const redeemEntry = redeemLedgerEntries.find(
-          (e) => e.entry_type === "REDEEM",
-        );
-
-        if (redeemEntry) {
-          // Create reversal ledger entry (restores points)
-          await ledgerService.createEntry({
-            customer_id: sale.customer_id!,
-            points_signed: sale.points_redeem,
-            entry_type: "REVERSAL",
-            effective_timestamp: new Date(),
-            source_type: "VOID",
-            source_id: sale.id,
-            location_id: sale.store_id,
-            idempotency_key: `sale_${sale.id}_void_redeem`,
-            actor: voidedBy,
-            reason: voidReason,
-            reversal_of_id: redeemEntry.id,
-            reversal_reason: "Sale voided",
-            calculation_metadata: {
-              sale_number: sale.sale_number,
-              points_restored: sale.points_redeem,
-            },
-          });
-        }
-      }
-
-      // Update sale status to VOIDED
-      await query(
-        `UPDATE sales SET sale_status = 'VOIDED', voided_at = CURRENT_TIMESTAMP, voided_by = $1, void_reason = $2 WHERE id = $3`,
-        [voidedBy, voidReason, saleId],
+      await client.query("BEGIN");
+      const found = await client.query("SELECT sale_status FROM sales WHERE id = $1 FOR UPDATE", [saleId]);
+      if (!found.rows[0]) throw new Error("Sale not found");
+      if (!["DRAFT", "PENDING"].includes(found.rows[0].sale_status))
+        throw new Error("Only unpaid draft sales can be voided; use the return workflow after completion");
+      await client.query(
+        `UPDATE sales SET sale_status = 'VOIDED', voided_at = NOW(),
+                          voided_by = $1, void_reason = $2, updated_by = $1
+          WHERE id = $3`,
+        [voidedBy, voidReason.trim(), saleId],
       );
-
+      await client.query("COMMIT");
       return {
         success: true,
-        message: "Sale voided successfully",
-        points_reversed: sale.points_earned,
-        points_restored: sale.points_redeemed,
+        message: "Draft sale voided",
       };
     } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
       if (error instanceof Error) {
         throw new Error(`Failed to void sale: ${error.message}`);
       }
       throw new Error("Failed to void sale");
+    } finally {
+      client.release();
     }
   }
 

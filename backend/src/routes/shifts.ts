@@ -10,7 +10,7 @@ export async function shiftRoutes(fastify: FastifyInstance) {
     const schema = z.object({
       store_id: z.string().uuid(),
       device_id: z.string().optional(),
-      opened_by: z.string(),
+      opened_by: z.string().optional(),
       opening_cash: z.number().min(0),
       notes: z.string().optional(),
       metadata: z.any().optional(),
@@ -19,9 +19,14 @@ export async function shiftRoutes(fastify: FastifyInstance) {
     const shiftData = schema.parse(request.body);
 
     try {
-      const shift = await shiftService.openShift(shiftData);
+      const shift = await shiftService.openShift({
+        ...shiftData,
+        opened_by: (request.user as { id: string }).id,
+      });
       return reply.status(201).send(shift);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && /open cash shift already exists|two-decimal opening cash/.test(error.message))
+        return reply.status(409).send({ error: error.message });
       return reply.status(500).send({ error: "Failed to open shift" });
     }
   });
@@ -114,7 +119,7 @@ export async function shiftRoutes(fastify: FastifyInstance) {
     });
 
     const bodySchema = z.object({
-      closed_by: z.string(),
+      closed_by: z.string().optional(),
       closing_cash: z.number().min(0),
       notes: z.string().optional(),
     });
@@ -123,12 +128,17 @@ export async function shiftRoutes(fastify: FastifyInstance) {
     const closeData = bodySchema.parse(request.body);
 
     try {
-      const shift = await shiftService.closeShift(shiftId, closeData);
+      const shift = await shiftService.closeShift(shiftId, {
+        ...closeData,
+        closed_by: (request.user as { id: string }).id,
+      });
       return reply.send(shift);
     } catch (error) {
       if (error instanceof Error && error.message === "Shift not found") {
         return reply.status(404).send({ error: "Shift not found" });
       }
+      if (error instanceof Error && /Only an open shift|two-decimal closing cash/.test(error.message))
+        return reply.status(409).send({ error: error.message });
       return reply.status(500).send({ error: "Failed to close shift" });
     }
   });
@@ -144,7 +154,11 @@ export async function shiftRoutes(fastify: FastifyInstance) {
     try {
       const shift = await shiftService.voidShift(shiftId);
       return reply.send(shift);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "Shift not found")
+        return reply.status(404).send({ error: error.message });
+      if (error instanceof Error && /Only an open shift|completed sales/.test(error.message))
+        return reply.status(409).send({ error: error.message });
       return reply.status(500).send({ error: "Failed to void shift" });
     }
   });
@@ -174,11 +188,9 @@ export async function shiftRoutes(fastify: FastifyInstance) {
     });
 
     const bodySchema = z.object({
-      opening_cash: z.number().min(0).optional(),
-      closing_cash: z.number().min(0).optional(),
       notes: z.string().optional(),
       metadata: z.any().optional(),
-    });
+    }).strict();
 
     const { shiftId } = paramsSchema.parse(request.params);
     const updates = bodySchema.parse(request.body);

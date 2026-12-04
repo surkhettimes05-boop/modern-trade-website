@@ -7,6 +7,48 @@ import { deferredFeatureEnabled } from "../config/releaseFeatures.js";
 const posService = new POSService();
 
 export async function posRoutes(fastify: FastifyInstance) {
+  fastify.get("/catalog", async (request) => {
+    const filters = z.object({
+      store_id: z.string().uuid(),
+      search: z.string().trim().max(100).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+    }).strict().parse(request.query);
+    const result = await query(
+      `SELECT p.id, p.sku, p.name_en AS name,
+              COALESCE(sp.price, op.price)::text AS unit_price,
+              GREATEST(COALESCE(stock.quantity, 0) - COALESCE(reserved.quantity, 0), 0)::int AS available_quantity
+         FROM products p
+         LEFT JOIN LATERAL (
+           SELECT price FROM product_prices pp
+            WHERE pp.product_id = p.id AND pp.store_id = $1 AND pp.active = TRUE
+              AND pp.currency_code = 'NPR' AND pp.price > 0
+              AND pp.valid_from <= NOW() AND (pp.valid_to IS NULL OR pp.valid_to > NOW())
+            ORDER BY pp.valid_from DESC LIMIT 1
+         ) sp ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT price FROM product_prices pp
+            WHERE pp.product_id = p.id AND pp.store_id IS NULL AND pp.active = TRUE
+              AND pp.currency_code = 'NPR' AND pp.price > 0
+              AND pp.valid_from <= NOW() AND (pp.valid_to IS NULL OR pp.valid_to > NOW())
+            ORDER BY pp.valid_from DESC LIMIT 1
+         ) op ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT SUM(quantity) AS quantity FROM batch_inventory b
+            WHERE b.store_id = $1 AND b.product_id = p.id
+         ) stock ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT SUM(quantity) AS quantity FROM stock_reservations r
+            WHERE r.store_id = $1 AND r.product_id = p.id AND r.status = 'ACTIVE'
+              AND (r.order_id IS NOT NULL OR r.expires_at > NOW())
+         ) reserved ON TRUE
+        WHERE p.status = 'PUBLISHED' AND COALESCE(sp.price, op.price) IS NOT NULL
+          AND ($2::text IS NULL OR p.name_en ILIKE '%' || $2 || '%' OR p.sku ILIKE '%' || $2 || '%')
+        ORDER BY p.name_en, p.id LIMIT $3`,
+      [filters.store_id, filters.search || null, filters.limit],
+    );
+    return result.rows;
+  });
+
   fastify.get("/sales", async (request, reply) => {
     const schema = z.object({
       store_id: z.string().uuid().optional(),
@@ -61,12 +103,15 @@ export async function posRoutes(fastify: FastifyInstance) {
       email: z.string().email().optional(),
       language: z.enum(["en", "ne"]).optional(),
       store_id: z.string().uuid(),
-      enrolled_by: z.string(),
+      enrolled_by: z.string().optional(),
     });
 
     try {
       const body = schema.parse(request.body);
-      const result = await posService.enrollCustomer(body);
+      const result = await posService.enrollCustomer({
+        ...body,
+        enrolled_by: (request.user as { id: string }).id,
+      });
       return result;
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -132,13 +177,16 @@ export async function posRoutes(fastify: FastifyInstance) {
           points_eligible: z.boolean().optional(),
         }),
       ),
-      created_by: z.string(),
+      created_by: z.string().optional(),
       idempotency_key: z.string().optional(),
     });
 
     try {
       const body = schema.parse(request.body);
-      const result = await posService.createSale(body);
+      const result = await posService.createSale({
+        ...body,
+        created_by: (request.user as { id: string }).id,
+      });
       return result;
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -158,8 +206,9 @@ export async function posRoutes(fastify: FastifyInstance) {
   fastify.patch("/sale/:id/status", async (request, reply) => {
     const { id } = request.params as { id: string };
     const schema = z.object({
-      status: z.enum(["DRAFT", "PENDING", "COMPLETED", "VOIDED"]),
-      updated_by: z.string(),
+      status: z.enum(["PENDING", "COMPLETED"]),
+      cash_received: z.number().finite().nonnegative().optional(),
+      updated_by: z.string().optional(),
     });
 
     try {
@@ -167,7 +216,8 @@ export async function posRoutes(fastify: FastifyInstance) {
       const result = await posService.updateSaleStatus(
         id,
         body.status,
-        body.updated_by,
+        (request.user as { id: string }).id,
+        body.cash_received,
       );
       return result;
     } catch (error) {
@@ -250,12 +300,12 @@ export async function posRoutes(fastify: FastifyInstance) {
   fastify.post("/sale/:id/post-earn", async (request, reply) => {
     const { id } = request.params as { id: string };
     const schema = z.object({
-      posted_by: z.string(),
+      posted_by: z.string().optional(),
     });
 
     try {
-      const body = schema.parse(request.body);
-      const result = await posService.postEarnPoints(id, body.posted_by);
+      schema.parse(request.body);
+      const result = await posService.postEarnPoints(id, (request.user as { id: string }).id);
       return result;
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -304,7 +354,7 @@ export async function posRoutes(fastify: FastifyInstance) {
     const { id } = request.params as { id: string };
     const schema = z.object({
       points_to_redeem: z.number().positive(),
-      posted_by: z.string(),
+      posted_by: z.string().optional(),
     });
 
     try {
@@ -312,7 +362,7 @@ export async function posRoutes(fastify: FastifyInstance) {
       const result = await posService.postRedemption(
         id,
         body.points_to_redeem,
-        body.posted_by,
+        (request.user as { id: string }).id,
       );
       return result;
     } catch (error) {
@@ -333,15 +383,15 @@ export async function posRoutes(fastify: FastifyInstance) {
   fastify.post("/sale/:id/void", async (request, reply) => {
     const { id } = request.params as { id: string };
     const schema = z.object({
-      voided_by: z.string(),
-      void_reason: z.string(),
+      voided_by: z.string().optional(),
+      void_reason: z.string().trim().min(1).max(500),
     });
 
     try {
       const body = schema.parse(request.body);
       const result = await posService.voidSale(
         id,
-        body.voided_by,
+        (request.user as { id: string }).id,
         body.void_reason,
       );
       return result;
@@ -375,12 +425,12 @@ export async function posRoutes(fastify: FastifyInstance) {
             return_amount: z.number(),
           }),
         ),
-        processed_by: z.string(),
+        processed_by: z.string().optional(),
       });
 
       try {
         const body = schema.parse(request.body);
-        const result = await posService.processReturn(body);
+        const result = await posService.processReturn({ ...body, processed_by: (request.user as { id: string }).id });
         return result;
       } catch (error) {
         if (error instanceof z.ZodError) {

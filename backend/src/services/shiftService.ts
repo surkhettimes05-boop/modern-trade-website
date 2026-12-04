@@ -1,4 +1,4 @@
-import { query } from "../database/connection.js";
+import { getPool, query } from "../database/connection.js";
 
 interface Shift {
   id: string;
@@ -38,27 +38,42 @@ export class ShiftService {
     notes?: string;
     metadata?: any;
   }): Promise<Shift> {
-    const shiftNumber = await this.generateShiftNumber();
+    if (!Number.isFinite(shiftData.opening_cash) || shiftData.opening_cash < 0 ||
+        Math.abs(shiftData.opening_cash * 100 - Math.round(shiftData.opening_cash * 100)) > 1e-7)
+      throw new Error("A two-decimal opening cash count is required");
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`shift:${shiftData.store_id}`]);
+      const open = await client.query("SELECT id FROM shifts WHERE store_id = $1 AND status = 'OPEN' LIMIT 1", [shiftData.store_id]);
+      if (open.rows.length) throw new Error("An open cash shift already exists for this store");
+      const shiftNumber = `SHIFT-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const result = await client.query(
+        `INSERT INTO shifts (
+          shift_number, store_id, device_id, opened_by, opened_at,
+          opening_cash, status, notes, metadata
+        ) VALUES ($1, $2, $3, $4, NOW(), $5, $6, $7, $8)
+        RETURNING *`,
+        [
+          shiftNumber,
+          shiftData.store_id,
+          shiftData.device_id || null,
+          shiftData.opened_by,
+          shiftData.opening_cash,
+          "OPEN",
+          shiftData.notes || null,
+          JSON.stringify(shiftData.metadata || {}),
+        ],
+      );
 
-    const result = await query(
-      `INSERT INTO shifts (
-        shift_number, store_id, device_id, opened_by, opened_at,
-        opening_cash, status, notes, metadata
-      ) VALUES ($1, $2, $3, $4, NOW(), $5, $6, $7, $8)
-      RETURNING *`,
-      [
-        shiftNumber,
-        shiftData.store_id,
-        shiftData.device_id || null,
-        shiftData.opened_by,
-        shiftData.opening_cash,
-        "OPEN",
-        shiftData.notes || null,
-        JSON.stringify(shiftData.metadata || {}),
-      ],
-    );
-
-    return result.rows[0];
+      await client.query("COMMIT");
+      return result.rows[0];
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   /**
@@ -180,53 +195,68 @@ export class ShiftService {
       notes?: string;
     },
   ): Promise<Shift> {
-    // Calculate expected cash and variance
-    const shift = await this.getShift(shiftId);
-    if (!shift) {
-      throw new Error("Shift not found");
+    if (!Number.isFinite(closeData.closing_cash) || closeData.closing_cash < 0 ||
+        Math.abs(closeData.closing_cash * 100 - Math.round(closeData.closing_cash * 100)) > 1e-7)
+      throw new Error("A two-decimal closing cash count is required");
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const shift = await client.query("SELECT id, status FROM shifts WHERE id = $1 FOR UPDATE", [shiftId]);
+      if (!shift.rows[0]) throw new Error("Shift not found");
+      if (shift.rows[0].status !== "OPEN") throw new Error("Only an open shift can be closed");
+      const totals = await client.query(
+        `SELECT COUNT(*)::int AS sale_count,
+                COALESCE(SUM(total_amount), 0)::numeric AS sales,
+                COALESCE(SUM(discount_amount), 0)::numeric AS discounts
+           FROM sales WHERE shift_id = $1 AND sale_status = 'COMPLETED'`,
+        [shiftId],
+      );
+      const result = await client.query(
+        `UPDATE shifts SET status = 'CLOSED', closed_by = $1, closed_at = NOW(),
+                           closing_cash = $2::numeric,
+                           expected_cash = COALESCE(opening_cash, 0) + $3::numeric,
+                           cash_variance = $2::numeric - (COALESCE(opening_cash, 0) + $3::numeric),
+                           transaction_count = $4, gross_sales = $3::numeric,
+                           net_sales = $3::numeric, total_discounts = $5::numeric,
+                           notes = COALESCE($6, notes), updated_at = NOW()
+          WHERE id = $7 RETURNING *`,
+        [closeData.closed_by, closeData.closing_cash, totals.rows[0].sales,
+         totals.rows[0].sale_count, totals.rows[0].discounts, closeData.notes || null, shiftId],
+      );
+      await client.query("COMMIT");
+      return result.rows[0];
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
     }
-
-    const expectedCash = shift.opening_cash + shift.gross_sales;
-    const cashVariance = closeData.closing_cash - expectedCash;
-
-    const result = await query(
-      `UPDATE shifts 
-       SET status = 'CLOSED',
-           closed_by = $1,
-           closed_at = NOW(),
-           closing_cash = $2,
-           expected_cash = $3,
-           cash_variance = $4,
-           notes = COALESCE($5, notes),
-           updated_at = NOW()
-       WHERE id = $6
-       RETURNING *`,
-      [
-        closeData.closed_by,
-        closeData.closing_cash,
-        expectedCash,
-        cashVariance,
-        closeData.notes,
-        shiftId,
-      ],
-    );
-
-    return result.rows[0];
   }
 
   /**
    * Void shift
    */
   async voidShift(shiftId: string): Promise<Shift> {
-    const result = await query(
-      `UPDATE shifts 
-       SET status = 'VOIDED', updated_at = NOW()
-       WHERE id = $1
-       RETURNING *`,
-      [shiftId],
-    );
-
-    return result.rows[0];
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const shift = await client.query("SELECT id, status FROM shifts WHERE id = $1 FOR UPDATE", [shiftId]);
+      if (!shift.rows[0]) throw new Error("Shift not found");
+      if (shift.rows[0].status !== "OPEN") throw new Error("Only an open shift can be voided");
+      const sales = await client.query("SELECT 1 FROM sales WHERE shift_id = $1 AND sale_status = 'COMPLETED' LIMIT 1", [shiftId]);
+      if (sales.rows.length) throw new Error("A shift with completed sales cannot be voided");
+      const result = await client.query(
+        "UPDATE shifts SET status = 'VOIDED', updated_at = NOW() WHERE id = $1 RETURNING *",
+        [shiftId],
+      );
+      await client.query("COMMIT");
+      return result.rows[0];
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   /**
@@ -238,27 +268,27 @@ export class ShiftService {
       `UPDATE shifts 
        SET transaction_count = COALESCE((
          SELECT COUNT(*) FROM sales 
-         WHERE shift_id = $1 AND status = 'COMPLETED'
+         WHERE shift_id = $1 AND sale_status = 'COMPLETED'
        ), 0),
        gross_sales = COALESCE((
-         SELECT COALESCE(SUM(total_amount), 0) FROM sales 
-         WHERE shift_id = $1 AND status = 'COMPLETED'
+         SELECT COALESCE(SUM(total_amount), 0) FROM sales
+         WHERE shift_id = $1 AND sale_status = 'COMPLETED'
        ), 0),
        net_sales = COALESCE((
-         SELECT COALESCE(SUM(total_amount - discount_amount), 0) FROM sales 
-         WHERE shift_id = $1 AND status = 'COMPLETED'
+         SELECT COALESCE(SUM(total_amount), 0) FROM sales
+         WHERE shift_id = $1 AND sale_status = 'COMPLETED'
        ), 0),
        total_discounts = COALESCE((
          SELECT COALESCE(SUM(discount_amount), 0) FROM sales 
-         WHERE shift_id = $1 AND status = 'COMPLETED'
+         WHERE shift_id = $1 AND sale_status = 'COMPLETED'
        ), 0),
        points_earned = COALESCE((
          SELECT COALESCE(SUM(points_earned), 0) FROM sales 
-         WHERE shift_id = $1 AND status = 'COMPLETED'
+         WHERE shift_id = $1 AND sale_status = 'COMPLETED'
        ), 0),
        points_redeemed = COALESCE((
          SELECT COALESCE(SUM(points_redeemed), 0) FROM sales 
-         WHERE shift_id = $1 AND status = 'COMPLETED'
+         WHERE shift_id = $1 AND sale_status = 'COMPLETED'
        ), 0),
        updated_at = NOW()
        WHERE id = $1
@@ -275,8 +305,6 @@ export class ShiftService {
   async updateShift(
     shiftId: string,
     updates: {
-      opening_cash?: number;
-      closing_cash?: number;
       notes?: string;
       metadata?: any;
     },
@@ -284,18 +312,6 @@ export class ShiftService {
     const fields: string[] = [];
     const values: any[] = [];
     let paramIndex = 1;
-
-    if (updates.opening_cash !== undefined) {
-      fields.push(`opening_cash = $${paramIndex}`);
-      values.push(updates.opening_cash);
-      paramIndex++;
-    }
-
-    if (updates.closing_cash !== undefined) {
-      fields.push(`closing_cash = $${paramIndex}`);
-      values.push(updates.closing_cash);
-      paramIndex++;
-    }
 
     if (updates.notes !== undefined) {
       fields.push(`notes = $${paramIndex}`);
@@ -382,11 +398,4 @@ export class ShiftService {
     return result.rows[0];
   }
 
-  /**
-   * Generate shift number
-   */
-  private async generateShiftNumber(): Promise<string> {
-    const result = await query("SELECT generate_shift_number() as number");
-    return result.rows[0].number;
-  }
 }

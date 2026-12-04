@@ -33,7 +33,7 @@ export class AuditReportService {
 
     // Get sales for shift
     const salesResult = await query(
-      `SELECT * FROM sales WHERE shift_id = $1 AND status = 'COMPLETED'`,
+      `SELECT * FROM sales WHERE shift_id = $1 AND sale_status = 'COMPLETED'`,
       [shiftId],
     );
 
@@ -95,7 +95,7 @@ export class AuditReportService {
        WHERE store_id = $1 
          AND sale_timestamp >= $2 
          AND sale_timestamp <= $3
-         AND status = 'COMPLETED'`,
+         AND sale_status = 'COMPLETED'`,
       [storeId, periodStart, periodEnd],
     );
 

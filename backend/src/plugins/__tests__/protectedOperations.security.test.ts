@@ -1,4 +1,16 @@
-import { requiresStepUpMfa } from "../protectedOperations.js";
+import { requiredOperationsCapabilities, requiresStepUpMfa } from "../protectedOperations.js";
+
+test("cashiers can read only the store's open shift, while shift writes require managers", () => {
+  const shift = { prefix: "/shifts", read: ["shifts.manage"], write: ["shifts.manage"] };
+  expect(requiredOperationsCapabilities(shift, "/shifts/open", "GET"))
+    .toEqual(["shifts.manage", "pos.execute"]);
+  expect(requiredOperationsCapabilities(shift, "/shifts", "GET"))
+    .toEqual(["shifts.manage"]);
+  expect(requiredOperationsCapabilities(shift, "/shifts", "POST"))
+    .toEqual(["shifts.manage"]);
+  expect(requiredOperationsCapabilities(shift, "/shifts/123/close", "POST"))
+    .toEqual(["shifts.manage"]);
+});
 
 describe("protected operations step-up policy", () => {
   it.each([

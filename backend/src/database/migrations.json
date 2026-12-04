@@ -218,5 +218,9 @@
   [
     "052_browser_cart_merge",
     "../database/052_browser_cart_merge.sql"
+  ],
+  [
+    "053_pos_cash_tender",
+    "../database/053_pos_cash_tender.sql"
   ]
 ]

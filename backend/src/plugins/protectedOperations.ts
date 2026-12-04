@@ -138,6 +138,21 @@ const capabilityAccess: Array<{
   },
 ];
 
+export function requiredOperationsCapabilities(
+  resource: { prefix: string; read: string[]; write: string[] },
+  routePath: string,
+  method: string,
+): string[] {
+  let required = ["GET", "HEAD"].includes(method) ? resource.read : resource.write;
+  if (resource.prefix === "/shifts" && routePath === "/shifts/open" && method === "GET")
+    required = ["shifts.manage", "pos.execute"];
+  if (resource.prefix === "/payments") {
+    if (routePath.includes("/refund")) required = ["refunds.approve"];
+    else if (routePath.includes("/reconcile")) required = ["reconciliation.manage"];
+  }
+  return required;
+}
+
 export function requiresStepUpMfa(method: string, routePath: string): boolean {
   if (["GET", "HEAD", "OPTIONS"].includes(method)) return false;
   return (
@@ -205,14 +220,7 @@ export async function protectedOperations(fastify: FastifyInstance) {
       user.roleKey === "platform_admin" ||
       user.capabilities?.includes("system.manage");
     if (resource) {
-      let required = ["GET", "HEAD"].includes(request.method)
-        ? resource.read
-        : resource.write;
-      if (resource.prefix === "/payments") {
-        if (routePath.includes("/refund")) required = ["refunds.approve"];
-        else if (routePath.includes("/reconcile"))
-          required = ["reconciliation.manage"];
-      }
+      const required = requiredOperationsCapabilities(resource, routePath, request.method);
       if (
         !hasSystemAccess &&
         !required.some((capability) => user.capabilities?.includes(capability))
