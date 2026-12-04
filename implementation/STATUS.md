@@ -1,8 +1,10 @@
 # Implementation Status
 
-## Current update — 2026-12-03
+## Current update — 2026-12-04
 
 Phase 11 production release gate is **IN PROGRESS**. The public preview is live at `www.khaacho.com`, while website COD checkout remains closed. The latest engineering slice adds idempotent guest-to-customer cart merge, immediate sign-in session refresh, authenticated cart persistence, and a retry path for interrupted saves. A production probe found and corrected the frontend checkout allowlist so the merge endpoint can pass through when the backend checkout switch is enabled; the closed preview still blocks the mutation. The prior store readiness slice added a scoped, audited store editor and seven-day hours and non-placeholder copy checks. The historical phase table below records earlier development status, not current production approval.
+
+Staff browser session handling now revalidates on tab focus, admin or operations route changes, and a visible-tab interval. Desktop and mobile tests verify missing and expired session redirects, forbidden states, and safe post-login destinations. Server-side authorization remains the enforcement boundary.
 
 Remaining release evidence: operator-confirmed address/hours and catalogue/physical stock, delivery zones and fees, approved legal policies, Google sign-in, a real COD order through fulfilment and cash/inventory reconciliation, restore/rollback and monitoring evidence, and named business/security/tax approvals. Do not open checkout until these are recorded.
 
@@ -28,7 +30,7 @@ Active market: Nepal — NPR, `en-NP`, `Asia/Kathmandu`, IRD/VAT; COD customer c
 |---:|---|---|
 | 00 Baseline and scope | COMPLETE WITH RISKS | Nepal/NPR MVP supersedes the original India decision; migration adoption, staff bootstrap, admin UI, and E2E coverage remain release risks |
 | 01 Platform contracts | COMPLETE WITH RISKS | Canonical Nepal contracts, phone validation, market migration, and seed tooling added; existing legacy provider adapters and broad route/UI adoption remain for later phases |
-| 02 Staff authentication | COMPLETE WITH RISKS | Database-backed staff sessions, lockout/revocation/idle expiry, CSRF, bootstrap-admin, protected layouts, and capability navigation implemented; browser/E2E verification and full route mutation audit remain |
+| 02 Staff authentication | COMPLETE WITH RISKS | Database-backed staff sessions, lockout/revocation/idle expiry, CSRF, bootstrap-admin, protected layouts, capability navigation, and desktop/mobile redirect/forbidden browser coverage; full route mutation audit and revoked-session browser proof remain |
 | 03 Admin MVP | COMPLETE WITH RISKS | Protected live-data admin workbench, dashboard, resource routes, search/create surfaces, capability states, and no-404 catch-all implemented; destructive confirmation, audit drawer, and browser/E2E coverage remain |
 | 04 Operations | COMPLETE WITH RISKS | Route-complete live operations workbench, redirect, device registration, capability gates, and explicit store-scope enforcement; browser/E2E workflow verification and full DB isolation audit remain |
 | 05 Storefront | COMPLETE WITH RISKS | Backend-authoritative catalog/pricing/availability, store selection, real product/category/search surfaces, persistent browser and authenticated carts, idempotent login merge, and server-side cart revalidation implemented; wishlist APIs and broader browser/E2E coverage remain |

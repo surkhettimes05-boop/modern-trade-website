@@ -27,7 +27,7 @@ Make admin and operations access secure, session-backed, and capability-aware.
 - [x] Admin allowed; normal staff denied
 - [x] Store scope isolation
 - [x] CSRF rejection
-- [ ] Browser redirect/forbidden flows
+- [x] Browser redirect/forbidden flows
 
 ## Acceptance gate
 
@@ -35,4 +35,4 @@ Make admin and operations access secure, session-backed, and capability-aware.
 - [x] Protected pages cannot render without a valid session.
 - [x] Server-side capability and scope checks cover protected operations routes; full mutation-by-mutation route audit remains a Phase 09/11 gate.
 
-The browser redirect/forbidden flow remains pending automated browser verification. See `implementation/RELEASE_RISKS.md` for the carried risk.
+Desktop and mobile browser tests now cover missing sessions, insufficient admin and operations capabilities, and expiry on focus or admin navigation. Backend tests cover revocation; a browser run against a revoked server session remains part of the broader Phase 09 release gate.

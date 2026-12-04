@@ -148,6 +148,90 @@ async function mockAdmin(
 }
 
 test.describe("admin workspace", () => {
+  test("redirects an unauthenticated staff member to sign in without rendering admin content", async ({ page }) => {
+    await page.route("**/api/operations-auth/session", (route) =>
+      route.fulfill({ status: 401, json: { authenticated: false } }),
+    );
+    await page.goto("/admin/dashboard");
+    await expect(page).toHaveURL(/\/staff-login\?next=%2Fadmin%2Fdashboard$/);
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toHaveCount(0);
+  });
+
+  test("keeps a staff member without dashboard permission out of admin", async ({ page }) => {
+    await mockAdmin(page, { ...session, capabilities: [] });
+    await page.goto("/admin/dashboard");
+    await expect(page.getByRole("heading", { name: "Access Denied" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toHaveCount(0);
+  });
+
+  test("rechecks an expired session when staff return to the admin tab", async ({ page }) => {
+    await mockAdmin(page);
+    let valid = true;
+    await page.route("**/api/operations-auth/session", (route) =>
+      route.fulfill(valid
+        ? { json: session }
+        : { status: 401, json: { authenticated: false } }),
+    );
+    await page.goto("/admin/dashboard");
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+    valid = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page).toHaveURL(/\/staff-login\?next=%2Fadmin%2Fdashboard$/, { timeout: 15_000 });
+  });
+
+  test("rechecks an expired session on admin navigation", async ({ page }) => {
+    await mockAdmin(page);
+    let valid = true;
+    await page.route("**/api/operations-auth/session", (route) =>
+      route.fulfill(valid
+        ? { json: session }
+        : { status: 401, json: { authenticated: false } }),
+    );
+    await page.goto("/admin/dashboard");
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+    valid = false;
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
+    await page.getByPlaceholder(/Search products/).fill("create product");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/staff-login\?next=%2Fadmin%2Fcatalog%2Fproducts$/, { timeout: 15_000 });
+  });
+
+  test("keeps an operations staff member without dashboard permission out of the page", async ({ page }) => {
+    await mockAdmin(page, { ...session, capabilities: [] });
+    await page.goto("/operations/dashboard");
+    await expect(page.getByRole("heading", { name: "Access unavailable" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Operations dashboard" })).toHaveCount(0);
+  });
+
+  test("rechecks an expired session when staff return to operations", async ({ page }) => {
+    await mockAdmin(page);
+    let valid = true;
+    await page.route("**/api/operations-auth/session", (route) =>
+      route.fulfill(valid
+        ? { json: session }
+        : { status: 401, json: { authenticated: false } }),
+    );
+    await page.goto("/operations/dashboard");
+    await expect(page.getByRole("heading", { name: "Operations dashboard" })).toBeVisible();
+    valid = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page).toHaveURL(/\/staff-login\?next=%2Foperations%2Fdashboard$/, { timeout: 15_000 });
+  });
+
+  test("ignores an unsafe staff sign-in destination", async ({ page }) => {
+    await page.route("**/api/operations-auth/login", (route) =>
+      route.fulfill({ json: { success: true } }),
+    );
+    await page.route("**/api/operations-auth/session", (route) =>
+      route.fulfill({ json: session }),
+    );
+    await page.goto("/staff-login?next=%2F%5Cexample.invalid");
+    await page.getByLabel("Username").fill("manager");
+    await page.getByLabel("Password").fill("test-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/operations\/dashboard$/);
+  });
+
   test("edits a store address and complete weekly hours", async ({ page }) => {
     const storeId = "30000000-0000-4000-8000-000000000001";
     const manager = {
