@@ -50,14 +50,16 @@ export default function AccountDashboard() {
 
   const handleLogout = async () => {
     try {
-      await resilientFetch('/api/auth/logout', {
+      const response = await resilientFetch('/api/auth/logout', {
         method: 'POST',
         headers: { 'x-csrf-token': document.cookie.match(/(?:^|; )customer_csrf=([^;]+)/)?.[1] || '' },
       });
+      if (!response.ok) throw new Error('Could not sign out. Please try again.');
+      window.dispatchEvent(new Event('pasalho:customer-auth-changed'));
+      router.push('/account');
     } catch (err) {
-      console.error('Logout error:', err);
+      setError(err instanceof Error ? err.message : 'Could not sign out.');
     }
-    router.push('/account');
   };
 
   if (loading) {

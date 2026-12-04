@@ -1,6 +1,6 @@
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { ShoppingCartService } from "../services/shoppingCartService.js";
+import { BrowserCartMergeError, ShoppingCartService } from "../services/shoppingCartService.js";
 import {
   authenticateCustomer,
   customerId,
@@ -11,6 +11,30 @@ const shoppingCartService = new ShoppingCartService();
 
 export async function shoppingCartRoutes(fastify: FastifyInstance) {
   fastify.addHook("onRequest", authenticateCustomer);
+  fastify.post("/shopping-cart/merge-browser", async (request, reply) => {
+    const body = z.object({
+      store_id: z.string().uuid(),
+      source_id: z.string().uuid(),
+      items: z.array(z.object({
+        product_id: z.string().uuid(),
+        quantity: z.number().int().min(1).max(999),
+      }).strict()).min(1).max(100),
+    }).strict().parse(request.body);
+    if (new Set(body.items.map((item) => item.product_id)).size !== body.items.length)
+      return reply.status(400).send({ error: "Duplicate cart products" });
+    try {
+      return await shoppingCartService.mergeBrowserCart({
+        customerId: customerId(request),
+        storeId: body.store_id,
+        sourceId: body.source_id,
+        items: body.items,
+      });
+    } catch (error) {
+      if (error instanceof BrowserCartMergeError)
+        return reply.status(409).send({ error: error.message, code: error.code, issues: error.issues });
+      throw error;
+    }
+  });
   async function assertCartOwner(
     cartId: string,
     request: Parameters<typeof authenticateCustomer>[0],
@@ -94,7 +118,7 @@ export async function shoppingCartRoutes(fastify: FastifyInstance) {
               })
               .strict(),
           )
-          .min(1)
+          .min(0)
           .max(100),
       })
       .strict()

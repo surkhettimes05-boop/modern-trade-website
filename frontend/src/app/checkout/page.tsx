@@ -35,7 +35,7 @@ function quoteReason(reason: unknown): string {
 }
 
 export default function CheckoutPage() {
-  const { items, selectedStore, clear, pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote } = useShop();
+  const { items, selectedStore, clear, cartReady, cartSyncError, retryCartSync, pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote } = useShop();
   const router = useRouter();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -154,6 +154,10 @@ export default function CheckoutPage() {
     }
     if (!authenticated) {
       setError('Continue with Google before placing an order.');
+      return;
+    }
+    if (!cartReady) {
+      setError(cartSyncError || 'Your cart is still being saved. Please wait and try again.');
       return;
     }
     if (deliveryType === 'DELIVERY' && !activeQuote?.serviceable) {
@@ -460,9 +464,11 @@ export default function CheckoutPage() {
         </div>
 
         {error ? <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{error}</p> : null}
+        {!cartReady && <div role="status" className="rounded bg-amber-50 p-3 text-amber-900">{cartSyncError || 'Saving your cart before checkout…'}{cartSyncError && <button type="button" className="ml-2 underline" onClick={retryCartSync}>Retry cart sync</button>}</div>}
         <button
           disabled={
             busy ||
+            !cartReady ||
             pricingBusy ||
             !pricingQuote ||
             authenticated !== true ||

@@ -35,6 +35,90 @@ test.describe('public catalogue preview', () => {
     });
   });
 
+  test('merges a saved guest cart once after a customer session is available', async ({ page, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
+    let mergeCount = 0;
+    let signedIn = false;
+    let serverQuantity = 3;
+    await page.addInitScript(() => {
+      if (localStorage.getItem('pasalho-cart-owner')) return;
+      localStorage.setItem('pasalho-cart-v1', JSON.stringify([{ product: {
+        id: 'preview-soybean', sku: 'PUL-015', name: 'Soybean', slug: 'soybean', brand: 'Test', category: 'Pulses',
+        image: '/placeholder-product.svg', description: '', price: 60, rating: 0, reviews: 0,
+        availability: 'AVAILABLE', tags: [], specifications: {},
+      }, qty: 1 }]));
+      localStorage.setItem('pasalho-cart-source', 'e310ba54-a302-4a42-a2cf-673b1d006c16');
+      localStorage.setItem('pasalho-store', 'store-1');
+    });
+    await page.route('**/api/public/checkout-status', (route) => route.fulfill({ json: { enabled: true } }));
+    await page.route('**/api/auth/session/validate', (route) => route.fulfill(signedIn
+      ? { json: { valid: true, customer: { id: 'customer-1' } } }
+      : { status: 401, json: { error: 'Customer login required' } }));
+    await page.route('**/api/shopping-cart/merge-browser', async (route) => {
+      mergeCount += 1;
+      const payload = route.request().postDataJSON();
+      expect(payload.source_id).toBe('e310ba54-a302-4a42-a2cf-673b1d006c16');
+      expect(payload.items).toEqual([{ product_id: 'preview-soybean', quantity: 1 }]);
+      await route.fulfill({ json: { cart_id: 'cart-1', merged: true, items: [{ product_id: 'preview-soybean', quantity: 3 }] } });
+    });
+    await page.route('**/api/shopping-cart', (route) => route.fulfill({ json: { id: 'cart-1' } }));
+    await page.route('**/api/shopping-cart/cart-1/items', (route) => {
+      if (route.request().method() === 'PUT') {
+        serverQuantity = route.request().postDataJSON().items[0]?.quantity || 0;
+        return route.fulfill({ json: { success: true } });
+      }
+      return route.fulfill({ json: [{ product_id: 'preview-soybean', quantity: serverQuantity }] });
+    });
+    await page.route('**/api/customer-pricing/web/quotes', (route) => route.fulfill({ status: 503, json: { error: 'Quote unavailable in fixture' } }));
+    await page.goto('/cart');
+    await expect(page.locator('.cart-line .quantity span')).toHaveText('1');
+    signedIn = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('pasalho:customer-auth-changed')));
+    await expect(page.locator('.cart-line .quantity span')).toHaveText('3');
+    expect(mergeCount).toBe(1);
+    await page.reload();
+    await expect(page.locator('.cart-line .quantity span')).toHaveText('3');
+    expect(mergeCount).toBe(1);
+    expect(await page.evaluate(() => localStorage.getItem('pasalho-cart-source'))).toBeNull();
+    await page.getByRole('button', { name: 'Increase quantity' }).click();
+    await expect(page.locator('.cart-line .quantity span')).toHaveText('4');
+    await page.reload();
+    await expect(page.locator('.cart-line .quantity span')).toHaveText('4');
+    await expect.poll(() => serverQuantity).toBe(4);
+  });
+
+  test('retries an interrupted merge with its original snapshot and keeps later edits', async ({ page, request }) => {
+    test.skip(await hasServerCatalog(request), 'Fixture-specific test requires an empty server catalogue');
+    await page.addInitScript(() => {
+      localStorage.setItem('pasalho-cart-v1', JSON.stringify([{ product: {
+        id: 'preview-soybean', sku: 'PUL-015', name: 'Soybean', slug: 'soybean', brand: 'Test', category: 'Pulses',
+        image: '/placeholder-product.svg', description: '', price: 60, rating: 0, reviews: 0,
+        availability: 'AVAILABLE', tags: [], specifications: {},
+      }, qty: 2 }]));
+      localStorage.setItem('pasalho-cart-source', 'e310ba54-a302-4a42-a2cf-673b1d006c16');
+      localStorage.setItem('pasalho-cart-merge-pending', JSON.stringify({
+        store_id: 'store-1', source_id: 'e310ba54-a302-4a42-a2cf-673b1d006c16',
+        items: [{ product_id: 'preview-soybean', quantity: 1 }],
+      }));
+    });
+    await page.route('**/api/public/checkout-status', (route) => route.fulfill({ json: { enabled: true } }));
+    await page.route('**/api/auth/session/validate', (route) => route.fulfill({ json: { valid: true, customer: { id: 'customer-1' } } }));
+    let savedQuantity = 0;
+    await page.route('**/api/shopping-cart/merge-browser', async (route) => {
+      expect(route.request().postDataJSON().items).toEqual([{ product_id: 'preview-soybean', quantity: 1 }]);
+      await route.fulfill({ json: { cart_id: 'cart-1', merged: false, items: [{ product_id: 'preview-soybean', quantity: 3 }] } });
+    });
+    await page.route('**/api/shopping-cart/cart-1/items', (route) => {
+      savedQuantity = route.request().postDataJSON().items[0].quantity;
+      return route.fulfill({ json: { success: true } });
+    });
+    await page.route('**/api/customer-pricing/web/quotes', (route) => route.fulfill({ status: 503, json: { error: 'Quote unavailable in fixture' } }));
+    await page.goto('/cart');
+    await expect(page.locator('.cart-line .quantity span')).toHaveText('4');
+    await expect.poll(() => savedQuantity).toBe(4);
+    expect(await page.evaluate(() => localStorage.getItem('pasalho-cart-merge-pending'))).toBeNull();
+  });
+
   test('shows a published weekly store schedule when website checkout opens', async ({ page }) => {
     await page.route('**/api/public/checkout-status', (route) => route.fulfill({ json: { enabled: true } }));
     await page.route('**/api/public/stores', (route) => route.fulfill({ json: [{

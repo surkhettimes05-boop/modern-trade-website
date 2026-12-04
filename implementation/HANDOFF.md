@@ -2,6 +2,14 @@
 
 Add the newest entry at the top.
 
+## 2026-12-03 - Phase 05 login cart handoff
+
+- Objective: Preserve a browser cart when a shopper signs in and avoid duplicate quantities after timeout or refresh.
+- Changes made: Added canonical migration 052 for merge-source receipts; authenticated, CSRF-protected browser merge route; transactional quantity combination with current price and stock validation; sign-in session refresh; persistent customer cart loading and saving; interrupted-save and review/retry UI; checkout waits for saved-cart confirmation and starts a fresh cart after order conversion.
+- Tests run: Focused migrated-PostgreSQL merge and route authorization/CSRF tests, backend build/lint, frontend typecheck/lint/build, and desktop/mobile mocked-browser sign-in, reload, and interrupted-merge journeys passed. Repository PR quality, verify, and Flutter checks passed on the initial commit. A local full backend run overlapped a frontend build and exceeded existing short Jest timeouts.
+- Decisions: See ADR-008. Checkout remains closed in production.
+- Remaining blockers: Operator-verified catalogue and physical inventory, location/hours, delivery fees and wards, approved policies, Google configuration, production COD fulfilment and reconciliation, restore/rollback/monitoring evidence, and named approvals.
+
 ## 2026-12-03 - Phase 11 store data readiness
 
 - Objective: Make missing store hours and importer test copy visible checkout blockers, and let authorized staff correct store details.
