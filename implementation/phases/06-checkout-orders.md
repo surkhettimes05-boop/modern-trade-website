@@ -16,6 +16,7 @@ Deliver a complete COD-first customer purchase journey with correct stock and or
 - [x] Stock reservation with expiry and release primitives
 - [x] Idempotent order submission
 - [x] Enforced order state machine remains available for staff lifecycle transitions
+- [x] Staff-entered counted COD cash at delivery or pickup completion, with amount checked against the order total
 - [x] Customer order list, detail, timeline, and cancellation
 - [x] Customer support and return-request tickets, customer replies, and scoped staff review/reply/status UI
 - [ ] Approved return/refund policy and financial settlement workflow

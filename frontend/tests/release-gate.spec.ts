@@ -245,6 +245,7 @@ test("complete Pasalho COD order flow reconciles inventory and payment", async (
     store_id: string;
     status: string;
     payment_status: string;
+    total_amount: number;
     items: Array<{ product_id: string; quantity: number }>;
   };
 
@@ -297,9 +298,16 @@ test("complete Pasalho COD order flow reconciles inventory and payment", async (
   await page.getByLabel("Delivery person / rider").fill("QA Delivery Rider");
   await page.getByRole("button", { name: "Assign & dispatch" }).click();
   await expect(page.getByRole("dialog", { name: "Assign delivery person" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Confirm delivered + cash received" })).toBeVisible({ timeout: 10_000 });
-  await page.getByRole("button", { name: "Confirm delivered + cash received" }).click();
+  await expect(page.getByRole("button", { name: "Complete delivery" })).toBeVisible({ timeout: 10_000 });
+  await page.getByRole("button", { name: "Complete delivery" }).click();
+  await expect(page.getByRole("dialog", { name: "Record COD cash" })).toBeVisible();
+  await page.getByLabel("Cash received (NPR)").fill(Number(order.total_amount).toFixed(2));
+  await page.getByRole("button", { name: "Confirm cash & complete" }).click();
   await expect(page.getByText(order.order_number)).toHaveCount(0, { timeout: 10_000 });
+
+  const completedOrder = await staffGet<{ payment_status: string; cod_collected_at: string | null }>(`/api/web-orders/${orderId}`);
+  expect(completedOrder.payment_status).toBe("PAID");
+  expect(completedOrder.cod_collected_at).toBeTruthy();
 
   const reservationsAfter = await staffGet<Array<{ status: string }>>(
     `/api/web-orders/${orderId}/reservations`,

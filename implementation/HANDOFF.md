@@ -2,6 +2,14 @@
 
 Add the newest entry at the top.
 
+## 2026-12-04 - Phase 06 counted COD cash and pickup completion
+
+- Objective: Require staff-entered cash evidence at completion and unblock the store pickup lifecycle.
+- Finding: The store console sent `cod_received: true` from one click without counting cash. READY pickup orders could only attempt delivery dispatch, which rejects pickups.
+- Changes made: Require a two-decimal counted amount equal to the order total for COD completion; record it in the immutable collection and order event; permit pickup completion from READY while keeping delivery assignment for dispatched orders; add a cash confirmation dialog and correct pickup action in the store console.
+- Tests run: Focused lifecycle tests (11/11), full backend suite (410/410 before the final two guard cases), frontend/backend typechecks, changed-file lint, frontend build, and desktop/mobile mocked-browser pickup and delivery cash journeys passed locally. Full CI and production release verification remain pending.
+- Remaining blockers: Real COD handoff, cash settlement and inventory reconciliation still require an approved operational drill and operator signoff. Checkout remains closed while store, delivery, catalogue/stock, and policy records are undefined.
+
 ## 2026-12-04 - Phase 06 customer support and return review
 
 - Objective: Make the account support page create a real customer-owned request and give scoped staff a response workflow.

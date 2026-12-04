@@ -361,10 +361,11 @@ export async function webOrderRoutes(fastify: FastifyInstance) {
       ]),
       reason: z.string().trim().min(1).max(500).optional(),
       cod_received: z.boolean().optional().default(false),
+      cod_collected_amount: z.number().finite().nonnegative().optional(),
     });
 
     const { orderId } = paramsSchema.parse(request.params);
-    const { status, reason, cod_received } = bodySchema.parse(request.body);
+    const { status, reason, cod_received, cod_collected_amount } = bodySchema.parse(request.body);
 
     try {
       const order = await webOrderService.updateWebOrderStatus(
@@ -373,6 +374,7 @@ export async function webOrderRoutes(fastify: FastifyInstance) {
         (request.user as { id: string }).id,
         reason,
         cod_received,
+        cod_collected_amount,
       );
       return reply.send(order);
     } catch (error) {
@@ -383,7 +385,13 @@ export async function webOrderRoutes(fastify: FastifyInstance) {
       const clientError =
         message.startsWith("Invalid transition") ||
         message.includes("COD cash receipt") ||
-        message.includes("Insufficient inventory");
+        message.includes("Insufficient inventory") ||
+        message.includes("COD amount collected") ||
+        message.includes("COD cash evidence") ||
+        message.includes("Pickup orders") ||
+        message.includes("Delivery orders") ||
+        message.includes("Delivery assignment") ||
+        message.includes("Order has no items");
       if (!clientError) {
         request.log.error(
           { err: error, orderId, requestedStatus: status },

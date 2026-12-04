@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-04 COD fulfilment evidence
+
+Store staff now enter and confirm the actual COD cash amount before a web order can be completed and marked paid. The backend rejects missing or mismatched amounts and records the counted amount with the order event and cash collection. Pickup orders can complete from READY without a delivery assignment; delivery orders still require dispatch and assignment. This is transaction evidence, not a production cash reconciliation signoff. The public checkout switch remains closed.
+
 ## Current update — 2026-12-04
 
 Phase 11 production release gate is **IN PROGRESS**. The public preview is live at `www.khaacho.com`, while website COD checkout remains closed. The latest engineering slice replaces the misrouted customer support form with owned tickets and a scoped staff queue. The prior slice added idempotent guest-to-customer cart merge, immediate sign-in session refresh, authenticated cart persistence, and a retry path for interrupted saves. The frontend checkout allowlist admits these customer mutations only when the backend checkout switch is enabled. The historical phase table below records earlier development status, not current production approval.

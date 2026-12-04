@@ -16,7 +16,7 @@ const nextStatus: Record<string, { status: string; label: string }> = {
   CONFIRMED: { status: 'PROCESSING', label: 'Start processing' },
   PROCESSING: { status: 'READY', label: 'Mark ready' },
   READY: { status: 'OUT_FOR_DELIVERY', label: 'Send for delivery' },
-  OUT_FOR_DELIVERY: { status: 'DELIVERED', label: 'Confirm delivered + cash received' },
+  OUT_FOR_DELIVERY: { status: 'DELIVERED', label: 'Complete delivery' },
 };
 
 function value(row: OrderRow, key: string, fallback = '—') {
@@ -70,6 +70,8 @@ export function LiveOrderConsole() {
   const [error, setError] = useState('');
   const [assigningOrder, setAssigningOrder] = useState<OrderRow | null>(null);
   const [deliveryPerson, setDeliveryPerson] = useState('');
+  const [collectingOrder, setCollectingOrder] = useState<OrderRow | null>(null);
+  const [cashAmount, setCashAmount] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(false);
   const firstLoad = useRef(true);
   const lastAlertId = useRef('');
@@ -152,6 +154,19 @@ export function LiveOrderConsole() {
     setSoundEnabled(false);
   }, []);
 
+  const transitionAfterAssignment = useCallback(async (order: OrderRow) => {
+    const id = value(order, 'id', '');
+    if (!id) return;
+    const response = await resilientFetch(`/api/web-orders/${encodeURIComponent(id)}/status`, {
+      method: 'PUT', credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': readCsrfToken() },
+      body: JSON.stringify({ status: 'OUT_FOR_DELIVERY' }), timeoutMs: 10000,
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || 'Order dispatch failed');
+    await loadOrders(true);
+  }, [loadOrders]);
+
   const assignDelivery = useCallback(async () => {
     if (!assigningOrder) return;
     const id = value(assigningOrder, 'id', '');
@@ -184,28 +199,15 @@ export function LiveOrderConsole() {
     } finally {
       setBusyOrderId('');
     }
-  }, [assigningOrder, deliveryPerson, loadOrders]);
+  }, [assigningOrder, deliveryPerson, loadOrders, transitionAfterAssignment]);
 
-  const transitionAfterAssignment = useCallback(async (order: OrderRow) => {
+  const transition = useCallback(async (order: OrderRow, status: string, codCollectedAmount?: number): Promise<boolean> => {
     const id = value(order, 'id', '');
-    if (!id) return;
-    const response = await resilientFetch(`/api/web-orders/${encodeURIComponent(id)}/status`, {
-      method: 'PUT', credentials: 'include',
-      headers: { 'Content-Type': 'application/json', 'x-csrf-token': readCsrfToken() },
-      body: JSON.stringify({ status: 'OUT_FOR_DELIVERY', cod_received: false }), timeoutMs: 10000,
-    });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || 'Order dispatch failed');
-    await loadOrders(true);
-  }, [loadOrders]);
-
-  const transition = useCallback(async (order: OrderRow, status: string) => {
-    const id = value(order, 'id', '');
-    if (!id) return;
+    if (!id) return false;
     if (status === 'OUT_FOR_DELIVERY') {
       setDeliveryPerson('');
       setAssigningOrder(order);
-      return;
+      return true;
     }
     setBusyOrderId(id);
     setError('');
@@ -217,18 +219,29 @@ export function LiveOrderConsole() {
           'Content-Type': 'application/json',
           'x-csrf-token': readCsrfToken(),
         },
-        body: JSON.stringify({ status, cod_received: status === 'DELIVERED' }),
+        body: JSON.stringify({ status, ...(codCollectedAmount === undefined ? {} : { cod_received: true, cod_collected_amount: codCollectedAmount }) }),
         timeoutMs: 10000,
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Order update failed');
       await loadOrders(true);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Order update failed');
+      return false;
     } finally {
       setBusyOrderId('');
     }
   }, [loadOrders]);
+
+  const cashMatches = Boolean(collectingOrder && /^\d+(?:\.\d{1,2})?$/.test(cashAmount.trim()) &&
+    Number(cashAmount).toFixed(2) === Number(collectingOrder.total_amount).toFixed(2));
+
+  const confirmCash = useCallback(async () => {
+    if (!collectingOrder || !cashMatches) return;
+    const completed = await transition(collectingOrder, 'DELIVERED', Number(cashAmount));
+    if (completed) { setCollectingOrder(null); setCashAmount(''); }
+  }, [collectingOrder, cashAmount, cashMatches, transition]);
 
   if (!storeId) {
     return <section className="rounded-2xl bg-white p-8 shadow-sm"><h1 className="text-2xl font-bold">Orders</h1><p className="mt-2 text-slate-600">This staff account needs a store assignment before it can receive orders.</p></section>;
@@ -272,6 +285,8 @@ export function LiveOrderConsole() {
             {openOrders.map((order) => {
               const status = value(order, 'status', '');
               const action = nextStatus[status];
+              const actionStatus = status === 'READY' && order.delivery_type === 'PICKUP' ? 'DELIVERED' : action?.status;
+              const actionLabel = status === 'READY' && order.delivery_type === 'PICKUP' ? 'Complete pickup' : action?.label;
               const id = value(order, 'id', '');
               return (
                 <article key={id} className="rounded-2xl border border-slate-200 p-5">
@@ -306,11 +321,15 @@ export function LiveOrderConsole() {
                     <button
                       type="button"
                       disabled={busyOrderId === id}
-                      onClick={() => void transition(order, action.status)}
+                      onClick={() => {
+                        if (actionStatus === 'DELIVERED' && order.payment_method === 'COD') {
+                          setCashAmount(''); setError(''); setCollectingOrder(order);
+                        } else if (actionStatus) void transition(order, actionStatus);
+                      }}
                       className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white disabled:opacity-60"
                     >
                       {status === 'READY' ? <Truck size={18} /> : <PackageCheck size={18} />}
-                      {busyOrderId === id ? 'Updating…' : action.label}
+                      {busyOrderId === id ? 'Updating…' : actionLabel}
                     </button>
                   )}
                 </article>
@@ -319,6 +338,24 @@ export function LiveOrderConsole() {
           </div>
         )}
       </section>
+
+      {collectingOrder && (
+        <div className="fixed inset-0 z-[115] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="collect-cash-title">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+            <h2 id="collect-cash-title" className="text-2xl font-black">Record COD cash</h2>
+            <p className="mt-2 text-sm text-slate-600">Order {value(collectingOrder, 'order_number')}. Count the cash received before completing this {collectingOrder.delivery_type === 'PICKUP' ? 'pickup' : 'delivery'}.</p>
+            <p className="mt-4 font-semibold">Amount due: {formatMoney(collectingOrder.total_amount, collectingOrder.currency)}</p>
+            <label className="mt-4 block text-sm font-semibold" htmlFor="cash-collected-amount">Cash received (NPR)</label>
+            <input id="cash-collected-amount" type="number" min="0" step="0.01" inputMode="decimal" autoFocus value={cashAmount} onChange={(event) => setCashAmount(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3" />
+            {cashAmount.trim() && !cashMatches && <p className="mt-2 text-sm text-amber-800">The cash amount must equal the order total. Do not mark this order paid if it differs.</p>}
+            {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={() => { setCollectingOrder(null); setCashAmount(''); setError(''); }} className="flex-1 rounded-xl border border-slate-300 px-4 py-3 font-semibold">Cancel</button>
+              <button type="button" disabled={!cashMatches || busyOrderId === value(collectingOrder, 'id', '')} onClick={() => void confirmCash()} className="flex-1 rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white disabled:opacity-60">{busyOrderId === value(collectingOrder, 'id', '') ? 'Recording…' : 'Confirm cash & complete'}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {assigningOrder && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="assign-delivery-title">
