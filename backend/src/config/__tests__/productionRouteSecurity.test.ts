@@ -38,5 +38,8 @@ describe("production route security inventory", () => {
     expect(PRODUCTION_ROUTE_SECURITY.customerMemberPricingRoutes).toBe(
       "CUSTOMER_SESSION",
     );
+    expect(PRODUCTION_ROUTE_SECURITY.customerSupportRoutes).toBe(
+      "CUSTOMER_SESSION",
+    );
   });
 });

@@ -52,6 +52,7 @@ import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
 import { StaffMfaSetup } from "@/components/admin/StaffMfaSetup";
 import { AuditHistoryDrawer } from "@/components/admin/AuditHistoryDrawer";
 import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
+import { SupportThread } from "@/components/admin/SupportThread";
 
 const CreatorAdminWorkbench = dynamic(() => import("@/components/admin/AdminWorkbench").then((module) => module.AdminWorkbench));
 
@@ -106,6 +107,22 @@ const orderStatuses = [
 ].map((value) => ({ label: value.replaceAll("_", " "), value }));
 
 const resources: Record<string, ResourceConfig> = {
+  "commerce/support": {
+    title: "Support tickets",
+    description: "Review customer requests and follow up within your authorized store scope.",
+    eyebrow: "Commerce",
+    capability: "customers.read",
+    endpoint: "/api/admin/support",
+    detailBase: "/admin/commerce/support",
+    columns: [
+      { key: "ticket_id", label: "Reference" },
+      { key: "subject", label: "Subject" },
+      { key: "customer_name", label: "Customer" },
+      { key: "category", label: "Category" },
+      { key: "status", label: "Status" },
+      { key: "updated_at", label: "Updated", render: (row) => dateTime(row.updated_at) },
+    ],
+  },
   "content/pages": {
     title: "Content pages",
     description:
@@ -1532,6 +1549,9 @@ function DetailPage({ config, id }: { config: ResourceConfig; id: string }) {
       />
       {config.title === "Orders" && (
         <OrderActions id={id} record={record} onUpdated={setRecord} />
+      )}
+      {config.title === "Support tickets" && (
+        <SupportThread id={id} status={asText(record.status)} onStatusChange={(status) => setRecord((current) => current ? { ...current, status } : current)} />
       )}
       <div className="grid gap-4 lg:grid-cols-[1.2fr_.8fr]">
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">

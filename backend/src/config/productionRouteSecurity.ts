@@ -22,6 +22,7 @@ export const PRODUCTION_ROUTE_SECURITY: Readonly<Record<string, ProductionRouteB
   shoppingCartRoutes: "CUSTOMER_SESSION",
   checkoutRoutes: "CUSTOMER_SESSION",
   addressRoutes: "MIXED_EXPLICIT",
+  customerSupportRoutes: "CUSTOMER_SESSION",
   loyaltyMvpRoutes: "MIXED_EXPLICIT",
   membershipRoutes: "MIXED_EXPLICIT",
   customerMemberPricingRoutes: "CUSTOMER_SESSION",

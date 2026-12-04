@@ -12,6 +12,7 @@ import {
   FileClock,
   FileText,
   Megaphone,
+  MessageSquare,
   Package,
   Settings,
   ShieldCheck,
@@ -82,6 +83,12 @@ const navigation: NavItem[] = [
         capability: "customers.read",
       },
     ],
+  },
+  {
+    title: "Support",
+    href: "/admin/commerce/support",
+    icon: MessageSquare,
+    capability: "customers.read",
   },
   {
     title: "Content",

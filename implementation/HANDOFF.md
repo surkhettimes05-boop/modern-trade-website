@@ -2,6 +2,14 @@
 
 Add the newest entry at the top.
 
+## 2026-12-04 - Phase 06 customer support and return review
+
+- Objective: Make the account support page create a real customer-owned request and give scoped staff a response workflow.
+- Finding: The old page submitted support text as a privacy access request and promised a response time that the business has not defined. Legacy support APIs were restricted to privileged admins and were not connected to that page; they remain available for compatibility.
+- Changes made: Added session-owned customer ticket create/list/detail/reply routes with order ownership checks; scoped staff list/detail/reply/status routes with capability checks; account and order links; admin support queue and conversation; exact checkout-enabled frontend mutation paths. A return ticket requests review and does not approve a refund.
+- Tests run: Migrated-PostgreSQL support route tests (2/2); desktop/mobile browser support flows (4/4); frontend and backend typechecks, builds, lint, and diff checks passed locally. Existing unrelated lint warnings remain.
+- Remaining blockers: The operator says verified address/phone/hours, delivery wards/fees, approved catalogue/prices/physical stock are not defined. Policy approver role is admin, but approved policy text and named signoff are absent. Production checkout stays closed pending those records, Google sign-in, COD fulfilment and reconciliation, restore/rollback/monitoring evidence, and business/security/tax approvals.
+
 ## 2026-12-04 - Phase 03 admin confirmation safeguards
 
 - Objective: Replace native browser prompts on the three consequential admin actions with explicit, accessible confirmation.
