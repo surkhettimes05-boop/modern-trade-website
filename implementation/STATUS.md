@@ -2,7 +2,7 @@
 
 ## Current engineering slice — 2026-12-05 legacy product 404 document
 
-The live public site's unknown legacy product URL returns HTTP 404 with a framework `<html id="__next_error__">` shell and no language attribute. The legacy `/products/[id]` page now uses a route handler: valid IDs retain their permanent redirect to the canonical product slug, while missing IDs receive a small branded HTTP 404 HTML document with `lang="en-NP"`, noindex, a heading, and browse/home links. The seeded SEO journey now checks the missing legacy document. Next.js production build, frontend typecheck, and changed-file lint passed locally; deployed preview response verification is pending. This does not fix the separate canonical `/product/[slug]` `notFound()` shell issue.
+The live public site's unknown legacy product URL returns HTTP 404 with a framework `<html id="__next_error__">` shell and no language attribute. The legacy `/products/[id]` page now uses a route handler: valid IDs retain their permanent redirect to the canonical product slug, while missing IDs receive a small branded HTTP 404 HTML document with `lang="en-NP"`, noindex, a heading, and browse/home links. The seeded SEO journey now checks the missing legacy document. Next.js production build, frontend typecheck, and changed-file lint passed locally. Direct requests to the protected Vercel preview at commit `24bba8e` confirmed HTTP 404, `lang="en-NP"`, noindex, and the page content for an unknown legacy ID; a known opening ID reached the canonical product route through the fallback redirect. This does not fix the separate canonical `/product/[slug]` `notFound()` shell issue.
 
 ## Current engineering slice — 2026-12-05 migration verification and backup preflight
 
