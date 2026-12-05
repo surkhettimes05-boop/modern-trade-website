@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 readiness diagnostics
+
+The failed Render rollout's new instance answered readiness 503 repeatedly, while its old instance remained healthy; the existing request logs expose only the status code. The readiness handler now reports database connection, migration-ledger query, unapplied migration, and Redis failure as distinct check states. It writes a structured warning containing only those check states and the required migration ID, rate-limited to one per state per minute, and resets the warning after recovery. Focused route tests cover each failure and recovery. This change cannot retroactively identify the prior deploy's exact 503 cause; production database access, migration state, and a successful new deploy are still required.
+
 ## Current engineering slice — 2026-12-05 protected preview verification
 
 The stacked browser PR's Vercel preview at commit `39e90e9` passed its quality, Flutter, and two preview checks. Direct requests to that protected deployment confirmed the closed `/offers` page is `noindex` and absent from its sitemap, and `/services` and `/editorial-policy` are linked from the rendered homepage and offers page. An unknown legacy ID returns HTTP 404; the actual withdrawn opening ID cannot be certified there because the unavailable backend triggers the intentional fallback redirect. The preview's 404 HTML still starts with `<html id="__next_error__">` and lacks `lang`; the same accessibility defect exists on the public deployment. Next.js tracks this page-thrown `notFound()` server-rendering problem in [vercel/next.js#62228](https://github.com/vercel/next.js/issues/62228).

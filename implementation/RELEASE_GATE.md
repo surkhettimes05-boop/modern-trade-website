@@ -21,6 +21,8 @@ The public site at `www.khaacho.com` remains a browse-only preview. The backend 
 
 The detailed October assessment below is retained for audit. Its migration 032, OTP/Twilio, and pre-Google instructions are superseded by this current assessment and must not be used as the launch procedure.
 
+The stacked readiness-diagnostics change will log a bounded, non-secret reason for a future 503. It does not establish whether the failed 2026-12-04 rollout lacked migration 053, lost Redis, or could not query the database; that must be verified through the actual production database and a new deployment.
+
 ## Historical assessment — 2026-10-06
 
 Historical evidence and deployment instructions: [PRODUCTION_READINESS.md](../PRODUCTION_READINESS.md).
