@@ -2,7 +2,7 @@
 
 ## Before migration
 
-Use `node dist/database/deployMigrate.js`. It creates a PostgreSQL custom-format dump in `DATABASE_BACKUP_DIR` before invoking the canonical migration runner. Confirm the dump is on durable storage and periodically test it with `pg_restore --list`. Never continue when backup creation fails.
+Use `node dist/database/deployMigrate.js` in a separate release job. Production requires an explicit absolute `DATABASE_BACKUP_DIR` mounted on durable storage. The job creates a PostgreSQL custom-format dump and requires a nonempty archive that `pg_restore --list` can read before invoking the canonical migration runner. Afterward, run `npm run verify:migrations` with the runtime database role to compare every ledger ID and checksum with the shipped SQL files. A list check and checksum comparison do not replace a restore drill to a separate database. Never continue when backup creation or verification fails.
 
 ## Restore and rollback
 

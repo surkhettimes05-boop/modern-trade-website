@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-05 - Migration ledger and backup preflight
+
+- Objective: Give the operator a read-only post-migration proof and prevent an unconfigured or unreadable local archive from preceding production SQL changes.
+- Changes made: Added `npm run verify:migrations`, shared the runner's SQL manifest loader, required an explicit absolute production backup directory, and checked the nonempty dump with `pg_restore --list` before applying migrations.
+- Tests run: A disposable migrated PostgreSQL ledger matched all 57 shipped SQL checksums through 054; focused comparison, backup configuration, and legacy baseline tests passed. Backend typecheck, production build, and changed-file lint passed. The compiled loader read both source and staged image layouts with matching latest checksums. Docker image execution and a durable restore drill remain unverified on this host.
+- Remaining blockers: Identify the actual StoreSync production database, run and witness the separate migration/backup/restore sequence, verify the runtime role and ledger there, then deploy and observe a new healthy backend instance. Store, catalogue, delivery, policy, and physical operations approvals remain absent.
+
 ## 2026-12-05 - Web runtime release credentials
 
 - Objective: Keep the web service from holding migration/backup/bootstrap credentials or running migrations during startup.

@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 migration verification and backup preflight
+
+The one-shot production migration job now requires an explicitly configured absolute backup directory, rejects an empty archive, and checks that `pg_restore --list` can read it before applying SQL. A new read-only `npm run verify:migrations` command compares the production ledger's complete ID/checksum set with the exact SQL files shipped in the backend image and fails on missing, changed, or unexpected entries. The runner and verifier share the same manifest loader. A disposable migrated PostgreSQL test verified all 57 current checksums through migration 054; focused safety and comparison tests, typecheck, and lint passed. This does not prove the production database's state, backup durability, or a successful restore. Checkout remains closed.
+
 ## Current engineering slice — 2026-12-05 web runtime credential boundary
 
 The connected Render web service lists migration, backup, and bootstrap credential variable names; their values are unavailable through the connector. The backend Docker image previously allowed `RUN_DEPLOY_MIGRATIONS_ON_START=true` to run a backup and migration inside the web container, whose default backup directory may be ephemeral. The image now starts the API directly. Production configuration rejects that switch and nonempty migration, backup, or bootstrap credentials in the web process; a separate one-shot job retains the migration and backup commands. Focused environment tests passed. Before a reviewed backend deploy, the operator must identify the StoreSync database, run and verify the migration job with a durable backup, then remove those variables from the Render web service. No production configuration was changed and checkout remains closed.
