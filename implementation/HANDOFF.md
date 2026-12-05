@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-05 - Admin store creation scope
+
+- Finding: A store-scoped admin could call store creation and insert a store outside their assigned scope; an organization-scoped actor with no organization ID could also create an unassigned store.
+- Changes made: Require global scope or organization scope with an authenticated organization ID before accepting store creation. Added a regression for both denied cases and successful organization-owned creation.
+- Tests run: The regression failed against the old route, then three adjacent admin suites passed (18 tests). Backend typecheck and changed-file lint passed. Full CI remains pending.
+- Remaining blockers: Production store details, catalogue, policies, migration/restore, and role/store browser verification are still required before opening checkout.
+
 ## 2026-12-05 - Legacy product 404 accessibility
 
 - Objective: Serve an accessible real 404 for missing legacy product IDs while preserving canonical redirects.

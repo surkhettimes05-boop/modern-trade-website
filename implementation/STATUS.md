@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 store creation scope
+
+The admin store-creation route accepted a `stores.manage` request from a store-scoped actor and inserted an unassigned store. It now requires global scope or organization scope with an authenticated organization ID. Organization-scoped creation keeps the new store in that organization. The failing regression reproduced both unauthorized cases before the fix; the new scope test and adjacent store/catalog tests pass after it. This is route-level evidence; the full release authorization matrix and production operator records remain open.
+
 ## Current engineering slice — 2026-12-05 legacy product 404 document
 
 The live public site's unknown legacy product URL returns HTTP 404 with a framework `<html id="__next_error__">` shell and no language attribute. The legacy `/products/[id]` page now uses a route handler: authoritative IDs retain a permanent 308 redirect to the canonical product slug, opening-product fallback IDs use a temporary 307 redirect only while the catalogue is unavailable, and missing IDs receive a small branded HTTP 404 HTML document with `lang="en-NP"`, noindex, a heading, and browse/home links. The seeded SEO journey now checks the missing legacy document. Next.js production build, frontend typecheck, and changed-file lint passed locally. Direct requests to the protected Vercel preview at commit `24bba8e` confirmed HTTP 404, `lang="en-NP"`, noindex, and the page content for an unknown legacy ID; a known opening ID reached the canonical product route through the fallback redirect. This does not fix the separate canonical `/product/[slug]` `notFound()` shell issue.
