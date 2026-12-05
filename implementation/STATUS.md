@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 loyalty redemption integrity
+
+Staff POS redemption now serializes reuse of a global idempotency key, returns a prior entry only when sale, customer, and points match, and caps cumulative redemptions against the locked sale total. NPR eligibility is checked before debit. A disposable PostgreSQL test verifies a valid retry, conflicting retries, cumulative limit, one ledger debit, and one audit event. The point-to-cash policy and checkout redemption remain outside this slice; the public checkout switch stays closed.
+
 ## Current engineering slice — 2026-12-05 mobile product gallery
 
 A read-only Chromium check against the live browse-only site found one mobile product-image zoom click lost immediately after navigation; a repeat passed. The gallery trigger now stays disabled until the client handler mounts, so an early tap waits instead of appearing to do nothing. The release browser gate waits for the enabled control, and desktop/mobile local journeys verify the zoom dialog and keyboard close alongside saved-product behavior. Public checkout remains closed.
