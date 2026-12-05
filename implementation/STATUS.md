@@ -4,7 +4,7 @@
 
 The stacked browser PR's Vercel preview at commit `39e90e9` passed its quality, Flutter, and two preview checks. Direct requests to that protected deployment confirmed the closed `/offers` page is `noindex` and absent from its sitemap, and `/services` and `/editorial-policy` are linked from the rendered homepage and offers page. The withdrawn legacy product path returns HTTP 404. The preview's 404 HTML still starts with `<html id="__next_error__">` and lacks `lang`; the same accessibility defect exists on the public deployment. Next.js tracks this page-thrown `notFound()` server-rendering problem in [vercel/next.js#62228](https://github.com/vercel/next.js/issues/62228).
 
-This Vercel project has `API_URL` and `backend_URL` configured for production only. Its protected preview sitemap contains no category or product URLs, so the preview cannot certify the published catalogue, product detail, or legacy redirect journeys. A nonproduction API with representative approved data is required before those browser gates can run against a deploy preview. Do not point a mutation-capable preview at production solely to make tests pass.
+Both Vercel projects connected to this PR have backend URL variables scoped to production only (`API_URL` on both; `backend_URL` on one). The inspected protected preview sitemap contains no category or product URLs, so the previews cannot certify the published catalogue, product detail, or legacy redirect journeys. A nonproduction API with representative approved data is required before those browser gates can run against a deploy preview. Do not point a mutation-capable preview at production solely to make tests pass.
 
 ## Current engineering slice — 2026-12-05 catalogue SEO and browser checks
 
