@@ -1,6 +1,6 @@
 import { getPool, query } from "../database/connection.js";
 import { webCheckoutGoogleReady } from "../config/integrations.js";
-import { releaseApprovalChecks, releaseApprovalsComplete } from "./webCheckoutReleaseApprovalService.js";
+import { releaseApprovalChecks } from "./webCheckoutReleaseApprovalService.js";
 
 const FLAG_KEY = "web_checkout_open";
 
@@ -27,16 +27,34 @@ export async function webCheckoutAcceptingOrders(
   run: QueryFunction = query,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<boolean> {
-  return webCheckoutGoogleReady(env) && await webCheckoutOpen(run) && await releaseApprovalsComplete(run);
+  if (!webCheckoutGoogleReady(env) || !await webCheckoutOpen(run)) return false;
+  const checks = await webCheckoutReadiness(run, env);
+  return checks.length > 0 && checks.every((check) => check.ready);
 }
 
-export async function webCheckoutReadiness(run: QueryFunction = query): Promise<CheckoutReadinessCheck[]> {
+export async function webCheckoutReadiness(
+  run: QueryFunction = query,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<CheckoutReadinessCheck[]> {
   const result = await run(`
     WITH open_stores AS (
       SELECT id FROM stores
        WHERE status = 'PUBLISHED'
          AND is_temporarily_closed = FALSE
          AND NULLIF(BTRIM(address_en), '') IS NOT NULL
+    ), priced AS (
+      SELECT p.id
+        FROM products p
+       WHERE p.status = 'PUBLISHED'
+         AND EXISTS (
+           SELECT 1 FROM open_stores s
+            JOIN product_prices pp ON pp.product_id = p.id
+             AND (pp.store_id = s.id OR pp.store_id IS NULL)
+             AND pp.active = TRUE AND pp.price > 0
+             AND pp.currency_code = 'NPR'
+             AND pp.valid_from <= NOW()
+             AND (pp.valid_to IS NULL OR pp.valid_to > NOW())
+         )
     ), sellable AS (
       SELECT p.id
         FROM products p
@@ -53,7 +71,8 @@ export async function webCheckoutReadiness(run: QueryFunction = query): Promise<
                  AND (pp.valid_to IS NULL OR pp.valid_to > NOW())
             )
               AND COALESCE((SELECT SUM(b.quantity) FROM batch_inventory b
-                             WHERE b.store_id = s.id AND b.product_id = p.id), 0)
+                             WHERE b.store_id = s.id AND b.product_id = p.id
+                               AND (b.expiry_date IS NULL OR b.expiry_date >= CURRENT_DATE)), 0)
                   > COALESCE((SELECT SUM(r.quantity) FROM stock_reservations r
                                WHERE r.store_id = s.id AND r.product_id = p.id
                                  AND r.status = 'ACTIVE'
@@ -71,6 +90,7 @@ export async function webCheckoutReadiness(run: QueryFunction = query): Promise<
                       AND jsonb_typeof(schedule.hours) = 'string'
                       AND NULLIF(BTRIM(schedule.hours #>> '{}'), '') IS NOT NULL) = 7) AS stores_with_hours,
            (SELECT COUNT(*)::int FROM products WHERE status = 'PUBLISHED') AS published_products,
+           (SELECT COUNT(*)::int FROM priced) AS priced_products,
            (SELECT COUNT(*)::int FROM products p
              WHERE p.status = 'PUBLISHED'
                AND NULLIF(BTRIM(p.description_en), '') IS NOT NULL
@@ -88,14 +108,15 @@ export async function webCheckoutReadiness(run: QueryFunction = query): Promise<
   const stores = Number(counts.open_stores || 0);
   const storesWithHours = Number(counts.stores_with_hours || 0);
   const published = Number(counts.published_products || 0);
+  const priced = Number(counts.priced_products || 0);
   const described = Number(counts.described_products || 0);
   const sellable = Number(counts.sellable_products || 0);
   const zones = Number(counts.delivery_zones || 0);
-  const googleReady = webCheckoutGoogleReady();
+  const googleReady = webCheckoutGoogleReady(env);
   const structuralChecks: CheckoutReadinessCheck[] = [
     { key: "store", label: "Published store with an address", ready: stores > 0, detail: `${stores} open store${stores === 1 ? "" : "s"}` },
     { key: "hours", label: "Weekly hours for every open store", ready: stores > 0 && storesWithHours === stores, detail: `${storesWithHours} of ${stores} listed` },
-    { key: "products", label: "Published products with current NPR prices and stock", ready: published > 0 && sellable === published, detail: `${sellable} of ${published} ready` },
+    { key: "products", label: "Current NPR prices and sellable stock", ready: published > 0 && priced === published && sellable > 0, detail: `${priced} of ${published} priced; ${sellable} in stock` },
     { key: "descriptions", label: "Non-placeholder descriptions for published products", ready: published > 0 && described === published, detail: `${described} of ${published} present` },
     { key: "delivery", label: "Active delivery area", ready: zones > 0, detail: `${zones} active area${zones === 1 ? "" : "s"}` },
     { key: "google", label: "Customer Google verification configured", ready: googleReady, detail: googleReady ? "Firebase project configured; test Google sign-in before launch" : "Set FIREBASE_PROJECT_ID before opening checkout" },
