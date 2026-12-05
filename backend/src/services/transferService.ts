@@ -416,7 +416,7 @@ export class TransferService {
           [transfer.from_store_id, line.product_id],
         );
         const available = await client.query(
-          "SELECT COALESCE(SUM(quantity), 0) AS quantity FROM batch_inventory WHERE store_id = $1 AND product_id = $2",
+          "SELECT COALESCE(SUM(quantity), 0) AS quantity FROM batch_inventory WHERE store_id = $1 AND product_id = $2 AND expiry_date > (NOW() AT TIME ZONE 'Asia/Kathmandu')::date",
           [transfer.from_store_id, line.product_id],
         );
         if (

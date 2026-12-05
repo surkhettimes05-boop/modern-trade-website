@@ -281,6 +281,28 @@ test("customer → address → serviceability → assigned cart → COD recovery
       .find((item: any) => item.id === riceFixture.rows[0].id);
     expect(Number(firstRice.price)).toBeGreaterThan(0);
     expect(firstRice.availability_status).toBe("AVAILABLE");
+    const expiredBatchId = `QA-EXPIRED-${randomUUID()}`;
+    await query(
+      `INSERT INTO batch_inventory (store_id, product_id, batch_id, expiry_date, quantity, cost)
+       VALUES ($1, $2, $3, CURRENT_DATE - 1, 100, 1)`,
+      [firstAssignment.fulfillment_store_id, riceFixture.rows[0].id, expiredBatchId],
+    );
+    try {
+      const afterExpiry = await app.inject({
+        method: "GET", url: scopedQuery(address.id, firstAssignment.fulfillment_store_id), headers,
+      });
+      const riceAfterExpiry = afterExpiry.json().find((item: any) => item.id === riceFixture.rows[0].id);
+      expect(riceAfterExpiry.available_quantity).toBe(firstRice.available_quantity);
+      const expiredCart = await app.inject({
+        method: "POST", url: "/api/checkout/cart/validate", headers,
+        payload: { address_id: address.id, items: [{ product_id: riceFixture.rows[0].id, quantity: 101 }] },
+      });
+      expect(expiredCart.json().items[0].available_quantity).toBe(firstRice.available_quantity);
+    } finally {
+      await query("DELETE FROM batch_inventory WHERE store_id = $1 AND product_id = $2 AND batch_id = $3", [
+        firstAssignment.fulfillment_store_id, riceFixture.rows[0].id, expiredBatchId,
+      ]);
+    }
     const scopedSearch = await app.inject({
       method: "GET",
       url: scopedQuery(

@@ -209,6 +209,7 @@ export class StockReservationService {
         ), 0) as available
         FROM batch_inventory
         WHERE product_id = $1 AND store_id = $2 AND batch_id = $3
+          AND (expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
       `;
       params = [productId, storeId, batchId];
     } else {
@@ -220,6 +221,7 @@ export class StockReservationService {
         ), 0) as available
         FROM batch_inventory
         WHERE product_id = $1 AND store_id = $2
+          AND (expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
       `;
       params = [productId, storeId];
     }

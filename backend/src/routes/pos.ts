@@ -35,6 +35,7 @@ export async function posRoutes(fastify: FastifyInstance) {
          LEFT JOIN LATERAL (
            SELECT SUM(quantity) AS quantity FROM batch_inventory b
             WHERE b.store_id = $1 AND b.product_id = p.id
+              AND (b.expiry_date IS NULL OR b.expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
          ) stock ON TRUE
          LEFT JOIN LATERAL (
            SELECT SUM(quantity) AS quantity FROM stock_reservations r

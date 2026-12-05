@@ -86,6 +86,21 @@ test("store transfer moves stock once and records a reviewed receipt variance", 
   await expect(
     transfers.approveTransfer(transfer.id, approver),
   ).rejects.toThrow("Only a requested transfer");
+  await query(
+    `INSERT INTO batch_inventory (store_id, product_id, batch_id, expiry_date, quantity, cost)
+     VALUES ($1, $2, $3, CURRENT_DATE - 1, 100, 80)`,
+    [fromStore, productId, `EXPIRED-${id}`],
+  );
+  const reservationId = `RESERVED-${id}`;
+  await query(
+    `INSERT INTO stock_reservations (reservation_id, product_id, store_id, quantity, expires_at)
+     VALUES ($1, $2, $3, 3, NOW() + INTERVAL '1 hour')`,
+    [reservationId, productId, fromStore],
+  );
+  await expect(transfers.shipTransfer(transfer.id, requester, [
+    { item_id: line.id, quantity_shipped: 3 },
+  ])).rejects.toThrow("Insufficient unreserved stock for dispatch");
+  await query("UPDATE stock_reservations SET status = 'CANCELLED' WHERE reservation_id = $1", [reservationId]);
   await transfers.shipTransfer(transfer.id, requester, [
     { item_id: line.id, quantity_shipped: 3 },
   ]);

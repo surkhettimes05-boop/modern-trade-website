@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 expired stock safety
+
+The public catalogue, customer cart validation, reservations, checkout readiness, POS catalogue and cash issue, COD delivery allocation, and member pricing cost inputs now exclude batches whose expiry date is before the current day in Kathmandu. An explicit store availability flag cannot make an item with zero sellable stock appear available. Store transfer dispatch also excludes expired stock from its unreserved quantity check. Automated PostgreSQL journeys cover public and cart availability, cash POS issue and rejection, and transfer reservations. This does not replace a physical stock count or a signed store policy for products whose expiry date is missing or falls on the current day.
+
 ## Current engineering slice — 2026-12-05 live checkout readiness
 
 The effective website checkout status now rechecks the current store, hours, published product descriptions and NPR prices, at least one sellable item, delivery area, Google configuration, and launch signoffs whenever the admin switch is open. A subsequent loss of hours, all sellable stock, or delivery coverage makes the public status false and rejects new web orders. One sold-out SKU does not close the store; that SKU remains unavailable individually. The closed preview retains the short-circuit path. This is a runtime guard for the pilot; production data, migrations, physical counts, and named approvals are still missing.

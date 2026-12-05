@@ -72,7 +72,7 @@ export async function webCheckoutReadiness(
             )
               AND COALESCE((SELECT SUM(b.quantity) FROM batch_inventory b
                              WHERE b.store_id = s.id AND b.product_id = p.id
-                               AND (b.expiry_date IS NULL OR b.expiry_date >= CURRENT_DATE)), 0)
+                               AND (b.expiry_date IS NULL OR b.expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)), 0)
                   > COALESCE((SELECT SUM(r.quantity) FROM stock_reservations r
                                WHERE r.store_id = s.id AND r.product_id = p.id
                                  AND r.status = 'ACTIVE'
