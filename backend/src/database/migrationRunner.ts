@@ -48,7 +48,7 @@ export async function loadCanonicalMigrations(): Promise<CanonicalMigration[]> {
 }
 
 export const LATEST_MIGRATION_ID =
-  "054_web_checkout_release_approvals";
+  "055_app_checkout_release_identity";
 
 // Databases created before schema_migrations was introduced already contain
 // this fixed baseline. Never derive the baseline from the current manifest:

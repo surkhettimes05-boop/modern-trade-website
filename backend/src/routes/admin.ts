@@ -18,7 +18,8 @@ import {
   webCheckoutOpen,
   webCheckoutReadiness,
 } from "../services/webCheckoutControlService.js";
-import { changeReleaseApproval, releaseApprovalGates, type ReleaseApprovalKey } from "../services/webCheckoutReleaseApprovalService.js";
+import { allReleaseApprovalGates, changeReleaseApproval, type ReleaseApprovalKey } from "../services/webCheckoutReleaseApprovalService.js";
+import { appCheckoutReadiness } from "../services/appCheckoutControlService.js";
 
 type AdminActor = {
   id: string;
@@ -99,7 +100,7 @@ const storeHoursSchema = z.object({
   saturday: z.string().trim().min(1).max(100),
   sunday: z.string().trim().min(1).max(100),
 }).strict();
-const releaseGateKeySchema = z.enum(releaseApprovalGates.map((gate) => gate.key) as [ReleaseApprovalKey, ...ReleaseApprovalKey[]]);
+const releaseGateKeySchema = z.enum(allReleaseApprovalGates.map((gate) => gate.key) as [ReleaseApprovalKey, ...ReleaseApprovalKey[]]);
 
 export async function adminRoutes(fastify: FastifyInstance) {
   // Use centralized authentication middleware
@@ -163,8 +164,9 @@ export async function adminRoutes(fastify: FastifyInstance) {
   });
 
   fastify.get("/checkout-control", async () => {
-    const [enabled, readiness] = await Promise.all([webCheckoutOpen(), webCheckoutReadiness()]);
-    return { enabled, acceptingOrders: enabled && readiness.every((check) => check.ready), readiness };
+    const [enabled, readiness, appReadiness] = await Promise.all([webCheckoutOpen(), webCheckoutReadiness(), appCheckoutReadiness()]);
+    return { enabled, acceptingOrders: enabled && readiness.every((check) => check.ready), readiness,
+      appAcceptingOrders: appReadiness.every((check) => check.ready), appReadiness };
   });
 
   fastify.post("/checkout-control/approvals/:gateKey", async (request, reply) => {

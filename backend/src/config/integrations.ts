@@ -174,6 +174,14 @@ export function webCheckoutSmsReady(env: NodeJS.ProcessEnv = process.env): boole
   );
 }
 
+export function appCheckoutSmsReady(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_ENV !== "production") return true;
+  if (!present(env, "TWILIO_ACCOUNT_SID") || !present(env, "TWILIO_AUTH_TOKEN")) return false;
+  return env.SMS_PROVIDER === "twilio"
+    ? present(env, "TWILIO_FROM_NUMBER")
+    : env.SMS_PROVIDER === "twilio_verify" && present(env, "TWILIO_VERIFY_SERVICE_SID");
+}
+
 export function webCheckoutGoogleReady(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.NODE_ENV !== "production" || Boolean(env.FIREBASE_PROJECT_ID?.trim());
 }

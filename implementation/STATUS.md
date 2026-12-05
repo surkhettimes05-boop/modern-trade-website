@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 native COD release evidence
+
+The two app-order settings alone could permit native COD while the website's store, catalogue, delivery, policy, tax, cash, recovery, and security signoffs were missing. Production app COD now rechecks those shared structural and human gates, a configured real SMS provider, and a separate app OTP/customer-isolation signoff. The admin checkout panel shows native readiness and records or revokes the app-specific signoff. Migration 055 extends the approval key constraint without adding the app gate to the website's nine signoffs. Focused tests, typechecks, and changed-file lint passed locally; actual approvals and production migration evidence are still absent.
+
 ## Current engineering slice — 2026-12-05 explicit app order flag
 
 The connected Render service lists `ENABLE_REAL_APP_ORDERS`, but the app COD route did not read it. Production native COD now requires both `ENABLE_REAL_CUSTOMER_ORDERS=true` and `ENABLE_REAL_APP_ORDERS=true`; either missing or false value closes the route. The SMS startup validation uses the same two-switch condition. Focused route and configuration tests, backend typecheck, and changed-file lint passed locally. Render exposes only variable names, so actual values and app launch approval remain unverified. Website checkout continues to use its separate admin gate.
