@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 const session = {
   authenticated: true,
@@ -375,6 +376,8 @@ test.describe("admin workspace", () => {
     await page.getByRole("button", { name: "Record signoff" }).click();
     await page.getByRole("textbox", { name: "Named approver" }).fill("Tax reviewer");
     await page.getByRole("textbox", { name: "Evidence reference" }).fill("review/launch/tax");
+    const accessibility = await new AxeBuilder({ page }).include('[data-testid="checkout-control-panel"]').analyze();
+    expect(accessibility.violations.filter((violation) => ["serious", "critical"].includes(violation.impact || ""))).toEqual([]);
     await page.getByRole("button", { name: "Save signoff" }).click();
     await expect.poll(() => submitted).toMatchObject({ signer_name: "Tax reviewer", evidence_reference: "review/launch/tax" });
     await expect(page.getByText("Signed by Tax reviewer; evidence: review/launch/tax")).toBeVisible();

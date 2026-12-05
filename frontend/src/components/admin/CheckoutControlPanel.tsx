@@ -100,7 +100,7 @@ export function CheckoutControlPanel() {
   const ready = Boolean(status?.readiness.length && status.readiness.every((check) => check.ready));
   const structuralChecks = status?.readiness.filter((check) => !check.key.startsWith("approval:")) || [];
   const approvalChecks = status?.readiness.filter((check) => check.key.startsWith("approval:")) || [];
-  return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+  return <section data-testid="checkout-control-panel" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 className="font-semibold text-slate-950">Website checkout</h2>
