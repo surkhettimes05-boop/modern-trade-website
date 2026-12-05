@@ -10,8 +10,14 @@ import { useShop } from './CommerceClient';
 
 export function ProductGallery({ product }: { product: Product }) {
   const [zoom, setZoom] = useState(false);
+  const [ready, setReady] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setReady(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     if (!zoom) return;
@@ -26,7 +32,7 @@ export function ProductGallery({ product }: { product: Product }) {
   }, [zoom]);
 
   return <div className="gallery">
-    <button ref={triggerRef} className="gallery-main" onClick={() => setZoom(true)} aria-label="Zoom product image">
+    <button ref={triggerRef} className="gallery-main" disabled={!ready} onClick={() => setZoom(true)} aria-label="Zoom product image">
       <Image src={product.image} fill priority sizes="(max-width:800px) 100vw, 50vw" alt={product.imageIllustrative ? `Illustrative ingredient photo for ${product.name}` : product.name} /><span>Click to zoom</span>
     </button>
     {zoom && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Product image preview" onClick={() => setZoom(false)}>

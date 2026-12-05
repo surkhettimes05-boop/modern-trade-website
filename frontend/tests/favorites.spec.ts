@@ -32,6 +32,12 @@ test('a signed-in customer saves and removes a product across pages', async ({ p
   });
 
   await page.goto('/product/favorite-rice');
+  const zoomButton = page.getByRole('button', { name: 'Zoom product image' });
+  await expect(zoomButton).toBeEnabled();
+  await zoomButton.click();
+  await expect(page.getByRole('dialog', { name: 'Product image preview' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Product image preview' })).toBeHidden();
   const saveButton = page.getByRole('button', { name: 'Save to favorites' });
   await expect(saveButton).toBeEnabled();
   await saveButton.click();
