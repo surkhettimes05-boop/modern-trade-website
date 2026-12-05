@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 saved products
+
+The existing `customer_favorite_products` table now has customer-authenticated save, list, and remove routes. The product detail control saves and removes real account-owned products, and the account has a saved-products list that lets customers remove unavailable entries. The frontend mutation gate permits these routes only when website checkout is enabled; the public browse-only preview keeps them closed. A disposable PostgreSQL route test verifies ownership, draft rejection, idempotency, and removal; desktop and mobile Chromium journeys verify saving and removal across product and account pages. Customer sign-in and public checkout remain closed pending the release gate.
+
 ## Current engineering slice — 2026-12-04 concurrent checkout stock
 
 The disposable PostgreSQL COD journey now submits two different carts with different idempotency keys against the final two units of one product. One request succeeds and the other is rejected after the product/store lock; the test checks that active reservations equal, and never exceed, physical batch stock. This is local concurrency evidence. Production checkout stays closed pending the migration, real inventory, delivery, policy, and operational release gates.
@@ -69,7 +73,7 @@ Active market: Nepal — NPR, `en-NP`, `Asia/Kathmandu`, IRD/VAT; COD customer c
 | 02 Staff authentication | COMPLETE WITH RISKS | Database-backed staff sessions, lockout/revocation/idle expiry, CSRF, bootstrap-admin, protected layouts, capability navigation, and desktop/mobile redirect/forbidden browser coverage; full route mutation audit and revoked-session browser proof remain |
 | 03 Admin MVP | COMPLETE WITH RISKS | Protected live-data admin workbench, dashboard, resource routes, search/create surfaces, capability states, no-404 catch-all, scoped record audit drawer, and destructive confirmation dialogs implemented; broader browser/E2E coverage and unavailable backend workflows remain |
 | 04 Operations | COMPLETE WITH RISKS | Route-complete live operations workbench, redirect, device registration, capability gates, and explicit store-scope enforcement; browser/E2E workflow verification and full DB isolation audit remain |
-| 05 Storefront | COMPLETE WITH RISKS | Backend-authoritative catalog/pricing/availability, store selection, real product/category/search surfaces, persistent browser and authenticated carts, idempotent login merge, and server-side cart revalidation implemented; wishlist APIs and broader browser/E2E coverage remain |
+| 05 Storefront | COMPLETE WITH RISKS | Backend-authoritative catalog/pricing/availability, store selection, real product/category/search surfaces, persistent browser and authenticated carts, idempotent login merge, server-side cart revalidation, and account-owned saved products implemented; broader browser/E2E coverage remains |
 | 06 Checkout/orders | COMPLETE WITH RISKS | Authenticated COD checkout, idempotency, transactional price/stock validation, reservations, order events, customer order history/detail/cancellation, and support/return-request tickets implemented; promotions, approved refunds, staff fulfillment, and browser/concurrency verification remain |
 | 07 Integrations | COMPLETE WITH RISKS | Fail-closed provider validation, webhook safety, notification dead letters, map credential gating, migration 014, and runbook added; certified external providers remain deferred |
 | 08 Analytics/audit | COMPLETE WITH RISKS | Inventory event processing, targeted projection refresh, metric contract, tamper-evident audit search/export, retention policy, and provisional compliance labeling added; live reconciliation and professional tax review remain |
