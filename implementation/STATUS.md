@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 mobile product gallery
+
+A read-only Chromium check against the live browse-only site found one mobile product-image zoom click lost immediately after navigation; a repeat passed. The gallery trigger now stays disabled until the client handler mounts, so an early tap waits instead of appearing to do nothing. The release browser gate waits for the enabled control, and desktop/mobile local journeys verify the zoom dialog and keyboard close alongside saved-product behavior. Public checkout remains closed.
+
 ## Current engineering slice — 2026-12-05 saved products
 
 The existing `customer_favorite_products` table now has customer-authenticated save, list, and remove routes. The product detail control saves and removes real account-owned products, and the account has a saved-products list that lets customers remove unavailable entries. The frontend mutation gate permits these routes only when website checkout is enabled; the public browse-only preview keeps them closed. A disposable PostgreSQL route test verifies ownership, draft rejection, idempotency, and removal; desktop and mobile Chromium journeys verify saving and removal across product and account pages. Customer sign-in and public checkout remain closed pending the release gate.
