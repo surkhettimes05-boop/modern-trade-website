@@ -2,6 +2,14 @@
 
 Record decisions that materially affect implementation. Do not rewrite past entries; supersede them with a new entry.
 
+## ADR-010 - App checkout requires bearer authentication
+
+- Date: 2026-12-05
+- Status: Accepted for the Nepal COD pilot
+- Context: The web and app COD endpoints share customer session validation, but the app endpoint uses a separate production order switch. A website's cookie session could call the app path while the web checkout switch was closed.
+- Decision: The app COD endpoint requires a bearer customer session, and the Flutter client sends its securely stored session token as a bearer token for that endpoint. Other native requests retain their existing cookie and CSRF flow. The website endpoint retains cookie and CSRF authentication plus its launch switch.
+- Consequences: Browser cookies cannot cross into the app order channel. The separate app production flag still needs its own launch review; this change does not attest that app orders are ready.
+
 ## ADR-009 - Delivery zone dates use the Nepal calendar day
 
 - Date: 2026-12-05
