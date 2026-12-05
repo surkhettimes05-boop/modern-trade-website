@@ -1,5 +1,6 @@
 import { getPool, query } from "../database/connection.js";
 import { webCheckoutGoogleReady } from "../config/integrations.js";
+import { releaseApprovalChecks, releaseApprovalsComplete } from "./webCheckoutReleaseApprovalService.js";
 
 const FLAG_KEY = "web_checkout_open";
 
@@ -26,7 +27,7 @@ export async function webCheckoutAcceptingOrders(
   run: QueryFunction = query,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<boolean> {
-  return webCheckoutGoogleReady(env) && await webCheckoutOpen(run);
+  return webCheckoutGoogleReady(env) && await webCheckoutOpen(run) && await releaseApprovalsComplete(run);
 }
 
 export async function webCheckoutReadiness(run: QueryFunction = query): Promise<CheckoutReadinessCheck[]> {
@@ -91,7 +92,7 @@ export async function webCheckoutReadiness(run: QueryFunction = query): Promise<
   const sellable = Number(counts.sellable_products || 0);
   const zones = Number(counts.delivery_zones || 0);
   const googleReady = webCheckoutGoogleReady();
-  return [
+  const structuralChecks: CheckoutReadinessCheck[] = [
     { key: "store", label: "Published store with an address", ready: stores > 0, detail: `${stores} open store${stores === 1 ? "" : "s"}` },
     { key: "hours", label: "Weekly hours for every open store", ready: stores > 0 && storesWithHours === stores, detail: `${storesWithHours} of ${stores} listed` },
     { key: "products", label: "Published products with current NPR prices and stock", ready: published > 0 && sellable === published, detail: `${sellable} of ${published} ready` },
@@ -99,6 +100,7 @@ export async function webCheckoutReadiness(run: QueryFunction = query): Promise<
     { key: "delivery", label: "Active delivery area", ready: zones > 0, detail: `${zones} active area${zones === 1 ? "" : "s"}` },
     { key: "google", label: "Customer Google verification configured", ready: googleReady, detail: googleReady ? "Firebase project configured; test Google sign-in before launch" : "Set FIREBASE_PROJECT_ID before opening checkout" },
   ];
+  return [...structuralChecks, ...await releaseApprovalChecks(run)];
 }
 
 export async function setWebCheckoutOpen(input: {
@@ -109,7 +111,7 @@ export async function setWebCheckoutOpen(input: {
   ipAddress?: string;
   userAgent?: string;
   correlationId?: string;
-}): Promise<{ enabled: boolean; readiness: CheckoutReadinessCheck[] }> {
+}): Promise<{ enabled: boolean; acceptingOrders: boolean; readiness: CheckoutReadinessCheck[] }> {
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
@@ -119,7 +121,7 @@ export async function setWebCheckoutOpen(input: {
     const readiness = await webCheckoutReadiness(run);
     if (input.enabled && readiness.some((check) => !check.ready)) {
       await client.query("ROLLBACK");
-      return { enabled: before, readiness };
+      return { enabled: before, acceptingOrders: false, readiness };
     }
     if (before !== input.enabled) {
       const changed = await client.query(
@@ -144,7 +146,7 @@ export async function setWebCheckoutOpen(input: {
       );
     }
     await client.query("COMMIT");
-    return { enabled: input.enabled, readiness };
+    return { enabled: input.enabled, acceptingOrders: input.enabled && readiness.every((check) => check.ready), readiness };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw error;

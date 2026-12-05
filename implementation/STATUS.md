@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 checkout launch signoffs
+
+The admin checkout panel now requires nine named, evidence-backed launch signoffs in addition to structural store, product, delivery, and Google checks. A global system administrator can record or revoke a signoff; every change is audited. The backend refuses to open checkout while any signoff is missing. Runtime order acceptance also checks active signoffs, and revoking one closes the stored switch so reapproval cannot silently reopen orders. Migration `054_web_checkout_release_approvals` is the new readiness floor for this branch. These records are human attestations, not proof that the underlying business facts are true. No production signoff has been recorded; the public checkout remains closed.
+
 ## Current engineering slice — 2026-12-05 loyalty redemption integrity
 
 Staff POS redemption now serializes reuse of a global idempotency key, returns a prior entry only when sale, customer, and points match, and caps cumulative redemptions against the locked sale total. NPR eligibility is checked before debit. A disposable PostgreSQL test verifies a valid retry, conflicting retries, cumulative limit, one ledger debit, and one audit event. The point-to-cash policy and checkout redemption remain outside this slice; the public checkout switch stays closed.
