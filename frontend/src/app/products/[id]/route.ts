@@ -36,10 +36,15 @@ const missingProductHtml = `<!doctype html>
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { products, productsAvailable } = await getCatalog();
-  const product = products.find((item) => item.id === id) ||
-    (!productsAvailable ? openingProducts.find((item) => item.id === id) : undefined);
+  const product = products.find((item) => item.id === id);
   if (product) {
     return NextResponse.redirect(new URL(`/product/${encodeURIComponent(product.slug)}`, request.url), 308);
+  }
+  if (!productsAvailable) {
+    const openingProduct = openingProducts.find((item) => item.id === id);
+    if (openingProduct) {
+      return NextResponse.redirect(new URL(`/product/${encodeURIComponent(openingProduct.slug)}`, request.url), 307);
+    }
   }
   return new Response(missingProductHtml, {
     status: 404,
