@@ -22,8 +22,6 @@ const productionEnvironment = {
   DEFAULT_TAX_REGIME: "IRD",
   DATABASE_URL:
     "postgresql://storesync_app:password@database.example/storesync",
-  MIGRATION_DATABASE_URL:
-    "postgresql://storesync_migrator:password@database.example/storesync",
   DATABASE_SSL: "true",
   DATABASE_SSL_REJECT_UNAUTHORIZED: "true",
   REDIS_URL: "rediss://default:password@redis.example:6379",
@@ -86,21 +84,29 @@ describe("environment safety", () => {
   });
 
   it("allows migration credentials to be absent from the runtime process", () => {
-    expect(() =>
-      validateProductionEnvironment({
-        ...productionEnvironment,
-        MIGRATION_DATABASE_URL: undefined,
-      }),
-    ).not.toThrow();
+    expect(() => validateProductionEnvironment(productionEnvironment)).not.toThrow();
   });
 
-  it("rejects reuse of the runtime database role for migrations", () => {
+  it("rejects the obsolete web-start migration switch", () => {
     expect(() =>
       validateProductionEnvironment({
         ...productionEnvironment,
-        MIGRATION_DATABASE_URL: productionEnvironment.DATABASE_URL,
+        RUN_DEPLOY_MIGRATIONS_ON_START: "true",
       }),
-    ).toThrow("username must match DATABASE_MIGRATION_ROLE");
+    ).toThrow("run migrations as a separate release job");
+  });
+
+  it.each([
+    ["MIGRATION_DATABASE_URL", "postgresql://storesync_migrator:password@database.example/storesync"],
+    ["DATABASE_BACKUP_URL", "postgresql://backup:password@database.example/storesync"],
+    ["BOOTSTRAP_ADMIN_PASSWORD", "example-bootstrap-password"],
+  ])("rejects release-job credential %s in the web runtime", (name, value) => {
+    expect(() =>
+      validateProductionEnvironment({
+        ...productionEnvironment,
+        [name]: value,
+      }),
+    ).toThrow(name);
   });
 
   it.each([

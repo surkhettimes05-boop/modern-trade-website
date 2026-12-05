@@ -2,6 +2,14 @@
 
 Add the newest entry at the top.
 
+## 2026-12-05 - Web runtime release credentials
+
+- Objective: Keep the web service from holding migration/backup/bootstrap credentials or running migrations during startup.
+- Evidence: The Render connector lists `MIGRATION_DATABASE_URL`, `DATABASE_BACKUP_URL`, and `BOOTSTRAP_ADMIN_PASSWORD` as direct variable names on the connected web service; values are not exposed. The previous Docker command could run `deploy:migrate` on web start when its flag was true.
+- Changes made: Start the API directly from the Docker image and reject the legacy migration flag and nonempty release-job credentials in production web configuration. Document the one-shot job and Render cleanup sequence.
+- Tests run: Focused environment suite passed 37 tests; backend TypeScript and changed-file ESLint passed. Docker image execution is unavailable on this host.
+- Remaining blockers: Identify the actual production database, confirm durable backup/restore, apply and verify migrations through 054 using a separate job, remove release-job variables from Render web runtime, deploy a reviewed image, and prove readiness 200 on the new instance.
+
 ## 2026-12-05 - Readiness CI and launch checklist
 
 - Objective: Verify the stacked readiness-diagnostics change and make the operator launch steps match the current Google/COD pilot.

@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 web runtime credential boundary
+
+The connected Render web service lists migration, backup, and bootstrap credential variable names; their values are unavailable through the connector. The backend Docker image previously allowed `RUN_DEPLOY_MIGRATIONS_ON_START=true` to run a backup and migration inside the web container, whose default backup directory may be ephemeral. The image now starts the API directly. Production configuration rejects that switch and nonempty migration, backup, or bootstrap credentials in the web process; a separate one-shot job retains the migration and backup commands. Focused environment tests passed. Before a reviewed backend deploy, the operator must identify the StoreSync database, run and verify the migration job with a durable backup, then remove those variables from the Render web service. No production configuration was changed and checkout remains closed.
+
 ## Current engineering slice — 2026-12-05 readiness diagnostics
 
 The failed Render rollout's new instance answered readiness 503 repeatedly, while its old instance remained healthy; the existing request logs expose only the status code. The readiness handler now reports database connection, migration-ledger query, unapplied migration, and Redis failure as distinct check states. It writes a structured warning containing only those check states and the required migration ID, rate-limited to one per state per minute, and resets the warning after recovery. Focused route tests cover each failure and recovery. This change cannot retroactively identify the prior deploy's exact 503 cause; production database access, migration state, and a successful new deploy are still required.
