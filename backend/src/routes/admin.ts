@@ -819,6 +819,12 @@ export async function adminRoutes(fastify: FastifyInstance) {
   });
 
   fastify.post("/stores", async (request, reply) => {
+    const user = actor(request);
+    if (
+      user.scopeType !== "GLOBAL" &&
+      !(user.scopeType === "ORGANIZATION" && user.scopeOrganizationId)
+    )
+      return reply.status(403).send({ error: "Organization or global store scope required" });
     const storeSchema = z.object({
       name_en: z.string().min(1).max(255),
       name_ne: z.string().max(255).optional(),
