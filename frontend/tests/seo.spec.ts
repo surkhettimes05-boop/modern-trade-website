@@ -115,6 +115,13 @@ test.describe('SEO release gate', () => {
     expect((await request.get(legacy.headers().location)).status()).toBe(200);
     const withdrawn = await request.get('/products/opening-rice-5kg', { maxRedirects: 0 });
     expect(withdrawn.status()).toBe(404);
+    const missingLegacy = await request.get('/products/does-not-exist-for-seo-test', { maxRedirects: 0 });
+    expect(missingLegacy.status()).toBe(404);
+    expect(missingLegacy.headers()['content-type']).toContain('text/html');
+    expect(missingLegacy.headers()['x-robots-tag']).toContain('noindex');
+    const missingHtml = await missingLegacy.text();
+    expect(missingHtml).toMatch(/<html lang="en-NP">/);
+    expect(missingHtml).toContain('We couldn’t find that product');
   });
 
   test('sitemap includes canonical catalog URLs and excludes private routes', async ({ request }) => {
