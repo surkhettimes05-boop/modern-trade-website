@@ -186,8 +186,8 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
            FROM delivery_zones
           WHERE store_id = $1
             AND is_active = TRUE
-            AND (effective_date IS NULL OR effective_date <= CURRENT_DATE)
-            AND (expiry_date IS NULL OR expiry_date >= CURRENT_DATE)
+            AND (effective_date IS NULL OR effective_date <= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
+            AND (expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
        )
        SELECT m.id,
               m.name_en,

@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 Nepal delivery-zone calendar dates
+
+Delivery quotes formerly compared SQL `DATE` boundaries to `NOW()`, so a zone could expire at the start of its expiry day. Service-area listings and checkout readiness used the database session's `CURRENT_DATE`, which can differ from Nepal's date. All three now use an inclusive `Asia/Kathmandu` calendar date. A PostgreSQL regression puts the session in a different timezone and verifies the expiry day remains active while a future zone stays excluded. Focused tests, typecheck, and lint pass; full CI and real approved delivery coverage remain open.
+
 ## Current engineering slice — 2026-12-05 store creation scope
 
 The admin store-creation route accepted a `stores.manage` request from a store-scoped actor and inserted an unassigned store. It now requires global scope or organization scope with an authenticated organization ID. Organization-scoped creation keeps the new store in that organization. The failing regression reproduced both unauthorized cases before the fix; the new scope test and adjacent store/catalog tests pass after it. This is route-level evidence; the full release authorization matrix and production operator records remain open.

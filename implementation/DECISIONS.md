@@ -2,6 +2,14 @@
 
 Record decisions that materially affect implementation. Do not rewrite past entries; supersede them with a new entry.
 
+## ADR-009 - Delivery zone dates use the Nepal calendar day
+
+- Date: 2026-12-05
+- Status: Accepted for the Nepal COD pilot
+- Context: Delivery zone effective and expiry fields are SQL `DATE` values, but the quote service compared them to `NOW()`. A zone expired at the start of its listed expiry date; service-area and checkout-readiness queries used the database session's `CURRENT_DATE`, which can differ from Nepal's day.
+- Decision: Treat both date endpoints as inclusive calendar days in `Asia/Kathmandu` for quotes, service-area listings, and checkout readiness.
+- Consequences: A zone remains serviceable through its stated expiry day in Nepal. Database server timezone no longer changes this boundary. Business owners must still approve the actual wards, fees, and date ranges.
+
 ## ADR-008 - Idempotent browser cart handoff after customer sign-in
 
 - Date: 2026-12-03

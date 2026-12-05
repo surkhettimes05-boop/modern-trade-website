@@ -99,8 +99,8 @@ export async function webCheckoutReadiness(
            (SELECT COUNT(*)::int FROM delivery_zones dz
              JOIN open_stores s ON s.id = dz.store_id
             WHERE dz.is_active = TRUE
-              AND (dz.effective_date IS NULL OR dz.effective_date <= CURRENT_DATE)
-              AND (dz.expiry_date IS NULL OR dz.expiry_date >= CURRENT_DATE)
+              AND (dz.effective_date IS NULL OR dz.effective_date <= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
+              AND (dz.expiry_date IS NULL OR dz.expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
               AND (COALESCE(CARDINALITY(dz.included_municipalities), 0) > 0
                    OR COALESCE(CARDINALITY(dz.included_wards), 0) > 0)) AS delivery_zones
   `);

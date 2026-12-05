@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-05 - Nepal delivery-zone date boundary
+
+- Finding: Delivery quotes compared SQL `DATE` columns to a timestamp, excluding a zone during its stated expiry day. The service-area list and launch-readiness check used the database session date rather than Nepal's day.
+- Changes made: Use inclusive `Asia/Kathmandu` calendar dates in all three paths and document the date interpretation in ADR-009.
+- Tests run: A PostgreSQL regression exercised mismatched database time zones; the delivery-zone and checkout-readiness suites passed (11 tests), along with backend typecheck and changed-file lint. Full CI remains pending.
+- Remaining blockers: Approved wards, delivery fees, store hours, real stock and catalogue, policies, and production database/operations evidence remain absent. Checkout stays closed.
+
 ## 2026-12-05 - Admin store creation scope
 
 - Finding: A store-scoped admin could call store creation and insert a store outside their assigned scope; an organization-scoped actor with no organization ID could also create an unassigned store.
