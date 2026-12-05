@@ -2,10 +2,28 @@
 
 Decision: **NOT READY**
 
-Reviewed: 2026-10-06
+Reviewed: 2026-12-05
 
-Current evidence and deployment instructions: [PRODUCTION_READINESS.md](../PRODUCTION_READINESS.md).
-Historical evidence below is retained for audit; it does not certify this revision.
+## Current release assessment — 2026-12-05
+
+The public site at `www.khaacho.com` remains a browse-only preview. The backend checkout switch is closed. Do not turn it on until every gate below has evidence and named approval. Engineering tests and preview deployments prove code behavior in their tested environments; they do not prove physical store readiness or production operations.
+
+| Gate | Current evidence | Required closure |
+|---|---|---|
+| Backend and schema | Render built main commit `36aaebf` on 2026-12-04, but deploy `dep-dc9ej1ec6qcc73fdlb20` failed readiness; commit `6079c67` remained live when checked on 2026-12-05. The live older revision returned readiness 200, which does not certify the newer code. The newer code requires migration `053_pos_cash_tender`. | Identify the actual StoreSync production database and migrator role, take a durable backup, apply the canonical migrations through 053 using a direct connection, prove repeatability and runtime-role grants, redeploy, and retain a readiness 200 response for the new commit. The connected `pasalho-lite` Neon projects contain a different Prisma schema and are not evidence for this database. |
+| Customer identity | The website uses Google sign-in for the launch flow; migration 051 records the Google-only boundary. | Verify production Google/Firebase configuration, authorized domain, real sign-in and sign-out, session and CSRF behavior, and denied access for another customer. The older SMS/Twilio plan below is historical. |
+| Store and catalogue | The operator said the verified address and phone, seven-day hours, delivery wards and fees, approved catalogue and prices, and physical stock are **not defined**. The preview withholds unverified store contact claims. | Record and approve each real value, publish only approved products and prices, count stock by batch, and reconcile it with the store. |
+| Policies and tax | The approver role is admin, but approved privacy, terms, return, tax, and COD text and a named signoff were not supplied. | Obtain the approved text and named admin, business, security, and Nepal tax signoffs; verify the published pages and checkout notices match. Return requests remain review tickets and do not authorize a refund. |
+| Order and store operations | Local COD, cash, purchase receiving, transfer, and saved-product tests exist. Purchase receiving, transfer, checkout concurrency, and saved-product work is in stacked draft PRs. | Merge reviewed changes after the backend migration path is ready; conduct a real COD order through fulfillment, counted cash, settlement, inventory issue, and support; witness purchase receipt, transfer variance, POS shift, and physical cash/stock reconciliation. |
+| Recovery and monitoring | Readiness checks and recovery runbooks exist; production backup/restore, rollback, alert delivery, and log-retention evidence is missing. | Run and record a backup/restore and rollback drill against a production-equivalent environment, alert simulations, ownership, and operating runbook approval. |
+| Final quality and authorization | Focused automated tests and preview builds pass for completed slices. The complete production journey and security review are not signed off. | Retain green full CI and browser/accessibility results for the final merged commit; verify navigation, inert controls, authorization and store isolation, dependency audit, and named release approval. |
+
+The detailed October assessment below is retained for audit. Its migration 032, OTP/Twilio, and pre-Google instructions are superseded by this current assessment and must not be used as the launch procedure.
+
+## Historical assessment — 2026-10-06
+
+Historical evidence and deployment instructions: [PRODUCTION_READINESS.md](../PRODUCTION_READINESS.md).
+The evidence below does not certify the current revision.
 Electronic-provider certification is outside the COD-only gate and is not required
 while electronic payments remain disabled. Loyalty MVP is allowed, but still requires
 its own lifecycle and reconciliation evidence.
