@@ -1,75 +1,36 @@
-# Pasalho Website Launch Checklist
+# Pasalho website launch checklist
 
-## Environment variables
+Status: **NOT READY** (2026-12-05). The public site is a browse-only preview. Website COD checkout stays closed until the [release gate](../implementation/RELEASE_GATE.md) has evidence and named approval. This checklist is for the Nepal/NPR, Google-sign-in, COD customer and cash POS pilot; it does not authorize electronic payments or refunds.
 
-- Backend: DATABASE_URL, JWT_SECRET, COOKIE_SECRET, CORS_ORIGIN, TRUST_PROXY_HOPS, REDIS_URL, session and OTP provider configuration.
-- Frontend: API origin/proxy configuration and public/base URLs.
-- Keep ENABLE_ADMIN_API, ENABLE_ELECTRONIC_PAYMENTS, and deferred return/refund flags disabled for the COD-only launch unless explicitly re-approved.
-- Use Asia/Kathmandu, Nepal country code NP, and NPR.
-- Replace every example/sandbox secret with environment-managed production or staging secrets.
+## Ownership and business records
 
-## Database migrations
+- [ ] Name the store, catalogue, delivery, policy, tax, security, and operations owners. Record a signer and reviewable evidence reference for each of the nine checkout approvals in the admin panel.
+- [ ] Verify the exact Birendranagar address, phone, directions, pickup arrangement, and seven-day hours with the operator. The operator reported these details are currently undefined.
+- [ ] Approve delivery wards, coverage, fees, and service rules; test an included and excluded address.
+- [ ] Approve each published SKU, pack, description, image, NPR price, and batch count against physical stock. Decide how undated and current-day expiry batches are handled.
+- [ ] Have the admin approve actual privacy, terms, returns, COD, and delivery text. Obtain a named Nepal tax/IRD review before publishing fiscal claims. A return-review ticket does not approve a refund.
 
-- Apply migrations 001-018, 020-050 in manifest order.
-- Review migration 050 before application; it backfills legacy COD lifecycle states and adds batch_inventory quantity >= 0.
-- Preflight batch_inventory for negative quantities and resolve/restore them before migration.
-- Run migration runner once, verify schema_migrations, and rerun for idempotency.
-- Use a transaction-capable staging database copy and a rollback-capable backup.
+## Database and backend
 
-## Backend deployment requirements
+- [ ] Identify the actual StoreSync production database and its runtime and migration roles through the provider's access controls. The connected pasalho-lite Neon projects have a different schema and cannot establish StoreSync migration state.
+- [ ] Take a durable, restorable backup and record its location, checksum, and recovery owner. Test a restore in a production-equivalent environment before a production migration.
+- [ ] Inspect public.schema_migrations against backend/src/database/migrations.json, including 053_pos_cash_tender and 054_web_checkout_release_approvals. Resolve checksum or schema drift with the database owner; do not mark migrations applied by hand.
+- [ ] Run the canonical one-shot migration job with MIGRATION_DATABASE_URL and the matching DATABASE_MIGRATION_ROLE. Rerun it to verify idempotency. Use a separate least-privilege runtime role and run npm run verify:database-role from the built backend.
+- [ ] Deploy a reviewed immutable backend build. Observe a new instance returning /api/health/ready HTTP 200 and no unresolved database, migration, or Redis warning. The 2026-12-04 Render rollout of 36aaebf failed readiness; the older live instance's 200 does not certify the new code.
+- [ ] Verify HTTPS, CORS, secure cookies, proxy trust, CSRF, secret management, rate limits, logs, and error monitoring without putting credentials or customer data in the evidence bundle.
 
-- Node 22.x; PostgreSQL; Redis; production database role with least privilege.
-- Run database role/security verification, build, unit tests, and migration verification.
-- Enable CORS only for approved frontend origins.
-- Enable secure cookies behind HTTPS and validate proxy trust.
-- Enforce CSRF for mutations and retain customer/staff session separation.
-- Keep COD-only payment behavior: PENDING payment then PAID only on confirmed delivered cash collection.
+## Customer and store journeys
 
-## Frontend deployment requirements
+- [ ] Verify production Google/Firebase domain configuration, real sign-in and sign-out, session refresh, cross-customer denial, and CSRF behavior. SMS/OTP is not the pilot identity path.
+- [ ] Verify the reviewed frontend and backend expose the same catalogue, price, stock, and checkout status. Run desktop/mobile navigation, accessibility, metadata, and product 404 checks against a preview with representative nonproduction catalogue data; the present Vercel previews have no backend catalogue connection.
+- [ ] Test one real low-value COD order from Google sign-in and cart through quote, stock reservation, staff fulfillment, counted cash, settlement, inventory issue, customer tracking, and support. Check cancellation and a denied cross-store action.
+- [ ] Witness purchase receiving, transfer variance, POS cash tender and shift close, and physical cash and stock reconciliation. Record the operator's signoff.
+- [ ] Prove backup/restore, application rollback, alert delivery, and log-retention drills with named owners. Retain the immutable release SHA, CI checks, browser results, and drill evidence.
 
-- Node 22.x and Next.js standalone build.
-- Verify API rewrites/proxies preserve x-csrf-token and cookies.
-- Verify catalog, search, cart persistence, checkout, order history, and tracking routes.
-- Verify there are no visible eSewa, Khalti, Fonepay, card, or returns UI paths.
-- Run desktop/mobile Playwright smoke tests.
+## Promotion decision
 
-## Authentication configuration
+- [ ] Confirm all nine admin checkout approvals have genuine evidence and named signers. Recheck the [release gate](../implementation/RELEASE_GATE.md) and record final business, security, operations, and tax authorization.
+- [ ] Open website checkout explicitly only after every gate passes. Verify /api/public/checkout-status becomes enabled: true, run a controlled production order, and monitor errors, stock, cash, and customer support during rollout.
+- [ ] Keep electronic payments and deferred refund features disabled until their own provider, policy, and reconciliation certification is complete.
 
-- Verify OTP SMS provider or explicitly keep development OTP disabled.
-- Verify customer session max age, cookie Secure/SameSite, CSRF cookie, logout, and session validation.
-- Verify staff MFA/MFA capability requirements for privileged administration.
-
-## Production configuration risks
-
-- Do not expose development OTP responses.
-- Do not enable electronic payment feature flags.
-- Do not enable deferred returns/refunds.
-- Validate store IDs, delivery zones, Nepal geography IDs, opening inventory, and NPR prices.
-- Confirm base/shipping fees and tax settings before launch.
-
-## Monitoring
-
-- API latency, 4xx/5xx rates, checkout failures, duplicate submissions, database pool saturation.
-- Redis availability and rate-limit failures.
-- OTP delivery failures and session/auth failures.
-- Negative inventory attempts, stock reservation expirations, cancellation releases, and delivery deductions.
-- Order lifecycle invalid-transition attempts and COD settlement discrepancies.
-
-## Rollback procedure
-
-1. Stop new deployments and route traffic to the last known-good backend/frontend.
-2. Preserve database and application logs before rollback.
-3. Restore the previous application images/workers.
-4. Do not reverse migration 050 while launch orders or normalized lifecycle data exist unless DBA-reviewed.
-5. Re-run migration/status and smoke checks.
-6. Confirm carts and received COD orders remain readable.
-
-## Outstanding blockers
-
-- [ ] Clean/staging database migration replay.
-- [ ] Real staging catalog and inventory data.
-- [ ] Real delivery zones and store fulfillment assignments.
-- [ ] OTP/SMS provider staging credentials.
-- [ ] Frontend Playwright registration-to-tracking run.
-- [ ] Operations and COD cash settlement staging run.
-- [ ] Monitoring/alert destinations configured.
+For migration sequence and recovery commands, use [deployment instructions](../implementation/DEPLOYMENT.md) and the [production recovery runbook](PRODUCTION_RECOVERY_RUNBOOK.md). Do not use the historical OTP and migration-050 instructions from older assessments as the current launch procedure.

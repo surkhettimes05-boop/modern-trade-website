@@ -21,7 +21,7 @@ The public site at `www.khaacho.com` remains a browse-only preview. The backend 
 
 The detailed October assessment below is retained for audit. Its migration 032, OTP/Twilio, and pre-Google instructions are superseded by this current assessment and must not be used as the launch procedure.
 
-The stacked readiness-diagnostics change will log a bounded, non-secret reason for a future 503. It does not establish whether the failed 2026-12-04 rollout lacked migration 053, lost Redis, or could not query the database; that must be verified through the actual production database and a new deployment.
+The stacked readiness-diagnostics change logs a bounded, non-secret reason for a future 503. Its draft PR #172 at commit 38c87a6 passed quality, Flutter, and both Vercel preview checks on 2026-12-05. Those checks do not establish whether the failed 2026-12-04 rollout lacked migration 053, lost Redis, or could not query the database; that must be verified through the actual production database and a new deployment.
 
 Further Render evidence narrows the investigation: the failed new instance logged a successful Redis connection, no query-error or Redis-health-failure warning in the sampled rollout, and used at most about 113 MB of its 537 MB memory limit. The older instance continued answering readiness 200 while the new instance answered 503. An unapplied migration 053 is the leading inference, not a verified diagnosis; inspect the actual `schema_migrations` ledger before applying or retrying anything.
 

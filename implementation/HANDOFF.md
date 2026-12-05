@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-05 - Readiness CI and launch checklist
+
+- Objective: Verify the stacked readiness-diagnostics change and make the operator launch steps match the current Google/COD pilot.
+- Evidence: Draft PR #172 at commit 38c87a6 passed quality, Flutter, and both Vercel preview checks. The failed Render rollout's actual dependency failure remains unverified because the production StoreSync migration ledger and database owner have not been identified.
+- Changes made: Replaced the stale OTP/migration-050 website checklist with the current 053/054 migration, Google identity, business-record, POS/COD, recovery, and approval sequence. The checklist retains the closed checkout decision.
+- Remaining blockers: Operator values and approved text are undefined, production migration/backup/restore and a successful new deploy are unproven, and physical order/cash/stock and browser release drills still need evidence. The dynamic product 404 HTML language defect remains open.
+
 ## 2026-12-04 - Public preview unverified store details
 
 - Objective: Avoid publishing store contact and location records the operator has not verified.
