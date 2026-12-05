@@ -2,7 +2,7 @@
 
 ## Current engineering slice — 2026-12-05 saved products
 
-The existing `customer_favorite_products` table now has customer-authenticated save, list, and remove routes. The product detail control saves and removes real account-owned products, and the account has a saved-products list that lets customers remove unavailable entries. The frontend mutation gate permits these routes only when website checkout is enabled; the public browse-only preview keeps them closed. A disposable PostgreSQL route test verifies ownership, draft rejection, idempotency, and removal. Customer sign-in and public checkout remain closed pending the release gate.
+The existing `customer_favorite_products` table now has customer-authenticated save, list, and remove routes. The product detail control saves and removes real account-owned products, and the account has a saved-products list that lets customers remove unavailable entries. The frontend mutation gate permits these routes only when website checkout is enabled; the public browse-only preview keeps them closed. A disposable PostgreSQL route test verifies ownership, draft rejection, idempotency, and removal; desktop and mobile Chromium journeys verify saving and removal across product and account pages. Customer sign-in and public checkout remain closed pending the release gate.
 
 ## Current engineering slice — 2026-12-04 concurrent checkout stock
 
