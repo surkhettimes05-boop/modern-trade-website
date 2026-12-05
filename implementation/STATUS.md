@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 live checkout readiness
+
+The effective website checkout status now rechecks the current store, hours, published product descriptions and NPR prices, at least one sellable item, delivery area, Google configuration, and launch signoffs whenever the admin switch is open. A subsequent loss of hours, all sellable stock, or delivery coverage makes the public status false and rejects new web orders. One sold-out SKU does not close the store; that SKU remains unavailable individually. The closed preview retains the short-circuit path. This is a runtime guard for the pilot; production data, migrations, physical counts, and named approvals are still missing.
+
 ## Current engineering slice — 2026-12-05 checkout launch signoffs
 
 The admin checkout panel now requires nine named, evidence-backed launch signoffs in addition to structural store, product, delivery, and Google checks. A global system administrator can record or revoke a signoff; every change is audited. The backend refuses to open checkout while any signoff is missing. Runtime order acceptance also checks active signoffs, and revoking one closes the stored switch so reapproval cannot silently reopen orders. Migration `054_web_checkout_release_approvals` is the new readiness floor for this branch. These records are human attestations, not proof that the underlying business facts are true. No production signoff has been recorded; the public checkout remains closed.

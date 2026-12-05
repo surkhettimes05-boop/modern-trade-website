@@ -11,10 +11,21 @@ import {
   releaseApprovalsComplete,
 } from "../webCheckoutReleaseApprovalService.js";
 
+const readyCounts = {
+  open_stores: 1,
+  stores_with_hours: 1,
+  published_products: 5,
+  priced_products: 5,
+  described_products: 5,
+  sellable_products: 5,
+  delivery_zones: 1,
+};
 const flagQuery = (enabled: boolean) =>
   (async (sql: string) => ({
     rows: sql.includes("web_checkout_release_approvals")
       ? releaseApprovalGates.map((gate) => ({ gate_key: gate.key }))
+      : sql.includes("WITH open_stores")
+        ? [readyCounts]
       : enabled
         ? [{ default_value: true }]
         : [],
@@ -52,6 +63,8 @@ describe("production website checkout", () => {
         ? releaseApprovalGates
             .slice(0, -1)
             .map((gate) => ({ gate_key: gate.key }))
+        : sql.includes("WITH open_stores")
+          ? [readyCounts]
         : [{ default_value: true }],
     })) as unknown as Parameters<typeof webCheckoutAcceptingOrders>[0];
     expect(
@@ -60,6 +73,21 @@ describe("production website checkout", () => {
         FIREBASE_PROJECT_ID: "pasalho-test",
       }),
     ).toBe(false);
+  });
+
+  it("closes an already-open switch when store hours, prices, or all stock cease to be ready", async () => {
+    const configured = { ...production, FIREBASE_PROJECT_ID: "pasalho-test" };
+    const withCounts = (counts: typeof readyCounts) => (async (sql: string) => ({
+      rows: sql.includes("web_checkout_release_approvals")
+        ? releaseApprovalGates.map((gate) => ({ gate_key: gate.key }))
+        : sql.includes("WITH open_stores") ? [counts] : [{ default_value: true }],
+    })) as unknown as Parameters<typeof webCheckoutAcceptingOrders>[0];
+    expect(await webCheckoutAcceptingOrders(withCounts(readyCounts), configured)).toBe(true);
+    expect(await webCheckoutAcceptingOrders(withCounts({ ...readyCounts, stores_with_hours: 0 }), configured)).toBe(false);
+    expect(await webCheckoutAcceptingOrders(withCounts({ ...readyCounts, sellable_products: 4 }), configured)).toBe(true);
+    expect(await webCheckoutAcceptingOrders(withCounts({ ...readyCounts, sellable_products: 0 }), configured)).toBe(false);
+    expect(await webCheckoutAcceptingOrders(withCounts({ ...readyCounts, priced_products: 4 }), configured)).toBe(false);
+    expect(await webCheckoutAcceptingOrders(withCounts({ ...readyCounts, delivery_zones: 0 }), configured)).toBe(false);
   });
 });
 
@@ -130,8 +158,10 @@ describe("website checkout release signoffs", () => {
       [staffId],
     );
     expect(await webCheckoutOpen()).toBe(true);
+    const runWithReadyStore = (async (sql: string, params?: unknown[]) =>
+      sql.includes("WITH open_stores") ? { rows: [readyCounts] } : query(sql, params)) as typeof query;
     expect(
-      await webCheckoutAcceptingOrders(query, {
+      await webCheckoutAcceptingOrders(runWithReadyStore, {
         NODE_ENV: "production",
         FIREBASE_PROJECT_ID: "pasalho-test",
       }),
@@ -145,7 +175,7 @@ describe("website checkout release signoffs", () => {
     expect(await releaseApprovalsComplete()).toBe(false);
     expect(await webCheckoutOpen()).toBe(false);
     expect(
-      await webCheckoutAcceptingOrders(query, {
+      await webCheckoutAcceptingOrders(runWithReadyStore, {
         NODE_ENV: "production",
         FIREBASE_PROJECT_ID: "pasalho-test",
       }),
@@ -172,6 +202,7 @@ describe("website checkout launch data", () => {
     open_stores: 1,
     stores_with_hours: 1,
     published_products: 5,
+    priced_products: 5,
     described_products: 5,
     sellable_products: 5,
     delivery_zones: 1,
@@ -229,6 +260,12 @@ describe("website checkout launch data", () => {
       if (!match) throw new Error(`Missing readiness count for ${key}`);
       return [Number(match[1]), Number(match[2])];
     };
+    const stockCount = (checks: Awaited<ReturnType<typeof webCheckoutReadiness>>) => {
+      const detail = checks.find((check) => check.key === "products")?.detail || "";
+      const match = detail.match(/; (\d+) in stock$/);
+      if (!match) throw new Error("Missing sellable stock count");
+      return Number(match[1]);
+    };
     const before = await webCheckoutReadiness();
     try {
       await query(
@@ -277,7 +314,44 @@ describe("website checkout launch data", () => {
         counts(before, "descriptions")[0] + 1,
         counts(before, "descriptions")[1] + 1,
       ]);
+      expect(counts(complete, "products")).toEqual([
+        counts(before, "products")[0],
+        counts(before, "products")[1] + 1,
+      ]);
+
+      await query(
+        `INSERT INTO product_prices (product_id, store_id, price, currency_code, active, valid_from)
+         VALUES ($1, $2, 125.50, 'NPR', TRUE, NOW() - INTERVAL '1 day')`,
+        [productId, storeId],
+      );
+      const priced = await webCheckoutReadiness();
+      expect(counts(priced, "products")).toEqual([
+        counts(before, "products")[0] + 1,
+        counts(before, "products")[1] + 1,
+      ]);
+      expect(stockCount(priced)).toBe(stockCount(before));
+
+      await query(
+        `INSERT INTO batch_inventory (store_id, product_id, batch_id, expiry_date, quantity,
+                                      unit_cost, total_cost, received_date)
+         VALUES ($1, $2, $3, CURRENT_DATE - 1, 5, 80, 400, CURRENT_DATE - 2)`,
+        [storeId, productId, `READY-${productId}`],
+      );
+      expect(stockCount(await webCheckoutReadiness())).toBe(stockCount(before));
+      await query(
+        "UPDATE batch_inventory SET expiry_date = CURRENT_DATE + 180 WHERE store_id = $1 AND product_id = $2",
+        [storeId, productId],
+      );
+      const inStock = await webCheckoutReadiness();
+      expect(stockCount(inStock)).toBe(stockCount(before) + 1);
+      await query(
+        "UPDATE batch_inventory SET quantity = 0, total_cost = 0 WHERE store_id = $1 AND product_id = $2",
+        [storeId, productId],
+      );
+      expect(stockCount(await webCheckoutReadiness())).toBe(stockCount(before));
     } finally {
+      await query("DELETE FROM batch_inventory WHERE product_id = $1", [productId]);
+      await query("DELETE FROM product_prices WHERE product_id = $1", [productId]);
       await query("DELETE FROM products WHERE id = $1", [productId]);
       await query("DELETE FROM stores WHERE id = $1", [storeId]);
     }

@@ -1,5 +1,5 @@
 import pg from "pg";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { execFileSync, spawn } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -18,7 +18,9 @@ export default async function globalSetup() {
   const initdb = postgresBinary("initdb");
   const pgIsReady = postgresBinary("pg_isready");
   const postgres = postgresBinary("postgres");
-  const dataPath = await mkdtemp(join(tmpdir(), "storesync-jest-postgres-"));
+  const tempRoot = process.env.STORESYNC_TEST_TEMP_DIR || tmpdir();
+  await mkdir(tempRoot, { recursive: true });
+  const dataPath = await mkdtemp(join(tempRoot, "storesync-jest-postgres-"));
   await writeFile(join(process.cwd(), ".test-postgres-data-path"), dataPath, "utf8");
   execFileSync(initdb, ["-D", dataPath, "-U", "postgres", "-A", "trust", "--no-locale", "--encoding=UTF8"], { timeout: 180_000 });
   let ready = false;

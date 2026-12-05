@@ -15,7 +15,6 @@ import {
 } from "../services/productCatalogAdminService.js";
 import {
   setWebCheckoutOpen,
-  webCheckoutAcceptingOrders,
   webCheckoutOpen,
   webCheckoutReadiness,
 } from "../services/webCheckoutControlService.js";
@@ -159,11 +158,10 @@ export async function adminRoutes(fastify: FastifyInstance) {
     }
   });
 
-  fastify.get("/checkout-control", async () => ({
-    enabled: await webCheckoutOpen(),
-    acceptingOrders: await webCheckoutAcceptingOrders(),
-    readiness: await webCheckoutReadiness(),
-  }));
+  fastify.get("/checkout-control", async () => {
+    const [enabled, readiness] = await Promise.all([webCheckoutOpen(), webCheckoutReadiness()]);
+    return { enabled, acceptingOrders: enabled && readiness.every((check) => check.ready), readiness };
+  });
 
   fastify.post("/checkout-control/approvals/:gateKey", async (request, reply) => {
     const user = actor(request);
