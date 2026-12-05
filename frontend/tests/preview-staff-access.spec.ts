@@ -85,6 +85,10 @@ test('the backend checkout state opens customer routes and mutations together', 
   expect(shouldBlockBrowseOnlyMutation('/api/auth/otp/request', 'POST', production, true)).toBe(true);
   expect(shouldBlockBrowseOnlyMutation('/api/auth/logout', 'POST', production, true)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/customer-pricing/web/prices', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/customer/favorites', 'POST', production, false)).toBe(true);
+  expect(shouldBlockBrowseOnlyMutation('/api/customer/favorites', 'POST', production, true)).toBe(false);
+  expect(shouldBlockBrowseOnlyMutation('/api/customer/favorites/123e4567-e89b-12d3-a456-426614174000', 'DELETE', production, false)).toBe(true);
+  expect(shouldBlockBrowseOnlyMutation('/api/customer/favorites/123e4567-e89b-12d3-a456-426614174000', 'DELETE', production, true)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/consent/withdraw', 'POST', production, true)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/addresses/123e4567-e89b-12d3-a456-426614174000', 'PUT', production, true)).toBe(false);
   expect(shouldBlockBrowseOnlyMutation('/api/other-mutation', 'POST', production, true)).toBe(true);
