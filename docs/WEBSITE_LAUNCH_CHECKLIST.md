@@ -23,6 +23,7 @@ Status: **NOT READY** (2026-12-05). The public site is a browse-only preview. We
 ## Customer and store journeys
 
 - [ ] Verify production Google/Firebase domain configuration, real sign-in and sign-out, session refresh, cross-customer denial, and CSRF behavior. SMS/OTP is not the pilot identity path.
+- [ ] Review native app ordering separately if it will launch: both `ENABLE_REAL_CUSTOMER_ORDERS` and `ENABLE_REAL_APP_ORDERS` must be true for production app COD. Confirm their actual values through Render's access controls and verify the real OTP provider and app order journey. Key-name inventory alone is not proof of values or approval.
 - [ ] Verify the reviewed frontend and backend expose the same catalogue, price, stock, and checkout status. Run desktop/mobile navigation, accessibility, metadata, and product 404 checks against a preview with representative nonproduction catalogue data; the present Vercel previews have no backend catalogue connection.
 - [ ] Test one real low-value COD order from Google sign-in and cart through quote, stock reservation, staff fulfillment, counted cash, settlement, inventory issue, customer tracking, and support. Check cancellation and a denied cross-store action.
 - [ ] Witness purchase receiving, transfer variance, POS cash tender and shift close, and physical cash and stock reconciliation. Record the operator's signoff.

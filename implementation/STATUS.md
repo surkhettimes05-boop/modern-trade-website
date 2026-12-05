@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 explicit app order flag
+
+The connected Render service lists `ENABLE_REAL_APP_ORDERS`, but the app COD route did not read it. Production native COD now requires both `ENABLE_REAL_CUSTOMER_ORDERS=true` and `ENABLE_REAL_APP_ORDERS=true`; either missing or false value closes the route. The SMS startup validation uses the same two-switch condition. Focused route and configuration tests, backend typecheck, and changed-file lint passed locally. Render exposes only variable names, so actual values and app launch approval remain unverified. Website checkout continues to use its separate admin gate.
+
 ## Current engineering slice — 2026-12-05 app checkout channel authentication
 
 The app COD endpoint used the same cookie-or-bearer customer session middleware as the website but had a separate production order switch. It now requires a bearer session before accepting an app checkout request, so a website cookie cannot use the app path to bypass the closed web switch. The Flutter client sends its securely stored session as a bearer token for this endpoint while keeping cookie and CSRF headers for its other mutations. Backend and Flutter tests cover both sides of the channel boundary. Production app ordering still requires its own external release review.

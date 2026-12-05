@@ -130,10 +130,12 @@ export function validateProductionIntegrations(
       "EMAIL_PROVIDER and EMAIL_PROVIDER_API_KEY must be configured together",
     );
   }
-  // The website can be published with checkout closed before an SMS account
-  // exists. The admin checkout switch and order route independently require a
-  // working provider, while customer OTP requests fail closed in otpService.
-  const customerOrdersEnabled = env.ENABLE_REAL_CUSTOMER_ORDERS === "true";
+  // Website Google sign-in does not require SMS. The app OTP order channel
+  // needs a real provider only when both production app switches are enabled;
+  // OTP requests themselves fail closed in otpService.
+  const customerOrdersEnabled =
+    env.ENABLE_REAL_CUSTOMER_ORDERS === "true" &&
+    env.ENABLE_REAL_APP_ORDERS === "true";
   if (env.SMS_PROVIDER === "demo") {
     throw new Error(
       "SMS_PROVIDER=demo is forbidden in production; configure a real OTP provider",

@@ -14,7 +14,7 @@ import { DeliveryZoneService } from "../services/deliveryZoneService.js";
 import { AddressService } from "../services/addressService.js";
 import { CartValidationService } from "../services/cartValidationService.js";
 import { MemberPricingQuoteError } from "../services/memberPricingQuoteService.js";
-import { realCustomerOrdersEnabled, webCustomerOrdersEnabled } from "../config/releaseFeatures.js";
+import { appCustomerOrdersEnabled, webCustomerOrdersEnabled } from "../config/releaseFeatures.js";
 import { webCheckoutAcceptingOrders } from "../services/webCheckoutControlService.js";
 
 const checkout = new CheckoutService();
@@ -251,7 +251,7 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
         code: "APP_BEARER_REQUIRED",
       });
     }
-    let ordersEnabled = channel === "APP" ? realCustomerOrdersEnabled() : true;
+    let ordersEnabled = channel === "APP" ? appCustomerOrdersEnabled() : true;
     if (channel === "WEB") {
       try {
         ordersEnabled = webCustomerOrdersEnabled(await webCheckoutAcceptingOrders());
