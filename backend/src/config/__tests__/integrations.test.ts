@@ -10,7 +10,8 @@ describe("integration health snapshot", () => {
     expect(() => validateProductionIntegrations({ NODE_ENV: "production" })).not.toThrow();
     expect(() => validateProductionIntegrations({ NODE_ENV: "production", SMS_PROVIDER: "unconfigured" })).not.toThrow();
     expect(webCheckoutSmsReady({ NODE_ENV: "production", SMS_PROVIDER: "unconfigured" })).toBe(false);
-    expect(() => validateProductionIntegrations({ NODE_ENV: "production", ENABLE_REAL_CUSTOMER_ORDERS: "true" })).toThrow("SMS_PROVIDER is required");
+    expect(() => validateProductionIntegrations({ NODE_ENV: "production", ENABLE_REAL_CUSTOMER_ORDERS: "true" })).not.toThrow();
+    expect(() => validateProductionIntegrations({ NODE_ENV: "production", ENABLE_REAL_CUSTOMER_ORDERS: "true", ENABLE_REAL_APP_ORDERS: "true" })).toThrow("SMS_PROVIDER is required");
   });
   it("reports configured notifications as enabled", () => {
     const snapshot = getIntegrationSnapshot({
@@ -60,7 +61,7 @@ describe("integration health snapshot", () => {
     };
     expect(webCheckoutSmsReady(incomplete)).toBe(false);
     expect(() => validateProductionIntegrations(incomplete)).not.toThrow();
-    expect(() => validateProductionIntegrations({ ...incomplete, ENABLE_REAL_CUSTOMER_ORDERS: "true" })).toThrow("TWILIO_VERIFY_SERVICE_SID is required");
+    expect(() => validateProductionIntegrations({ ...incomplete, ENABLE_REAL_CUSTOMER_ORDERS: "true", ENABLE_REAL_APP_ORDERS: "true" })).toThrow("TWILIO_VERIFY_SERVICE_SID is required");
   });
 
   it("rejects static demo OTP configuration in production", () => {

@@ -55,4 +55,30 @@ describe("app checkout channel", () => {
     expect(response.json().code).toBe("BAD_REQUEST");
     expect(response.json().validation).toBeDefined();
   });
+
+  it("keeps production app orders closed without the app release switch", async () => {
+    const previous = {
+      NODE_ENV: process.env.NODE_ENV,
+      ENABLE_REAL_CUSTOMER_ORDERS: process.env.ENABLE_REAL_CUSTOMER_ORDERS,
+      ENABLE_REAL_APP_ORDERS: process.env.ENABLE_REAL_APP_ORDERS,
+    };
+    try {
+      process.env.NODE_ENV = "production";
+      process.env.ENABLE_REAL_CUSTOMER_ORDERS = "true";
+      delete process.env.ENABLE_REAL_APP_ORDERS;
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/app/checkout/cod",
+        headers: { authorization: "Bearer test-session" },
+        payload: {},
+      });
+      expect(response.statusCode).toBe(503);
+      expect(response.json().code).toBe("CUSTOMER_ORDERS_DISABLED");
+    } finally {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
 });

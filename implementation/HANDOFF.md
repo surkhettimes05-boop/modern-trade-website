@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-05 - Explicit production app order switch
+
+- Finding: Render lists `ENABLE_REAL_APP_ORDERS`, but the app COD route checked only `ENABLE_REAL_CUSTOMER_ORDERS`.
+- Changes made: Require both settings for production app COD and align the SMS startup check. Document both as false in the production example. Website order gating is unchanged.
+- Tests run: Three focused suites passed (16 tests), plus backend typecheck and changed-file lint. Full CI and Render variable values remain unverified.
+- Remaining blockers: The app needs its own launch review; the website remains browse-only pending verified business records, policies, migration and restore proof, and real operations drills.
+
 ## 2026-12-05 - App checkout channel boundary
 
 - Finding: A website customer cookie was accepted by the separately flagged app COD route because the shared middleware accepts either cookies or bearer tokens.

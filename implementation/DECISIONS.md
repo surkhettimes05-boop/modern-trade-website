@@ -2,6 +2,14 @@
 
 Record decisions that materially affect implementation. Do not rewrite past entries; supersede them with a new entry.
 
+## ADR-011 - Production app orders require the app release flag
+
+- Date: 2026-12-05
+- Status: Accepted for the Nepal COD pilot
+- Context: The connected Render service lists both `ENABLE_REAL_CUSTOMER_ORDERS` and `ENABLE_REAL_APP_ORDERS`, but the app COD route used only the former. An operator could reasonably expect the app-specific setting to keep native orders closed.
+- Decision: Production app COD requires both settings to be exactly `true`. The production SMS configuration check follows the same pair. Nonproduction test behavior remains unchanged.
+- Consequences: Either false or missing setting closes app COD with `CUSTOMER_ORDERS_DISABLED`. The connector exposes key names, not values, so this change does not establish the current production setting or approve native orders. App launch still needs its own identity, business, and operations review.
+
 ## ADR-010 - App checkout requires bearer authentication
 
 - Date: 2026-12-05
