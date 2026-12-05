@@ -20,6 +20,7 @@ export const PRODUCTION_ROUTE_SECURITY: Readonly<Record<string, ProductionRouteB
   publicCampaignRoutes: "PUBLIC_READ_ONLY",
   authRoutes: "MIXED_EXPLICIT",
   shoppingCartRoutes: "CUSTOMER_SESSION",
+  customerFavoriteRoutes: "CUSTOMER_SESSION",
   checkoutRoutes: "CUSTOMER_SESSION",
   addressRoutes: "MIXED_EXPLICIT",
   customerSupportRoutes: "CUSTOMER_SESSION",
