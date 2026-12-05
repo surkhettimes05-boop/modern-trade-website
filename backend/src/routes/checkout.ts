@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   authenticateCustomer,
+  customerBearerToken,
   customerId,
 } from "../middleware/customerAuthentication.js";
 import { CheckoutService } from "../services/checkoutService.js";
@@ -243,6 +244,13 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
 
   const createCodCheckout = (channel: "WEB" | "APP") =>
     async (request: FastifyRequest, reply: FastifyReply) => {
+    // A website cookie must not reach the separately enabled app order path.
+    if (channel === "APP" && !customerBearerToken(request)) {
+      return reply.status(403).send({
+        error: "App checkout requires a bearer session",
+        code: "APP_BEARER_REQUIRED",
+      });
+    }
     let ordersEnabled = channel === "APP" ? realCustomerOrdersEnabled() : true;
     if (channel === "WEB") {
       try {

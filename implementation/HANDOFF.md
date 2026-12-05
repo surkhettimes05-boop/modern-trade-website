@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-05 - App checkout channel boundary
+
+- Finding: A website customer cookie was accepted by the separately flagged app COD route because the shared middleware accepts either cookies or bearer tokens.
+- Changes made: Require a bearer session on the app COD route, send the Flutter client's saved session as a bearer token for that request, and document the channel boundary in ADR-010. Website COD still uses the launch gate and CSRF-protected cookie flow.
+- Tests run: The focused route test and adjacent COD journey passed (3 tests); backend typecheck and changed-file lint passed. Flutter API client and checkout tests passed (10 tests), and Flutter analysis found no issues. Full CI remains pending.
+- Remaining blockers: The app's separate production order flag needs a release review. The website remains browse-only until verified store data, approved policies, production migration/restore, and operational drills are complete.
+
 ## 2026-12-05 - Nepal delivery-zone date boundary
 
 - Finding: Delivery quotes compared SQL `DATE` columns to a timestamp, excluding a zone during its stated expiry day. The service-area list and launch-readiness check used the database session date rather than Nepal's day.

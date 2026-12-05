@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 app checkout channel authentication
+
+The app COD endpoint used the same cookie-or-bearer customer session middleware as the website but had a separate production order switch. It now requires a bearer session before accepting an app checkout request, so a website cookie cannot use the app path to bypass the closed web switch. The Flutter client sends its securely stored session as a bearer token for this endpoint while keeping cookie and CSRF headers for its other mutations. Backend and Flutter tests cover both sides of the channel boundary. Production app ordering still requires its own external release review.
+
 ## Current engineering slice — 2026-12-05 Nepal delivery-zone calendar dates
 
 Delivery quotes formerly compared SQL `DATE` boundaries to `NOW()`, so a zone could expire at the start of its expiry day. Service-area listings and checkout readiness used the database session's `CURRENT_DATE`, which can differ from Nepal's date. All three now use an inclusive `Asia/Kathmandu` calendar date. A PostgreSQL regression puts the session in a different timezone and verifies the expiry day remains active while a future zone stays excluded. Focused tests, typecheck, and lint pass; full CI and real approved delivery coverage remain open.
