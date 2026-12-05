@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 catalogue SEO and browser checks
+
+The current public site was scanned with Playwright and axe on 12 routes at desktop and mobile widths: 22 of 24 checks passed. The two failures visited a withdrawn hard-coded product slug; its 404 document lacked an HTML language attribute. A published product discovered from the live sitemap passed both scans. The existing SEO suite also contained withdrawn category and product fixtures. The stacked browser changes now select published catalogue URLs, assert real 200 responses before accessibility checks, stop legacy product IDs redirecting to withdrawn products while the authoritative catalogue is available, link services and editorial policy in preview navigation, and keep unopened offers out of the browse-only sitemap and search index. The public deployment still needs the reviewed changes and a fresh browser scan. Closed `/account` and `/checkout` routes correctly return 307 to `/launch-info`; the browser test now checks the redirect before checking metadata on directly served private pages. The 404 document language issue remains a release accessibility finding.
+
 ## Current engineering slice — 2026-12-05 expired stock safety
 
 The public catalogue, customer cart validation, reservations, checkout readiness, POS catalogue and cash issue, COD delivery allocation, and member pricing cost inputs now exclude batches whose expiry date is before the current day in Kathmandu. An explicit store availability flag cannot make an item with zero sellable stock appear available. Store transfer dispatch also excludes expired stock from its unreserved quantity check. Automated PostgreSQL journeys cover public and cart availability, cash POS issue and rejection, and transfer reservations. This does not replace a physical stock count or a signed store policy for products whose expiry date is missing or falls on the current day.
