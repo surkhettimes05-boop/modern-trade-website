@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-05 legacy product 404 document
+
+The live public site's unknown legacy product URL returns HTTP 404 with a framework `<html id="__next_error__">` shell and no language attribute. The legacy `/products/[id]` page now uses a route handler: authoritative IDs retain a permanent 308 redirect to the canonical product slug, opening-product fallback IDs use a temporary 307 redirect only while the catalogue is unavailable, and missing IDs receive a small branded HTTP 404 HTML document with `lang="en-NP"`, noindex, a heading, and browse/home links. The seeded SEO journey now checks the missing legacy document. Next.js production build, frontend typecheck, and changed-file lint passed locally. Direct requests to the protected Vercel preview at commit `24bba8e` confirmed HTTP 404, `lang="en-NP"`, noindex, and the page content for an unknown legacy ID; a known opening ID reached the canonical product route through the fallback redirect. This does not fix the separate canonical `/product/[slug]` `notFound()` shell issue.
+
 ## Current engineering slice — 2026-12-05 migration verification and backup preflight
 
 The one-shot production migration job now requires an explicitly configured absolute backup directory, rejects an empty archive, and checks that `pg_restore --list` can read it before applying SQL. A new read-only `npm run verify:migrations` command compares the production ledger's complete ID/checksum set with the exact SQL files shipped in the backend image and fails on missing, changed, or unexpected entries. The runner and verifier share the same manifest loader. A disposable migrated PostgreSQL test verified all 57 current checksums through migration 054; focused safety and comparison tests, typecheck, and lint passed. This does not prove the production database's state, backup durability, or a successful restore. Checkout remains closed.

@@ -2,6 +2,14 @@
 
 Add the newest entry at the top.
 
+## 2026-12-05 - Legacy product 404 accessibility
+
+- Objective: Serve an accessible real 404 for missing legacy product IDs while preserving canonical redirects.
+- Finding: A fresh public request for an unknown legacy ID returned 404 with `<html id="__next_error__">` and no `lang` attribute. The earlier desktop/mobile axe failure used this legacy path.
+- Changes made: Replaced the legacy page's `notFound()` throw with a route response that redirects authoritative IDs with 308, uses a temporary 307 fallback while the catalogue is unavailable, and serves a branded `en-NP`, noindex HTML document for missing IDs. Added SEO assertions for status, language, and content.
+- Tests run: Next.js production build, frontend typecheck, changed-file lint, and diff check passed. The protected Vercel preview at `24bba8e` returned a direct HTTP 404 with `lang="en-NP"`, noindex, heading, and links for an unknown legacy ID; an opening ID reached the canonical route through the fallback redirect.
+- Remaining blockers: The canonical `/product/[slug]` 404 shell still needs an upstream or safe application fix; the full release browser gate requires representative approved catalogue data and all production/business evidence.
+
 ## 2026-12-05 - Migration ledger and backup preflight
 
 - Objective: Give the operator a read-only post-migration proof and prevent an unconfigured or unreadable local archive from preceding production SQL changes.
