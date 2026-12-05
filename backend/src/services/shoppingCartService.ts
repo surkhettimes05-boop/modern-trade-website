@@ -133,6 +133,7 @@ export class ShoppingCartService {
                   SELECT SUM(quantity)::int
                     FROM batch_inventory
                    WHERE product_id = $1 AND store_id = $2
+                     AND (expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
                 ), 0)
                 -
                 COALESCE((
@@ -306,7 +307,8 @@ export class ShoppingCartService {
   }): Promise<CartItem> {
     const product = await query(
       `SELECT COALESCE(store_price.price, organization_price.price) AS price,
-              COALESCE(spa.availability_status, CASE WHEN EXISTS (SELECT 1 FROM batch_inventory bi WHERE bi.product_id = p.id AND bi.store_id = sc.store_id AND bi.quantity > 0) THEN 'AVAILABLE' ELSE 'OUT_OF_STOCK' END) AS availability_status
+              CASE WHEN EXISTS (SELECT 1 FROM batch_inventory bi WHERE bi.product_id = p.id AND bi.store_id = sc.store_id AND bi.quantity > 0 AND (bi.expiry_date IS NULL OR bi.expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date))
+                   THEN COALESCE(spa.availability_status, 'AVAILABLE') ELSE 'OUT_OF_STOCK' END AS availability_status
        FROM shopping_carts sc
        JOIN products p ON p.id = $2 AND p.status = 'PUBLISHED'
        LEFT JOIN LATERAL (SELECT price FROM product_prices WHERE product_id = p.id AND store_id = sc.store_id AND active = TRUE AND valid_from <= NOW() AND (valid_to IS NULL OR valid_to > NOW()) ORDER BY valid_from DESC LIMIT 1) store_price ON TRUE
