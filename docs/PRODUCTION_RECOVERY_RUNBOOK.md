@@ -24,6 +24,6 @@ Use `node dist/database/deployMigrate.js`. It creates a PostgreSQL custom-format
 
 ## Monitoring and alerts
 
-Probe `/api/health/live` for liveness and `/api/health/ready` for database/migration/Redis readiness. Alert on readiness failure, restart loops, migration/backup failure, authorization denial spikes, checkout error rate, outbox age, queue retry exhaustion and webhook signature failures. `/api/health/integrations` reports state without secrets.
+Probe `/api/health/live` for liveness and `/api/health/ready` for database/migration/Redis readiness. Alert on readiness failure, restart loops, migration/backup failure, authorization denial spikes, checkout error rate, outbox age, queue retry exhaustion and webhook signature failures. `/api/health/integrations` reports state without secrets outside production and returns 404 in production.
 
-Structured errors include request IDs. Logs must not contain authorization headers, cookies, credentials, phone numbers, email addresses or customer/address fields. The integrations endpoint returns 404 in production.
+Structured errors include request IDs. Logs must not contain authorization headers, cookies, credentials, phone numbers, email addresses or customer/address fields.
