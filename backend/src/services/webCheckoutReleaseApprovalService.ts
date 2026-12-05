@@ -34,7 +34,16 @@ export const releaseApprovalGates = [
   },
 ] as const;
 
-export type ReleaseApprovalKey = (typeof releaseApprovalGates)[number]["key"];
+export const appIdentityApprovalGate = {
+  key: "app_identity",
+  label: "Real app OTP sign-in and customer isolation",
+} as const;
+export const allReleaseApprovalGates = [
+  ...releaseApprovalGates,
+  appIdentityApprovalGate,
+] as const;
+export type ReleaseApprovalKey = (typeof allReleaseApprovalGates)[number]["key"];
+type ApprovalGate = { key: ReleaseApprovalKey; label: string };
 type QueryFunction = typeof query;
 
 type ApprovalRow = {
@@ -47,6 +56,7 @@ type ApprovalRow = {
 
 export async function releaseApprovalChecks(
   run: QueryFunction = query,
+  gates: readonly ApprovalGate[] = releaseApprovalGates,
 ): Promise<CheckoutReadinessCheck[]> {
   const result = await run(
     `SELECT gate_key, signer_name, evidence_reference, approved_at, revoked_at
@@ -55,7 +65,7 @@ export async function releaseApprovalChecks(
   const byKey = new Map<string, ApprovalRow>(
     result.rows.map((row: ApprovalRow) => [row.gate_key, row]),
   );
-  return releaseApprovalGates.map((gate) => {
+  return gates.map((gate) => {
     const approval = byKey.get(gate.key);
     const ready = Boolean(approval && !approval.revoked_at);
     return {
@@ -130,7 +140,7 @@ export async function changeReleaseApproval(
       );
     }
     if (changed.rowCount) {
-      if (input.revoke) {
+      if (input.revoke && input.gateKey !== appIdentityApprovalGate.key) {
         const checkout = await client.query(
           `UPDATE feature_flags
               SET default_value = FALSE, updated_by = $1, updated_at = NOW()

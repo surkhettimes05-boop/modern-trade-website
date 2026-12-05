@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-05 - Native COD release evidence gate
+
+- Finding: Even with separate app flags and bearer sessions, the production app route skipped the business and operations signoffs required for website checkout.
+- Changes made: Add app runtime readiness based on shared structural and human gates, real SMS configuration, and an app-specific identity signoff; show it in the admin panel. Migration 055 adds the app approval key without changing the website's nine-gate requirement. Native COD fails closed on readiness errors.
+- Tests run: Five focused backend suites passed (26 tests), plus backend/frontend typechecks and changed-file lint. Full CI and production app identity/order drills remain open.
+- Remaining blockers: Apply and verify migration 055 after the canonical backup/restore procedure, record genuine signoffs and operator data, verify app OTP and cash journeys, then review app launch separately. Website checkout stays closed.
+
 ## 2026-12-05 - Explicit production app order switch
 
 - Finding: Render lists `ENABLE_REAL_APP_ORDERS`, but the app COD route checked only `ENABLE_REAL_CUSTOMER_ORDERS`.

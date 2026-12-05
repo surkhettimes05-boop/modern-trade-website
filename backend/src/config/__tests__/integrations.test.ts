@@ -3,6 +3,7 @@ import {
   getIntegrationSnapshot,
   validateProductionIntegrations,
   webCheckoutSmsReady,
+  appCheckoutSmsReady,
 } from "../integrations.js";
 
 describe("integration health snapshot", () => {
@@ -62,6 +63,11 @@ describe("integration health snapshot", () => {
     expect(webCheckoutSmsReady(incomplete)).toBe(false);
     expect(() => validateProductionIntegrations(incomplete)).not.toThrow();
     expect(() => validateProductionIntegrations({ ...incomplete, ENABLE_REAL_CUSTOMER_ORDERS: "true", ENABLE_REAL_APP_ORDERS: "true" })).toThrow("TWILIO_VERIFY_SERVICE_SID is required");
+  });
+  it("accepts only configured real SMS providers for production app ordering", () => {
+    expect(appCheckoutSmsReady({ NODE_ENV: "production", SMS_PROVIDER: "demo" })).toBe(false);
+    expect(appCheckoutSmsReady({ NODE_ENV: "production", SMS_PROVIDER: "twilio", TWILIO_ACCOUNT_SID: "sid", TWILIO_AUTH_TOKEN: "token", TWILIO_FROM_NUMBER: "+9779800000000" })).toBe(true);
+    expect(appCheckoutSmsReady({ NODE_ENV: "production", SMS_PROVIDER: "twilio_verify", TWILIO_ACCOUNT_SID: "sid", TWILIO_AUTH_TOKEN: "token", TWILIO_VERIFY_SERVICE_SID: "verify" })).toBe(true);
   });
 
   it("rejects static demo OTP configuration in production", () => {

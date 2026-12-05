@@ -95,4 +95,79 @@ describe("admin checkout release approvals", () => {
       ]),
     );
   });
+
+  it("records native identity evidence separately from website signoffs", async () => {
+    const previousFlag = await query(
+      "SELECT default_value FROM feature_flags WHERE flag_key='web_checkout_open'",
+    );
+    await query(
+      `INSERT INTO feature_flags(flag_key,flag_name,description,flag_type,default_value,is_active,created_by,updated_by)
+       VALUES ('web_checkout_open','Website checkout','Test release switch','DEPLOYMENT',TRUE,TRUE,$1,$1)
+       ON CONFLICT (flag_key) DO UPDATE SET default_value=TRUE, is_active=TRUE`,
+      [staffId],
+    );
+    try {
+      const saved = await app.inject({
+        method: "POST",
+        url: "/api/admin/checkout-control/approvals/app_identity",
+        payload: {
+          signer_name: "App identity reviewer",
+          evidence_reference: "review/app-otp-identity",
+        },
+      });
+      expect(saved.statusCode).toBe(200);
+      const status = await app.inject({
+        method: "GET",
+        url: "/api/admin/checkout-control",
+      });
+      expect(status.statusCode).toBe(200);
+      expect(status.json().appReadiness).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            key: "approval:app_identity",
+            ready: true,
+          }),
+        ]),
+      );
+      expect(
+        status
+          .json()
+          .readiness.some(
+            (check: { key: string }) => check.key === "approval:app_identity",
+          ),
+      ).toBe(false);
+      const revoked = await app.inject({
+        method: "DELETE",
+        url: "/api/admin/checkout-control/approvals/app_identity",
+      });
+      expect(revoked.statusCode).toBe(200);
+      const after = await app.inject({
+        method: "GET",
+        url: "/api/admin/checkout-control",
+      });
+      expect(after.json().appReadiness).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            key: "approval:app_identity",
+            ready: false,
+          }),
+        ]),
+      );
+      const stillOpen = await query(
+        "SELECT default_value FROM feature_flags WHERE flag_key='web_checkout_open'",
+      );
+      expect(stillOpen.rows[0].default_value).toBe(true);
+    } finally {
+      if (previousFlag.rowCount) {
+        await query(
+          "UPDATE feature_flags SET default_value=$1 WHERE flag_key='web_checkout_open'",
+          [previousFlag.rows[0].default_value],
+        );
+      } else {
+        await query(
+          "DELETE FROM feature_flags WHERE flag_key='web_checkout_open'",
+        );
+      }
+    }
+  });
 });

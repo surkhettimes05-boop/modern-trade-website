@@ -2,6 +2,14 @@
 
 Record decisions that materially affect implementation. Do not rewrite past entries; supersede them with a new entry.
 
+## ADR-012 - Native COD requires shared release evidence and app identity review
+
+- Date: 2026-12-05
+- Status: Accepted for the Nepal COD pilot
+- Context: The app COD path could accept orders whenever its two production settings were true, without checking the store, catalogue, delivery, policy, tax, cash, recovery, or security signoffs used by the website.
+- Decision: Recheck the shared structural and human release gates on each production app COD request. Substitute a configured real SMS provider and a separately signed app OTP/customer-isolation gate for the website's Google-specific checks. Keep app identity signoff outside the website's nine-gate decision; migration 055 permits this additional key.
+- Consequences: Missing or revoked shared evidence, app identity signoff, real OTP configuration, or either app setting rejects native orders with HTTP 503. Revoking app identity does not close the website switch; revoking shared evidence still closes website checkout and the app runtime gate. The evidence records require actual operator review, not fabricated values.
+
 ## ADR-011 - Production app orders require the app release flag
 
 - Date: 2026-12-05
