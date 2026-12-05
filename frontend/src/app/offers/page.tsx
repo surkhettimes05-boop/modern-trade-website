@@ -7,8 +7,9 @@ import { getCatalog } from '@/lib/serverCatalog';
 import { isBrowseOnly } from '@/lib/publicLaunch';
 import { getWebCheckoutEnabled } from '@/lib/webCheckoutStatus';
 
-export function generateMetadata(): Metadata {
-  return buildMetadata({ title: 'Current offers', description: 'See published Pasalho campaigns for Birendranagar, Surkhet, with applicable dates and terms.', path: '/offers' });
+export async function generateMetadata(): Promise<Metadata> {
+  const offersVisible = !isBrowseOnly() || await getWebCheckoutEnabled();
+  return buildMetadata({ title: 'Current offers', description: 'See published Pasalho campaigns for Birendranagar, Surkhet, with applicable dates and terms.', path: '/offers', noIndex: !offersVisible });
 }
 
 export default async function OffersPage() {
