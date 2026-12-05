@@ -15,9 +15,11 @@ import {
 } from "../services/productCatalogAdminService.js";
 import {
   setWebCheckoutOpen,
+  webCheckoutAcceptingOrders,
   webCheckoutOpen,
   webCheckoutReadiness,
 } from "../services/webCheckoutControlService.js";
+import { changeReleaseApproval, releaseApprovalGates, type ReleaseApprovalKey } from "../services/webCheckoutReleaseApprovalService.js";
 
 type AdminActor = {
   id: string;
@@ -94,6 +96,7 @@ const storeHoursSchema = z.object({
   saturday: z.string().trim().min(1).max(100),
   sunday: z.string().trim().min(1).max(100),
 }).strict();
+const releaseGateKeySchema = z.enum(releaseApprovalGates.map((gate) => gate.key) as [ReleaseApprovalKey, ...ReleaseApprovalKey[]]);
 
 export async function adminRoutes(fastify: FastifyInstance) {
   // Use centralized authentication middleware
@@ -158,8 +161,37 @@ export async function adminRoutes(fastify: FastifyInstance) {
 
   fastify.get("/checkout-control", async () => ({
     enabled: await webCheckoutOpen(),
+    acceptingOrders: await webCheckoutAcceptingOrders(),
     readiness: await webCheckoutReadiness(),
   }));
+
+  fastify.post("/checkout-control/approvals/:gateKey", async (request, reply) => {
+    const user = actor(request);
+    if (!isPrivileged(user) || user.scopeType !== "GLOBAL")
+      return reply.status(403).send({ error: "Global system administrator required" });
+    const gateKey = releaseGateKeySchema.parse((request.params as { gateKey: string }).gateKey);
+    const body = z.object({
+      signer_name: z.string().trim().min(3).max(120),
+      evidence_reference: z.string().trim().min(8).max(500),
+    }).strict().parse(request.body);
+    await changeReleaseApproval({ gateKey, signerName: body.signer_name,
+      evidenceReference: body.evidence_reference, revoke: false, id: user.id,
+      roleKey: user.roleKey, capabilities: user.capabilities, ipAddress: request.ip,
+      userAgent: request.headers["user-agent"], correlationId: request.id });
+    return { readiness: await webCheckoutReadiness() };
+  });
+
+  fastify.delete("/checkout-control/approvals/:gateKey", async (request, reply) => {
+    const user = actor(request);
+    if (!isPrivileged(user) || user.scopeType !== "GLOBAL")
+      return reply.status(403).send({ error: "Global system administrator required" });
+    const gateKey = releaseGateKeySchema.parse((request.params as { gateKey: string }).gateKey);
+    const changed = await changeReleaseApproval({ gateKey, revoke: true, id: user.id,
+      roleKey: user.roleKey, capabilities: user.capabilities, ipAddress: request.ip,
+      userAgent: request.headers["user-agent"], correlationId: request.id });
+    if (!changed) return reply.status(404).send({ error: "Active signoff not found" });
+    return { readiness: await webCheckoutReadiness() };
+  });
 
   fastify.patch("/checkout-control", async (request, reply) => {
     const user = actor(request);
@@ -182,7 +214,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
       userAgent: request.headers["user-agent"],
       correlationId: request.id,
     });
-    if (result.enabled !== body.enabled) {
+    if (body.enabled && !result.acceptingOrders) {
       return reply.status(409).send({
         error: "Checkout prerequisites are incomplete",
         ...result,
