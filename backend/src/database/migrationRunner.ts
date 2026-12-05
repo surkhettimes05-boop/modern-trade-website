@@ -3,6 +3,50 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import pg from "pg";
 
+export type CanonicalMigration = {
+  id: string;
+  sql: string;
+  checksum: string;
+};
+
+export async function loadCanonicalMigrations(): Promise<CanonicalMigration[]> {
+  const sourceManifest = resolve(process.cwd(), "src/database/migrations.json");
+  const builtManifest = resolve(process.cwd(), "dist/database/migrations.json");
+  let manifestPath = sourceManifest;
+  let manifestText: string;
+  try {
+    manifestText = await readFile(sourceManifest, "utf8");
+  } catch {
+    manifestPath = builtManifest;
+    manifestText = await readFile(builtManifest, "utf8");
+  }
+  const entries = JSON.parse(manifestText) as Array<[string, string]>;
+  if (!Array.isArray(entries) || entries.some((entry) =>
+    !Array.isArray(entry) || entry.length !== 2 ||
+    typeof entry[0] !== "string" || typeof entry[1] !== "string"
+  )) {
+    throw new Error("Migration manifest is invalid");
+  }
+  const migrations: CanonicalMigration[] = [];
+  for (const [id, relativePath] of entries) {
+    const sqlPath = relativePath.startsWith("../database/")
+      ? resolve(process.cwd(), "..", "database", relativePath.slice("../database/".length))
+      : relativePath.startsWith("src/database/") && manifestPath === builtManifest
+        ? resolve(process.cwd(), "dist/database", relativePath.slice("src/database/".length))
+        : resolve(process.cwd(), relativePath);
+    const sql = await readFile(sqlPath, "utf8");
+    migrations.push({
+      id,
+      sql,
+      checksum: crypto.createHash("sha256").update(sql).digest("hex"),
+    });
+  }
+  if (new Set(migrations.map(({ id }) => id)).size !== migrations.length) {
+    throw new Error("Migration manifest contains duplicate IDs");
+  }
+  return migrations;
+}
+
 export const LATEST_MIGRATION_ID =
   "054_web_checkout_release_approvals";
 
@@ -33,23 +77,7 @@ export function legacyBaselineMigrations(
 export async function runMigrations(
   connectionString: string,
 ): Promise<string[]> {
-  const candidates = [
-    resolve(process.cwd(), "src/database/migrations.json"),
-    resolve(process.cwd(), "dist/database/migrations.json"),
-  ];
-  let manifestPath = candidates[0];
-  for (const candidate of candidates) {
-    try {
-      await readFile(candidate, "utf8");
-      manifestPath = candidate;
-      break;
-    } catch {
-      /* try next layout */
-    }
-  }
-  const canonicalMigrations = JSON.parse(
-    await readFile(manifestPath, "utf8"),
-  ) as Array<[string, string]>;
+  const canonicalMigrations = await loadCanonicalMigrations();
   const client = new pg.Client({
     connectionString,
     ssl:
@@ -91,26 +119,9 @@ export async function runMigrations(
       // This project was initialized before schema_migrations existed. The
       // schema marker proves the numbered baseline is already present, so
       // record checksums and continue with any future migrations.
-      for (const [id, relativePath] of legacyBaselineMigrations(
-        canonicalMigrations,
+      for (const { id, checksum } of canonicalMigrations.filter((migration) =>
+        LEGACY_BASELINE_MIGRATION_IDS.has(migration.id)
       )) {
-        const sqlPath = relativePath.startsWith("../database/")
-          ? resolve(
-              process.cwd(),
-              "..",
-              "database",
-              relativePath.replace("../database/", ""),
-            )
-          : relativePath.startsWith("src/database/") &&
-              manifestPath.includes(`${resolve(process.cwd(), "dist")}`)
-            ? resolve(
-                process.cwd(),
-                "dist/database",
-                relativePath.replace("src/database/", ""),
-              )
-            : resolve(process.cwd(), relativePath);
-        const sql = await readFile(sqlPath, "utf8");
-        const checksum = crypto.createHash("sha256").update(sql).digest("hex");
         await client.query(
           "INSERT INTO schema_migrations (migration_id, checksum) VALUES ($1, $2)",
           [id, checksum],
@@ -118,24 +129,7 @@ export async function runMigrations(
         applied.push(id);
       }
     }
-    for (const [id, relativePath] of canonicalMigrations) {
-      const sqlPath = relativePath.startsWith("../database/")
-        ? resolve(
-            process.cwd(),
-            "..",
-            "database",
-            relativePath.replace("../database/", ""),
-          )
-        : relativePath.startsWith("src/database/") &&
-            manifestPath.includes(`${resolve(process.cwd(), "dist")}`)
-          ? resolve(
-              process.cwd(),
-              "dist/database",
-              relativePath.replace("src/database/", ""),
-            )
-          : resolve(process.cwd(), relativePath);
-      const sql = await readFile(sqlPath, "utf8");
-      const checksum = crypto.createHash("sha256").update(sql).digest("hex");
+    for (const { id, sql, checksum } of canonicalMigrations) {
       const prior = await client.query(
         "SELECT checksum FROM schema_migrations WHERE migration_id = $1",
         [id],
