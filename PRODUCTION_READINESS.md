@@ -1,9 +1,11 @@
-# Nepal COD release review — 2026-10-06
+# Historical Nepal COD release review — 2026-10-06
 
-**Decision: NOT READY for live orders until the verification gates below pass.**
-This report supersedes historical blocker lists; old PASS entries are not evidence
-for this revision. Scope: NP / NPR / Asia/Kathmandu / IRD configuration, customer
-COD and staff CASH only. IRD configuration does not certify fiscal compliance.
+> This document is archived evidence. Its migration 032, OTP/Twilio, and deployment instructions predate the current Google-only website flow and migration 053. Do not use them to release the current site. The active decision and closure gates are in [implementation/RELEASE_GATE.md](implementation/RELEASE_GATE.md), with engineering progress in [implementation/STATUS.md](implementation/STATUS.md).
+
+**Historical decision: NOT READY.** The verification gates below describe the
+October revision. Old PASS entries are not evidence for the current revision.
+Scope: NP / NPR / Asia/Kathmandu / IRD configuration, customer COD and staff
+CASH only. IRD configuration does not certify fiscal compliance.
 
 ## Changes and why
 
