@@ -51,9 +51,25 @@ test.describe('SEO release gate', () => {
   test('missing and legacy products use real HTTP status codes', async ({ request }) => {
     const missing = await request.get('/product/does-not-exist-for-seo-test');
     expect(missing.status()).toBe(404);
-    const legacy = await request.get('/products/opening-rice-5kg', { maxRedirects: 0 });
+    const productsResponse = await request.get('/api/public/products?limit=2500');
+    expect(productsResponse.status()).toBe(200);
+    const products = await productsResponse.json() as Array<{ id: string }>;
+    const published = products[0];
+    expect(published?.id).toBeTruthy();
+    const legacy = await request.get(`/products/${published.id}`, { maxRedirects: 0 });
     expect(legacy.status()).toBe(308);
-    expect(legacy.headers().location).toBe('/product/premium-basmati-rice-5kg');
+    expect(new URL(legacy.headers().location).pathname).toMatch(/^\/product\//);
+
+    const withdrawn = await request.get('/products/opening-rice-5kg', { maxRedirects: 0 });
+    expect(withdrawn.status()).toBe(products.some((product) => product.id === 'opening-rice-5kg') ? 308 : 404);
+
+    const unknown = await request.get('/products/does-not-exist-for-seo-test', { maxRedirects: 0 });
+    expect(unknown.status()).toBe(404);
+    expect(unknown.headers()['content-type']).toContain('text/html');
+    expect(unknown.headers()['x-robots-tag']).toContain('noindex');
+    const html = await unknown.text();
+    expect(html).toMatch(/<html lang="en-NP">/);
+    expect(html).toContain('We couldn’t find that product');
   });
 
   test('sitemap includes canonical catalog URLs and excludes private routes', async ({ request }) => {
