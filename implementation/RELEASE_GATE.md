@@ -29,6 +29,8 @@ The next stacked change requires the shared store, catalogue, delivery, policy, 
 
 A stacked admin catalog change now requires global scope for shared products, imports, and categories; it keeps store-specific price edits within the assigned store and limits product-detail stock to authorized stores. Its focused two-store regression is local evidence only until the final CI and deployment checks pass.
 
+Public frontend hotfix #185 removed unopened offers from the sitemap, marked `/offers` noindex while checkout is closed, and linked services and editorial policy from the preview homepage footer. The 2026-12-06 production desktop SEO suite passed all 15 checks, including sitemap reachability within three clicks. The public checkout-status API still returns `enabled: false`, and Render shows no new backend deploy. This frontend result does not verify production catalogue truth, the newer backend, or the missing business signoffs.
+
 The detailed October assessment below is retained for audit. Its migration 032, OTP/Twilio, and pre-Google instructions are superseded by this current assessment and must not be used as the launch procedure.
 
 The stacked readiness-diagnostics change logs a bounded, non-secret reason for a future 503. Its draft PR #172 at commit 38c87a6 passed quality, Flutter, and both Vercel preview checks on 2026-12-05. Those checks do not establish whether the failed 2026-12-04 rollout lacked migration 053, lost Redis, or could not query the database; that must be verified through the actual production database and a new deployment.
