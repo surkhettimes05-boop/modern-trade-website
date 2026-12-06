@@ -111,7 +111,7 @@ test.describe('SEO release gate', () => {
     const legacy = await request.get(`/products/${published.id}`, { maxRedirects: 0 });
     expect(legacy.status()).toBe(308);
     const paths = await sitemapPaths(request);
-    expect(paths).toContain(legacy.headers().location);
+    expect(paths).toContain(new URL(legacy.headers().location).pathname);
     expect((await request.get(legacy.headers().location)).status()).toBe(200);
     const withdrawn = await request.get('/products/opening-rice-5kg', { maxRedirects: 0 });
     expect(withdrawn.status()).toBe(404);
