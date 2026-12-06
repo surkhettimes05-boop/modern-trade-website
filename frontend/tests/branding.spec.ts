@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 test('Founding 1000 invitation opens one second after homepage mount', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-desktop', 'The timer is shared across layouts');
   test.skip(process.env.PASALHO_BROWSE_ONLY !== 'true', 'The invitation appears only in pre-launch mode');
+  test.skip(process.env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED !== 'true', 'The signup is closed until privacy approval');
   await page.clock.install();
   await page.clock.pauseAt(new Date());
   await page.goto('/');
@@ -35,20 +36,25 @@ test('PASALHO branding assets render on desktop and mobile', async ({ page, requ
   }
   mkdirSync('artifacts', { recursive: true });
   const invitation = page.getByRole('dialog', { name: 'Be One of Our First 1,000 Members' });
-  await expect(invitation).toBeVisible({ timeout: 4000 });
-  await expect(invitation.locator('.brand-logo-symbol')).toBeVisible();
-  await expect(invitation.getByRole('link', { name: 'Join Founding 1000 — FREE' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
-  await expect(invitation.getByRole('link', { name: 'Join Founding 1000 — FREE' })).toHaveCSS('color', 'rgb(255, 255, 255)');
-  if (testInfo.project.name.startsWith('chromium-')) await page.screenshot({ path: `artifacts/branding-invitation-${testInfo.project.name}.png` });
-  await page.keyboard.press('Escape');
-  await expect(invitation).toHaveCount(0);
-  await page.reload();
-  await expect(invitation).toBeVisible({ timeout: 4000 });
-  await invitation.getByRole('button', { name: 'Maybe later' }).click();
-  await page.goto('/shop');
-  await page.goto('/');
-  await expect(invitation).toBeVisible({ timeout: 4000 });
-  await invitation.getByRole('button', { name: 'Maybe later' }).click();
+  if (process.env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED === 'true') {
+    await expect(invitation).toBeVisible({ timeout: 4000 });
+    await expect(invitation.locator('.brand-logo-symbol')).toBeVisible();
+    await expect(invitation.getByRole('link', { name: 'Join Founding 1000 — FREE' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    await expect(invitation.getByRole('link', { name: 'Join Founding 1000 — FREE' })).toHaveCSS('color', 'rgb(255, 255, 255)');
+    if (testInfo.project.name.startsWith('chromium-')) await page.screenshot({ path: `artifacts/branding-invitation-${testInfo.project.name}.png` });
+    await page.keyboard.press('Escape');
+    await expect(invitation).toHaveCount(0);
+    await page.reload();
+    await expect(invitation).toBeVisible({ timeout: 4000 });
+    await invitation.getByRole('button', { name: 'Maybe later' }).click();
+    await page.goto('/shop');
+    await page.goto('/');
+    await expect(invitation).toBeVisible({ timeout: 4000 });
+    await invitation.getByRole('button', { name: 'Maybe later' }).click();
+  } else {
+    await page.waitForTimeout(1500);
+    await expect(invitation).toHaveCount(0);
+  }
   const viewport = page.viewportSize();
   if (viewport && viewport.width < 800) {
     await page.getByRole('button', { name: 'Menu' }).click();
