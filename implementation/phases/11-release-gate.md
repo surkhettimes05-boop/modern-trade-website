@@ -4,6 +4,8 @@
 
 Complete as a release assessment. The gate is intentionally **NOT READY** because the evidence does not support production promotion yet. All blockers and required approval evidence are recorded in [RELEASE_GATE.md](../RELEASE_GATE.md).
 
+The 2026-12-05 assessment confirms the public site is browse-only, the latest backend deploy failed readiness, and the production database migration through 053 is unverified. Store, catalogue, delivery, policy, physical reconciliation, recovery, and named approval records are outstanding. The October migration 032 and SMS/OTP records are historical; Google sign-in is the current website identity flow.
+
 ## Functional
 
 - [ ] No primary navigation link returns 404.
@@ -47,7 +49,7 @@ Complete as a release assessment. The gate is intentionally **NOT READY** becaus
 
 - Decision: NOT READY
 - Approvers: Unassigned
-- Date: 2026-08-14
+- Date: 2026-12-05
 - Evidence links: [Release gate](../RELEASE_GATE.md), [quality gates](../QUALITY_GATES.md), [deployment runbook](../DEPLOYMENT.md), [integration runbook](../INTEGRATIONS.md), [analytics/audit contract](../ANALYTICS_AUDIT.md)
 - Accepted residual risks: None approved. Open release blockers remain.
 

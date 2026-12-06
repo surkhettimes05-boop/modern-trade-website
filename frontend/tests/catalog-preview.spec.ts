@@ -367,6 +367,7 @@ test.describe('public catalogue preview', () => {
   test('admin checkout switch opens and closes the preview without a code change', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-desktop', 'One switch test is enough for the shared QA database');
     test.skip(!process.env.QA_BOOTSTRAP_ADMIN_PASSWORD, 'Requires isolated QA staff credentials');
+    test.skip(process.env.QA_RELEASE_EVIDENCE_READY !== 'true', 'Requires recorded, approved QA release evidence');
     await page.unroute('**/api/public/**');
     await page.goto('/staff-login');
     await page.getByLabel('Username').fill('admin');
@@ -396,7 +397,7 @@ test.describe('public catalogue preview', () => {
       await expect(page.getByRole('button', { name: 'Open website checkout' })).toBeVisible();
     } finally {
       // Restore the shared QA database even if an assertion fails mid-flow.
-      const statusResponse = await page.request.get('/api/public/checkout-status');
+      const statusResponse = await page.request.get('/api/admin/checkout-control');
       const status = await statusResponse.json() as { enabled?: boolean };
       if (status.enabled) {
         const cookies = await page.context().cookies();

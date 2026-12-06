@@ -6,6 +6,8 @@ import { resilientFetch } from '@/lib/resilientFetch';
 import { LiveOrderConsole } from '@/components/operations/LiveOrderConsole';
 import { CodReconciliationConsole } from '@/components/operations/CodReconciliationConsole';
 import { CashDesk, CashShifts } from '@/components/operations/CashDesk';
+import { ReceivingConsole } from '@/components/operations/ReceivingConsole';
+import { TransferConsole } from '@/components/operations/TransferConsole';
 
 type Row = Record<string, unknown>;
 type Module = { title: string; endpoint?: string; capability: string; description: string; create?: { endpoint: string; label: string; fields: Array<{ name: string; label: string; type?: string; defaultValue?: string }> } };
@@ -58,11 +60,13 @@ export function OperationsWorkbench({ route }: { route: string }) {
   useEffect(() => { const timer = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(timer); }, [load]);
 
   const summary = useMemo(() => ({ records: rows.length, store: session?.storeAssignment?.name || 'Assigned store', role: session?.role?.name || 'Staff' }), [rows.length, session]);
-  if (!hasCapability(moduleConfig.capability)) return <section className="rounded-2xl bg-white p-8 shadow-sm"><h1 className="text-2xl font-bold text-slate-950">Access unavailable</h1><p className="mt-2 text-slate-600">This staff account does not have <code>{moduleConfig.capability}</code>.</p></section>;
+  if (!hasCapability(moduleConfig.capability) && !(route === 'transfers' && hasCapability('transfers.approve'))) return <section className="rounded-2xl bg-white p-8 shadow-sm"><h1 className="text-2xl font-bold text-slate-950">Access unavailable</h1><p className="mt-2 text-slate-600">This staff account does not have <code>{moduleConfig.capability}</code>.</p></section>;
   if (route === 'orders') return <LiveOrderConsole />;
   if (route === 'cod-cash') return <CodReconciliationConsole />;
   if (route === 'pos') return <CashDesk />;
   if (route === 'shifts') return <CashShifts />;
+  if (route === 'receiving') return <ReceivingConsole />;
+  if (route === 'transfers') return <TransferConsole />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setNotice('');

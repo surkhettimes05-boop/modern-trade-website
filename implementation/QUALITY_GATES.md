@@ -34,4 +34,8 @@ No deferred journey is represented as passing. Browser checks must capture URL, 
 
 ## Quality debt baseline
 
-The existing lint debt remains warning-only: 474 backend warnings and 18 frontend warnings in the Phase 09 verification run. CI prevents command failures but does not falsely claim zero-warning status. The remaining cleanup is tracked as release risk R-024.
+The historical Phase 09 verification recorded 474 backend and 18 frontend warnings. The current stacked frontend lint run reports one warning in the admin workbench; this does not prove the old release-wide debt is closed. CI prevents command failures but does not falsely claim zero-warning status. The remaining cleanup is tracked as release risk R-024.
+
+## Current public-site browser baseline — 2026-12-05
+
+Playwright axe scans of 12 routes on desktop and mobile passed 22 of 24 checks. The two failures were a withdrawn product slug returning a 404 document without an HTML language attribute. A separate scan of a currently published product passed on both widths. SEO tests that assumed the old opening-range product and category are being replaced with sitemap-discovered published URLs. Closed `/account` and `/checkout` routes return 307 to `/launch-info`; the SEO test now distinguishes that redirect from metadata on directly served private pages. These public-site scans do not verify protected preview code or the complete customer and staff journeys.

@@ -436,6 +436,7 @@ export class WebOrderService {
               WHERE store_id = $1
                 AND product_id = $2
                 AND quantity > 0
+                AND (expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
               ORDER BY expiry_date ASC, created_at ASC
               FOR UPDATE`,
             [order.store_id, item.product_id],
