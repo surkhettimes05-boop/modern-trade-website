@@ -49,10 +49,12 @@ const previewCols: Record<string, FooterLink[]> = {
   'Get help': [
     { label: 'Help centre', href: '/faq' },
     { label: 'Shopping guides', href: '/guides' },
+    { label: 'Services and opening status', href: '/services' },
     { label: 'Contact PASALHO', href: '/contact' },
   ],
   'About PASALHO': [
     { label: 'Our story', href: '/about' },
+    { label: 'Editorial policy', href: '/editorial-policy' },
     { label: 'Privacy status', href: '/privacy' },
     { label: 'Terms status', href: '/terms' },
   ],
