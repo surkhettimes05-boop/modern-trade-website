@@ -1,5 +1,9 @@
 # Implementation Status
 
+## Current engineering slice — 2026-12-06 founding signup privacy gate
+
+A live homepage capture showed an automatic Founding 1000 modal linking to Tally, while the public privacy page says no approved privacy policy exists and mentions only WhatsApp enquiries. The invitation now defaults off and requires an explicit build setting before it appears. The approved offer and signup data notice must be supplied by the admin before enabling it. Frontend typecheck and changed-file lint passed locally; the reviewed change has not been deployed to the public site.
+
 ## Current engineering slice — 2026-12-05 native COD release evidence
 
 The two app-order settings alone could permit native COD while the website's store, catalogue, delivery, policy, tax, cash, recovery, and security signoffs were missing. Production app COD now rechecks those shared structural and human gates, a configured real SMS provider, and a separate app OTP/customer-isolation signoff. The admin checkout panel shows native readiness and records or revokes the app-specific signoff. Migration 055 extends the approval key constraint without adding the app gate to the website's nine signoffs. Focused tests, typechecks, and changed-file lint passed locally; actual approvals and production migration evidence are still absent.

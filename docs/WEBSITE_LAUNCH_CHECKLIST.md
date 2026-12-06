@@ -9,6 +9,7 @@ Status: **NOT READY** (2026-12-05). The public site is a browse-only preview. We
 - [ ] Approve delivery wards, coverage, fees, and service rules; test an included and excluded address.
 - [ ] Approve each published SKU, pack, description, image, NPR price, and batch count against physical stock. Decide how undated and current-day expiry batches are handled.
 - [ ] Have the admin approve actual privacy, terms, returns, COD, and delivery text. Obtain a named Nepal tax/IRD review before publishing fiscal claims. A return-review ticket does not approve a refund.
+- [ ] Before enabling `NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED`, have the admin approve the Founding 1000 offer, Tally signup data handling, and a published privacy notice that covers that collection. Keep the invitation off while the current privacy page is only a status notice.
 
 ## Database and backend
 

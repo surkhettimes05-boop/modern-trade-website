@@ -2,6 +2,13 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06 - Founding signup privacy gate
+
+- Finding: The live homepage opens a third-party Founding 1000 signup after one second, but its published privacy status notice says no approved policy exists and mentions only WhatsApp enquiries.
+- Changes made: Keep the invitation code but render it only when `NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED=true`; document the admin's offer and privacy review prerequisite and update browser tests for the default closed state.
+- Tests run: Frontend typecheck, changed-file lint, and diff validation passed locally. The public capture establishes the old behavior; preview verification and full CI remain open.
+- Remaining blockers: The admin must approve the actual offer, Tally data handling, and published signup privacy text before enabling this separate prelaunch collection flow. Website checkout remains closed for its broader launch gates.
+
 ## 2026-12-05 - Native COD release evidence gate
 
 - Finding: Even with separate app flags and bearer sessions, the production app route skipped the business and operations signoffs required for website checkout.

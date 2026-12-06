@@ -2,6 +2,14 @@
 
 Record decisions that materially affect implementation. Do not rewrite past entries; supersede them with a new entry.
 
+## ADR-013 - Founding signup stays closed until privacy approval
+
+- Date: 2026-12-06
+- Status: Accepted for the Nepal preview
+- Context: The live homepage opens a Founding 1000 invitation linked to a third-party Tally signup, while the published privacy page says no approved privacy policy exists and describes only WhatsApp enquiries. The modal appears on each homepage visit and can solicit personal information before the visitor reads any signup privacy notice.
+- Decision: Default the invitation off and require an explicit `NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED=true` build setting to render it. Before enabling, the admin must approve the offer, Tally data handling, and a published privacy notice that accurately covers signup. The existing invitation remains available for a later reviewed launch.
+- Consequences: A deployment without that setting has no Founding 1000 modal or signup link. This is a separate decision from website COD checkout; an enabled flag alone is not evidence that policy review occurred.
+
 ## ADR-012 - Native COD requires shared release evidence and app identity review
 
 - Date: 2026-12-05
