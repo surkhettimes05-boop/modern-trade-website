@@ -1,6 +1,6 @@
 # Pasalho website launch checklist
 
-Status: **NOT READY** (2026-12-05). The public site is a browse-only preview. Website COD checkout stays closed until the [release gate](../implementation/RELEASE_GATE.md) has evidence and named approval. This checklist is for the Nepal/NPR, Google-sign-in, COD customer and cash POS pilot; it does not authorize electronic payments or refunds.
+Status: **NOT READY** (2026-12-06). The public site is a browse-only preview. Public hotfix #183 closed the Founding signup invitation while its privacy text awaits approval. Website COD checkout stays closed until the [release gate](../implementation/RELEASE_GATE.md) has evidence and named approval. This checklist is for the Nepal/NPR, Google-sign-in, COD customer and cash POS pilot; it does not authorize electronic payments or refunds.
 
 ## Ownership and business records
 

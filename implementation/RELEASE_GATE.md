@@ -2,13 +2,15 @@
 
 Decision: **NOT READY**
 
-Reviewed: 2026-12-05
+Reviewed: 2026-12-06
 
-## Current release assessment — 2026-12-05
+## Current release assessment — 2026-12-06
 
 The public site at `www.khaacho.com` remains a browse-only preview. The backend checkout switch is closed. Do not turn it on until every gate below has evidence and named approval. Engineering tests and preview deployments prove code behavior in their tested environments; they do not prove physical store readiness or production operations.
 
-The live homepage separately opens a Founding 1000 Tally signup while the privacy page states that no approved policy exists. The next stacked change defaults that invitation off behind `NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED`. Do not enable it until the admin approves the offer, third-party data handling, and accurate published signup privacy text. This signup is separate from the COD checkout gate.
+Public frontend hotfix #183 now defaults the Founding 1000 Tally invitation off behind `NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED`. Its Vercel production deployment is ready, and desktop/mobile Chromium checks against `www.khaacho.com` found no invitation after the timer or accessible membership routes. The privacy page still has no approved policy. Do not enable the invitation until the admin approves the offer, third-party data handling, and accurate published signup privacy text. This signup is separate from the COD checkout gate.
+
+The hotfix merge included Render's `[skip render]` marker. A 2026-12-06 Render inventory check found no new backend deployment; the failed `36aaebf` rollout and older live `6079c67` revision remain the backend state. The frontend fix does not certify backend readiness or authorize checkout.
 
 Native app COD has a separate production route. The stacked app change requires a bearer customer session and both `ENABLE_REAL_CUSTOMER_ORDERS=true` and `ENABLE_REAL_APP_ORDERS=true`. The connected Render service exposes both key names but not their values. This code boundary does not establish that native orders are closed on the current deployment or approved for launch; verify the actual settings and complete an app-specific identity and operations review before enabling them.
 
