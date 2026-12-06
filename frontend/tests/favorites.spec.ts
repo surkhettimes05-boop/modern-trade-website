@@ -48,9 +48,12 @@ test('a signed-in customer saves and removes a product across pages', async ({ p
   await expect(page.getByRole('dialog', { name: 'Product image preview' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Product image preview' })).toBeHidden();
-  const saveButton = page.getByRole('button', { name: 'Save to favorites' });
-  await expect(saveButton).toBeEnabled();
-  await saveButton.click();
+  await page.goto('/');
+  const cardSaveButton = page.getByRole('button', { name: `Save ${product.name} to favorites` }).first();
+  await expect(cardSaveButton).toBeEnabled();
+  await cardSaveButton.click();
+  await expect(page.getByRole('button', { name: `Remove ${product.name} from favorites` }).first()).toHaveAttribute('aria-pressed', 'true');
+  await page.goto(`/product/${product.slug}`);
   await expect(page.getByRole('button', { name: 'Saved to favorites' })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/account/favorites');
   await expect(page.getByRole('heading', { name: product.name })).toBeVisible();
