@@ -1,6 +1,6 @@
 # Pasalho website launch checklist
 
-Status: **NOT READY** (2026-12-05). The public site is a browse-only preview. Website COD checkout stays closed until the [release gate](../implementation/RELEASE_GATE.md) has evidence and named approval. This checklist is for the Nepal/NPR, Google-sign-in, COD customer and cash POS pilot; it does not authorize electronic payments or refunds.
+Status: **NOT READY** (2026-12-06). The public site is a browse-only preview. Public hotfix #183 closed the Founding signup invitation while its privacy text awaits approval. Website COD checkout stays closed until the [release gate](../implementation/RELEASE_GATE.md) has evidence and named approval. This checklist is for the Nepal/NPR, Google-sign-in, COD customer and cash POS pilot; it does not authorize electronic payments or refunds.
 
 ## Ownership and business records
 
@@ -9,6 +9,7 @@ Status: **NOT READY** (2026-12-05). The public site is a browse-only preview. We
 - [ ] Approve delivery wards, coverage, fees, and service rules; test an included and excluded address.
 - [ ] Approve each published SKU, pack, description, image, NPR price, and batch count against physical stock. Decide how undated and current-day expiry batches are handled.
 - [ ] Have the admin approve actual privacy, terms, returns, COD, and delivery text. Obtain a named Nepal tax/IRD review before publishing fiscal claims. A return-review ticket does not approve a refund.
+- [ ] Before enabling `NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED`, have the admin approve the Founding 1000 offer, Tally signup data handling, and a published privacy notice that covers that collection. Keep the invitation off while the current privacy page is only a status notice.
 
 ## Database and backend
 
