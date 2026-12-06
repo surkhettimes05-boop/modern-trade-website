@@ -25,7 +25,7 @@ The 2026-12-04 main deployment of `36aaebf` built but failed readiness; Render k
 
 ## Backup and rollback
 
-Before each migration, `deployMigrate` runs `pg_dump --format=custom` into an explicit `DATABASE_BACKUP_DIR` in production and validates the resulting archive list before applying SQL. Mount that directory on durable storage and test a real restore to a separate database. To restore a backup, stop application writes, create a clean target database, run `pg_restore --clean --if-exists`, validate `/api/health/ready`, then redeploy the previously known-good image tag. Never roll back application code across an already-applied incompatible migration without restoring the database backup.
+Before each migration, `deployMigrate` runs `pg_dump --format=custom` into an explicit `DATABASE_BACKUP_DIR` in production and validates the resulting archive list before applying SQL. The full-stack CI gate also dumps the seeded disposable QA database, restores it into a separate database, and compares its migration checksums and operational row counts. This proves the QA archive can be restored; it does not replace a production-equivalent recovery drill. Mount the production backup directory on durable storage and test a real restore to a separate database. To restore a backup, stop application writes, create a clean target database, run `pg_restore --clean --if-exists`, validate `/api/health/ready`, then redeploy the previously known-good image tag. Never roll back application code across an already-applied incompatible migration without restoring the database backup.
 
 ## Health and observability
 
