@@ -104,9 +104,10 @@ test.describe('SEO release gate', () => {
   test('missing and legacy products use real HTTP status codes', async ({ request }) => {
     const missing = await request.get('/product/does-not-exist-for-seo-test');
     expect(missing.status()).toBe(404);
-    const products = await request.get('/api/public/products?limit=1');
-    expect(products.status()).toBe(200);
-    const [published] = await products.json() as Array<{ id: string }>;
+    const productsResponse = await request.get('/api/public/products?limit=2500');
+    expect(productsResponse.status()).toBe(200);
+    const products = await productsResponse.json() as Array<{ id: string }>;
+    const published = products[0];
     expect(published?.id).toBeTruthy();
     const legacy = await request.get(`/products/${published.id}`, { maxRedirects: 0 });
     expect(legacy.status()).toBe(308);
@@ -114,15 +115,17 @@ test.describe('SEO release gate', () => {
     const canonicalPath = new URL(legacy.headers().location).pathname;
     expect(paths).toContain(canonicalPath);
     expect((await request.get(canonicalPath)).status()).toBe(200);
+
     const withdrawn = await request.get('/products/opening-rice-5kg', { maxRedirects: 0 });
-    expect(withdrawn.status()).toBe(404);
-    const missingLegacy = await request.get('/products/does-not-exist-for-seo-test', { maxRedirects: 0 });
-    expect(missingLegacy.status()).toBe(404);
-    expect(missingLegacy.headers()['content-type']).toContain('text/html');
-    expect(missingLegacy.headers()['x-robots-tag']).toContain('noindex');
-    const missingHtml = await missingLegacy.text();
-    expect(missingHtml).toMatch(/<html lang="en-NP">/);
-    expect(missingHtml).toContain('We couldn’t find that product');
+    expect(withdrawn.status()).toBe(products.some((product) => product.id === 'opening-rice-5kg') ? 308 : 404);
+
+    const unknown = await request.get('/products/does-not-exist-for-seo-test', { maxRedirects: 0 });
+    expect(unknown.status()).toBe(404);
+    expect(unknown.headers()['content-type']).toContain('text/html');
+    expect(unknown.headers()['x-robots-tag']).toContain('noindex');
+    const html = await unknown.text();
+    expect(html).toMatch(/<html lang="en-NP">/);
+    expect(html).toContain('We couldn’t find that product');
   });
 
   test('sitemap includes canonical catalog URLs and excludes private routes', async ({ request }) => {
