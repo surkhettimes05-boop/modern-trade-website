@@ -60,6 +60,9 @@ export class PaymentService {
     created_by?: string;
   }): Promise<PaymentIntent> {
     const amountPaisa = nprToPaisa(paymentData.amount_npr);
+    if (paymentData.provider === "KHALTI" && amountPaisa < 1_000) {
+      throw new Error("Khalti requires a minimum payment of NPR 10");
+    }
     if (amountPaisa > 100_000_000) {
       throw new Error("Amount exceeds maximum limit");
     }
@@ -224,7 +227,7 @@ export class PaymentService {
            customer_id, store_id, device_id,
            provider_metadata, signature, idempotency_key, metadata,
            created_by, expires_at
-         ) VALUES ($1,$1,$2,$3,$3,$2,$4,'PROCESSING',$5,$5,$6,$7,$8,'{}'::jsonb,
+         ) VALUES ($1,$1,$2,$3,$3,$2,$4,'PROCESSING',$5::uuid,$5::text,$6,$7,$8,'{}'::jsonb,
                    $9,$10,$11,$12,NOW() + INTERVAL '60 minutes')
          RETURNING *`,
         [intentNumber, paymentData.provider, paymentData.amount_npr,
@@ -420,6 +423,69 @@ export class PaymentService {
   /**
    * Refund payment
    */
+  async requestRefund(
+    intentId: string,
+    amountNpr: number,
+    reason: string,
+    idempotencyKey: string,
+    createdBy: string,
+  ): Promise<{ refund_number: string; status: "REQUESTED" }> {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Electronic refund requests are disabled in production");
+    }
+    const amountPaisa = nprToPaisa(amountNpr);
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const intentResult = await client.query(
+        "SELECT * FROM payment_intents WHERE id = $1 FOR UPDATE", [intentId],
+      );
+      const intent = intentResult.rows[0];
+      if (!intent) throw new Error("Payment intent not found");
+      if (intent.status !== "COMPLETED" || !["ESEWA", "KHALTI"].includes(intent.provider)) {
+        throw new Error("Payment must be completed before refund request");
+      }
+      // Partial refunds need a merchant-specific contract and settlement rules.
+      if (amountPaisa !== nprToPaisa(intent.amount_npr)) {
+        throw new Error("Only full refund requests are supported");
+      }
+      const prior = await client.query(
+        "SELECT * FROM payment_refunds WHERE idempotency_key = $1 FOR UPDATE",
+        [idempotencyKey],
+      );
+      if (prior.rows[0]) {
+        if (prior.rows[0].payment_intent_id !== intentId ||
+            nprToPaisa(prior.rows[0].amount_npr) !== amountPaisa ||
+            prior.rows[0].reason !== reason) {
+          throw new Error("IDEMPOTENCY_CONFLICT");
+        }
+        await client.query("COMMIT");
+        return { refund_number: prior.rows[0].refund_number, status: "REQUESTED" };
+      }
+      const existing = await client.query(
+        `SELECT id FROM payment_refunds WHERE payment_intent_id = $1
+           AND status IN ('REQUESTED','PROCESSING','COMPLETED') LIMIT 1`,
+        [intentId],
+      );
+      if (existing.rows[0]) throw new Error("A refund request already exists");
+      const refundNumber = `REF-${crypto.randomUUID()}`;
+      await client.query(
+        `INSERT INTO payment_refunds
+          (refund_id, refund_number, payment_intent_id, provider, amount,
+           amount_npr, currency, reason, status, idempotency_key, created_by, requested_at)
+         VALUES ($1,$1,$2,$3,$4,$4,'NPR',$5,'REQUESTED',$6,$7,NOW())`,
+        [refundNumber, intentId, intent.provider, amountNpr, reason, idempotencyKey, createdBy],
+      );
+      await client.query("COMMIT");
+      return { refund_number: refundNumber, status: "REQUESTED" };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async refundPayment(
     intentId: string,
     amount_npr: number,
@@ -643,18 +709,7 @@ export class PaymentService {
         webhookData.transaction_code !== verified.reference) {
       throw new Error("eSewa callback and status reference mismatch");
     }
-    await query(
-      `UPDATE payment_intents
-       SET status = $1, provider_transaction_id = CASE
-             WHEN $1 = 'COMPLETED' THEN $2 ELSE provider_transaction_id END,
-           completed_at = CASE WHEN $1 = 'COMPLETED' THEN NOW() ELSE completed_at END
-       WHERE intent_number = $3 AND status NOT IN ('COMPLETED','REFUNDED')`,
-      [
-        verified.status,
-        verified.reference,
-        intentNumber,
-      ],
-    );
+    await this.updatePaymentStatus(intent.rows[0].id, verified.status, verified.reference);
 
     await query(
       `UPDATE payment_webhook_logs SET payment_intent_id = $1 WHERE id = $2`,
@@ -821,12 +876,7 @@ export class PaymentService {
     if (verified.status !== "COMPLETED")
       throw new Error("Khalti payment is not completed");
 
-    await query(
-      `UPDATE payment_intents
-       SET status = $1, provider_transaction_id = $2, completed_at = NOW()
-       WHERE intent_number = $3 AND status NOT IN ('COMPLETED','REFUNDED')`,
-      [verified.status, verified.reference, purchaseOrderId],
-    );
+    await this.updatePaymentStatus(intent.rows[0].id, verified.status, verified.reference);
 
     await query(
       `UPDATE payment_webhook_logs SET payment_intent_id = $1 WHERE id = $2`,
@@ -991,17 +1041,138 @@ export class PaymentService {
     status: string,
     providerReference: string | null,
   ): Promise<void> {
-    await query(`UPDATE payment_intents
-      SET status = $1,
-          provider_transaction_id = CASE WHEN $1 = 'COMPLETED' THEN $3 ELSE provider_transaction_id END,
-          completed_at = CASE WHEN $1 = 'COMPLETED' THEN COALESCE(completed_at, NOW()) ELSE completed_at END,
-          updated_at = NOW()
-      WHERE id = $2
-      AND status NOT IN ('COMPLETED','REFUNDED')`, [
-      status,
-      intentId,
-      providerReference,
-    ]);
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(
+        "SELECT * FROM payment_intents WHERE id = $1 FOR UPDATE", [intentId],
+      );
+      const intent = result.rows[0];
+      if (!intent) throw new Error("Payment intent not found");
+      if (intent.status === "REFUNDED" || (intent.status === "COMPLETED" && status !== "REFUNDED")) {
+        await client.query("COMMIT");
+        return;
+      }
+      if (status === "REFUNDED") {
+        if (intent.status !== "COMPLETED" || !intent.provider_transaction_id ||
+            !intent.order_reference) {
+          throw new Error("Provider refund does not match a completed payment");
+        }
+        const orderResult = await client.query(
+          "SELECT * FROM web_orders WHERE id = $1 FOR UPDATE", [intent.order_reference],
+        );
+        const order = orderResult.rows[0];
+        if (!order || order.payment_status !== "PAID" ||
+            order.payment_intent_id !== intent.id || order.payment_method !== intent.provider) {
+          throw new Error("Provider refund no longer matches its order");
+        }
+        await client.query(
+          `INSERT INTO payment_evidence
+            (payment_intent_id, provider, evidence_type, source_reference,
+             amount_npr, currency, observed_status, trust_level,
+             verification_status, observed_at, verified_at, created_by)
+           VALUES ($1,$2,'PROVIDER_REFUND_STATUS',$3,$4,'NPR','REFUNDED',
+                   'OFFICIAL','VERIFIED',NOW(),NOW(),'provider-status')`,
+          [intent.id, intent.provider, `${intent.provider_transaction_id}:REFUNDED`, intent.amount_npr],
+        );
+        await client.query(
+          `UPDATE web_orders SET payment_status = 'REFUNDED', updated_at = NOW()
+            WHERE id = $1`, [order.id],
+        );
+        await client.query(
+          `INSERT INTO order_events
+            (order_id, event_type, from_status, to_status, reason, metadata, created_by)
+           VALUES ($1,'PAYMENT_STATUS_CHANGE','PAID','REFUNDED',
+                   'Provider status verified',$2::jsonb,'provider-status')`,
+          [order.id, JSON.stringify({ payment_intent_id: intent.id, provider: intent.provider })],
+        );
+        await client.query(
+          `UPDATE payment_intents SET status = 'REFUNDED', refunded_at = NOW(),
+             updated_at = NOW() WHERE id = $1`, [intent.id],
+        );
+        await client.query("COMMIT");
+        return;
+      }
+      if (status === "COMPLETED") {
+        if (!providerReference || !intent.order_reference ||
+            !["ESEWA", "KHALTI"].includes(intent.provider)) {
+          throw new Error("Verified payment is missing its order or provider reference");
+        }
+        const orderResult = await client.query(
+          "SELECT * FROM web_orders WHERE id = $1 FOR UPDATE", [intent.order_reference],
+        );
+        const order = orderResult.rows[0];
+        if (!order || order.customer_id !== intent.customer_id ||
+            order.store_id !== intent.store_id ||
+            order.payment_method !== intent.provider ||
+            order.currency !== MARKET.currencyCode ||
+            nprToPaisa(order.total_amount) !== nprToPaisa(intent.amount_npr) ||
+            !["PENDING", "PAID"].includes(order.payment_status) ||
+            ["CANCELLED", "FAILED"].includes(order.status) ||
+            (order.payment_status === "PAID" && order.payment_intent_id !== intent.id)) {
+          throw new Error("Verified payment no longer matches its order");
+        }
+        const evidence = await client.query(
+          `INSERT INTO payment_evidence
+            (payment_intent_id, provider, evidence_type, source_reference,
+             amount_npr, currency, observed_status, trust_level,
+             verification_status, observed_at, verified_at, created_by)
+           VALUES ($1,$2,'PROVIDER_STATUS',$3,$4,'NPR','COMPLETED',
+                   'OFFICIAL','VERIFIED',NOW(),NOW(),'provider-status')
+           ON CONFLICT (provider, source_reference) DO NOTHING RETURNING id`,
+          [intent.id, intent.provider, providerReference, intent.amount_npr],
+        );
+        if (!evidence.rows[0]) {
+          const prior = await client.query(
+            `SELECT payment_intent_id FROM payment_evidence
+              WHERE provider = $1 AND source_reference = $2`,
+            [intent.provider, providerReference],
+          );
+          if (prior.rows[0]?.payment_intent_id !== intent.id) {
+            throw new Error("Provider reference belongs to another payment");
+          }
+        }
+        const reservations = await client.query(
+          `SELECT status, expires_at > NOW() AS unexpired FROM stock_reservations
+            WHERE order_id = $1 FOR UPDATE`, [order.id],
+        );
+        const stockHeld = reservations.rows.length > 0 && reservations.rows.every(
+          (row) => row.status === "ACTIVE" && row.unexpired === true,
+        );
+        await client.query(
+          `UPDATE web_orders SET payment_status = 'PAID', payment_intent_id = $2,
+             status = CASE WHEN status = 'PENDING_PAYMENT' AND $3::boolean
+                           THEN 'RECEIVED' ELSE status END,
+             updated_at = NOW()
+            WHERE id = $1`,
+          [order.id, intent.id, stockHeld],
+        );
+        if (order.payment_status !== "PAID") {
+          await client.query(
+            `INSERT INTO order_events
+              (order_id, event_type, from_status, to_status, reason, metadata, created_by)
+             VALUES ($1,'PAYMENT_STATUS_CHANGE','PENDING','PAID',
+                     $3,$2::jsonb,'provider-status')`,
+            [order.id, JSON.stringify({ payment_intent_id: intent.id, provider: intent.provider,
+              fulfillment_review_required: !stockHeld }),
+              stockHeld ? "Provider status verified" : "Provider paid after stock reservation expired; fulfillment review required"],
+          );
+        }
+      }
+      await client.query(
+        `UPDATE payment_intents SET status = $2::varchar,
+           provider_transaction_id = CASE WHEN $2::varchar = 'COMPLETED' THEN $3 ELSE provider_transaction_id END,
+           completed_at = CASE WHEN $2::varchar = 'COMPLETED' THEN COALESCE(completed_at,NOW()) ELSE completed_at END,
+           updated_at = NOW() WHERE id = $1`,
+        [intentId, status, providerReference],
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   private assertProviderAvailable(

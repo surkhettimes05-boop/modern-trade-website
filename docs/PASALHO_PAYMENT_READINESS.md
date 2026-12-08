@@ -2,11 +2,9 @@
 
 ## Verified repository audit
 
-The website repository contains the Fastify backend, Next.js storefront, and a
-Flutter app snapshot in `modern_trade_flutter`. The separate
-`surkhettimes05-boop/modern-trade-app` repository was also inspected; its
-checkout implementation differs from the embedded snapshot and is COD-only.
-Both current clients submit COD orders to the same backend. The canonical checkout service calculates
+The website repository contains the Fastify backend and Next.js storefront.
+The active Flutter app is maintained in the separate `modern-trade-app` repository
+and its payment work is in draft PR #14. Both clients use the canonical backend checkout service. It calculates
 prices and delivery fees on the server, records a separate `PENDING` payment
 status, and uses a checkout idempotency key. COD collection and reconciliation
 evidence already exist in migrations 040 and 050. The Founding 1000 flow was
@@ -21,9 +19,9 @@ queries. Migration 054 bridges that discrepancy without replacing historical
 tables or discarding their data.
 It is behind `ENABLE_ELECTRONIC_PAYMENTS`, which is rejected in production by
 `validatePilotFeatureEnvironment`. The adapters are **not certified**: the
-generic provider classes still contain placeholders; no electronic order
-creation route, customer payment return UI, or Flutter hosted-flow recovery is
-connected. An invented Khalti JSON HMAC cannot authenticate KPG-2 returns.
+generic provider classes still contain placeholders; the new checkout flows use
+`PaymentService` and official sandbox lookup contracts. Khalti's unsigned GET
+return is never treated as proof of payment.
 Provider refund and report APIs have not been validated for this merchant.
 
 ## Changes in this work
@@ -67,30 +65,50 @@ production dependency audit passed on the isolated branch. Lint completed with o
 `creatorManagement.ts`. An end-to-end provider claim requires the live sandbox
 matrix below; mocks are not proof of provider interoperability.
 
+## December 8 checkout implementation
+
+- The website and active Flutter app now offer COD by default and display only
+  server-advertised electronic methods. Electronic checkout creates the same
+  canonical priced order with `PENDING_PAYMENT` status, followed by a separately
+  reserved provider intent. All methods share signed quote, address, stock,
+  idempotency, and order ownership checks.
+- Website and app payment screens support hosted eSewa form and Khalti link,
+  provider status lookup, bounded retry, pending states, order history, and
+  recovery after returning or reopening the app. Neither browser returns nor
+  app callbacks can mark an order paid.
+- Verified provider status, evidence, order payment status, and intent state
+  update under database locks. Provider reference reuse cannot pay a different
+  order. A paid order with expired stock remains in `PENDING_PAYMENT` for staff
+  fulfillment review; retries are blocked after reservation expiry. Electronic
+  reservations last 75 minutes to cover Khalti's documented one-hour link.
+- Full refund *requests* are recorded idempotently with `REQUESTED` status,
+  require staff refund capability and step-up MFA, and never call an uncertified
+  provider endpoint. A subsequent provider-confirmed `FULL_REFUND` / `Refunded`
+  lookup updates the intent and order to `REFUNDED`. Partial refund execution
+  remains unavailable pending merchant contract and settlement rules.
+- The staff sandbox preview has transaction search, status/provider filters,
+  COD collections, reconciliation history, discrepancy counts, and refund
+  request queue. Provider settlement reports remain `PENDING_PROVIDER` until
+  an approved import contract is available.
+
+Production `ENABLE_REAL_CUSTOMER_ORDERS` and `ENABLE_ELECTRONIC_PAYMENTS` remain
+off; the latter is rejected outright in production. The Founding 1000 popup
+was not modified. These branches remain draft PRs and have not been merged.
+
 ## Open implementation and certification work
 
-1. Build electronic order creation from the canonical checkout transaction,
-   preserving price, stock, delivery, and idempotency checks. The guarded
-   attempt reservation now exists, but there is no public customer order flow
-   to exercise it. Decide the operational resolution path for `PROCESSING`
-   attempts after uncertain provider initiation.
-2. Implement eSewa browser return and Khalti GET return handlers and a
-   customer-owned payment status API. A return must trigger provider lookup;
-   it must never mark an order paid by itself. Persist append-only verified
-   evidence and update order payment status in one locked database transaction.
-3. Add website and Flutter payment selection, hosted flow, processing, retry,
-   receipt, and restart recovery after the backend contract exists. Hide
-   electronic options until that contract passes sandbox certification.
-4. Complete authorized refund handling after obtaining the merchant-specific
+1. Resolve `PROCESSING` attempts after uncertain provider initiation with
+   merchant sandbox status lookup and support procedure. The code conservatively
+   keeps the attempt reserved; it does not start a second charge.
+2. Complete authorized refund execution after obtaining the merchant-specific
    refund method, wallet/bank refund fields, retry semantics, and settlement
    report format. Khalti publishes a refund API, but its response alone is not
    enough to claim an end-to-end refund workflow here. eSewa's public ePay v2
    page documents status `FULL_REFUND` and `PARTIAL_REFUND` but no merchant
    refund initiation endpoint.
-5. Extend the admin payment dashboard with scoped search, daily settlement
-   imports, discrepancy review, and an audited refund approval flow. Test
-   permission and step-up MFA paths with real staff roles.
-6. Run end-to-end sandbox cases for success, mismatch, cancel, expiry,
+3. Obtain provider settlement export format and build the audited import and
+   matching procedure; until then reconciliation remains pending provider data.
+4. Run end-to-end sandbox cases for success, mismatch, cancel, expiry,
    duplicate returns, concurrent attempts, outage, restart, refund, and COD
    collection across both clients. Obtain provider sign-off and founder launch
    approval before any production activation.

@@ -1,10 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
 import {
   authenticateCustomer,
   customerId,
 } from "../middleware/customerAuthentication.js";
 import { CheckoutService } from "../services/checkoutService.js";
+import { PaymentService } from "../services/paymentService.js";
+import { query } from "../database/connection.js";
 import {
   CartValidationBodySchema,
   CodCheckoutBodySchema,
@@ -14,6 +17,7 @@ import { AddressService } from "../services/addressService.js";
 import { CartValidationService } from "../services/cartValidationService.js";
 import { MemberPricingQuoteError } from "../services/memberPricingQuoteService.js";
 import { realCustomerOrdersEnabled, webCustomerOrdersEnabled } from "../config/releaseFeatures.js";
+import { deferredFeatureEnabled } from "../config/releaseFeatures.js";
 import { webCheckoutAcceptingOrders } from "../services/webCheckoutControlService.js";
 
 const checkout = new CheckoutService();
@@ -22,6 +26,122 @@ const addresses = new AddressService();
 const cartValidation = new CartValidationService();
 export async function checkoutRoutes(fastify: FastifyInstance) {
   fastify.addHook("onRequest", authenticateCustomer);
+  const approvedReturn = (raw: string | undefined, path: string) => {
+    try {
+      const url = new URL(raw || "");
+      const website = new URL(process.env.CUSTOMER_WEB_URL || "");
+      return url.protocol === "https:" && website.protocol === "https:" &&
+        url.origin === website.origin && url.pathname === path &&
+        !url.search && !url.hash;
+    } catch { return false; }
+  };
+  const approvedWebsite = (raw: string | undefined) => {
+    try {
+      const url = new URL(raw || "");
+      const website = new URL(process.env.CUSTOMER_WEB_URL || "");
+      return url.protocol === "https:" && url.origin === website.origin &&
+        url.pathname === website.pathname && !url.search && !url.hash;
+    } catch { return false; }
+  };
+  const onlineAvailable = (provider: string) =>
+    (provider === "ESEWA" || provider === "KHALTI") &&
+    deferredFeatureEnabled("ENABLE_ELECTRONIC_PAYMENTS") &&
+    (provider === "ESEWA"
+      ? Boolean(process.env.ESEWA_MERCHANT_CODE && process.env.ESEWA_SECRET_KEY &&
+          approvedReturn(process.env.ESEWA_SUCCESS_URL, "/payment/esewa/success") &&
+          approvedReturn(process.env.ESEWA_FAILURE_URL, "/payment/esewa/failure"))
+      : Boolean(process.env.KHALTI_SECRET_KEY && process.env.KHALTI_PUBLIC_KEY &&
+          approvedReturn(process.env.KHALTI_RETURN_URL, "/payment/khalti/success") &&
+          approvedWebsite(process.env.KHALTI_WEBSITE_URL)));
+  const safePayment = (intent: any) => intent ? ({
+    id: intent.id, intent_number: intent.intent_number, provider: intent.provider,
+    amount_npr: intent.amount_npr, currency: intent.currency,
+    status: intent.status, provider_payment_url: intent.provider_payment_url,
+    form: intent.provider === "ESEWA" ? intent.provider_metadata?.form || null : null,
+    created_at: intent.created_at, expires_at: intent.expires_at,
+  }) : null;
+  fastify.get("/checkout/payment-options", async () => ({
+    methods: ["COD", ...(["ESEWA", "KHALTI"] as const).filter(onlineAvailable)],
+    sandbox: process.env.NODE_ENV !== "production",
+  }));
+
+  async function ownedPayment(orderId: string, ownerId: string) {
+    const order = await query(
+      "SELECT id, customer_id, store_id, order_number, total_amount, currency, payment_method, payment_status, status FROM web_orders WHERE id = $1 AND customer_id = $2",
+      [orderId, ownerId],
+    );
+    if (!order.rows[0]) return null;
+    const intent = await query(
+      `SELECT * FROM payment_intents WHERE order_reference = $1
+        ORDER BY created_at DESC LIMIT 1`, [orderId],
+    );
+    return { order: order.rows[0], intent: intent.rows[0] || null };
+  }
+  fastify.get("/customer/orders/:orderId/payment", async (request, reply) => {
+    const { orderId } = z.object({ orderId: z.string().uuid() }).parse(request.params);
+    const payment = await ownedPayment(orderId, customerId(request));
+    if (!payment) return reply.status(404).send({ error: "Order not found" });
+    return { order: payment.order, payment: safePayment(payment.intent) };
+  });
+  fastify.post("/customer/orders/:orderId/payment/verify", {
+    config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+  }, async (request, reply) => {
+    if (!deferredFeatureEnabled("ENABLE_ELECTRONIC_PAYMENTS")) {
+      return reply.status(503).send({ error: "Electronic payments are disabled" });
+    }
+    const { orderId } = z.object({ orderId: z.string().uuid() }).parse(request.params);
+    const payment = await ownedPayment(orderId, customerId(request));
+    if (!payment) return reply.status(404).send({ error: "Order not found" });
+    if (!payment.intent) return reply.status(404).send({ error: "Payment attempt not found" });
+    if (payment.order.payment_method === "COD") return reply.status(409).send({ error: "COD has no provider verification" });
+    try {
+      const verified = await new PaymentService().verifyPaymentStatus(payment.intent.id);
+      const current = await ownedPayment(orderId, customerId(request));
+      return { order: current?.order, payment: safePayment(verified) };
+    } catch {
+      return reply.status(503).send({ error: "Provider verification is unavailable. Check again before retrying." });
+    }
+  });
+  fastify.post("/customer/orders/:orderId/payment/retry", {
+    config: { rateLimit: { max: 3, timeWindow: "1 minute" } },
+  }, async (request, reply) => {
+    if (!deferredFeatureEnabled("ENABLE_ELECTRONIC_PAYMENTS")) {
+      return reply.status(503).send({ error: "Electronic payments are disabled" });
+    }
+    const { orderId } = z.object({ orderId: z.string().uuid() }).parse(request.params);
+    const payment = await ownedPayment(orderId, customerId(request));
+    if (!payment) return reply.status(404).send({ error: "Order not found" });
+    const order = payment.order;
+    if (!onlineAvailable(order.payment_method) || order.payment_status !== "PENDING" ||
+        order.status !== "PENDING_PAYMENT") {
+      return reply.status(409).send({ error: "Order is not eligible for payment retry" });
+    }
+    if (payment.intent && ["PROCESSING", "PENDING", "COMPLETED", "REFUNDED"].includes(payment.intent.status)) {
+      return { order, payment: safePayment(payment.intent) };
+    }
+    const reservations = await query(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE status = 'ACTIVE' AND expires_at > NOW())::int AS active
+         FROM stock_reservations WHERE order_id = $1`, [orderId],
+    );
+    if (!reservations.rows[0].total ||
+        reservations.rows[0].total !== reservations.rows[0].active) {
+      return reply.status(409).send({ error: "Stock reservation expired. Contact support before retrying payment." });
+    }
+    try {
+      const intent = await new PaymentService().createPaymentIntent({
+        provider: order.payment_method, amount_npr: Number(order.total_amount),
+        order_reference: order.id, customer_id: order.customer_id,
+        store_id: order.store_id, idempotency_key: `retry:${order.id}:${randomUUID()}`,
+        created_by: order.customer_id,
+      });
+      return { order, payment: safePayment(intent) };
+    } catch {
+      const current = await ownedPayment(orderId, customerId(request));
+      return reply.status(202).send({ order, payment: safePayment(current?.intent),
+        message: "Payment initiation needs review. Check its status before retrying." });
+    }
+  });
   fastify.post("/checkout/cart/validate", async (request, reply) => {
     const body = CartValidationBodySchema.parse(request.body);
     if (new Set(body.items.map((item) => item.product_id)).size !== body.items.length) {
@@ -241,7 +361,7 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
     return reply.status(quote.serviceable ? 200 : 400).send(quote);
   });
 
-  const createCodCheckout = (channel: "WEB" | "APP") =>
+  const createCodCheckout = (channel: "WEB" | "APP", provider: "COD" | "ESEWA" | "KHALTI" = "COD") =>
     async (request: FastifyRequest, reply: FastifyReply) => {
     let ordersEnabled = channel === "APP" ? realCustomerOrdersEnabled() : true;
     if (channel === "WEB") {
@@ -257,10 +377,12 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
         code: "CUSTOMER_ORDERS_DISABLED",
       });
     }
+    if (provider !== "COD" && !onlineAvailable(provider)) {
+      return reply.status(503).send({ error: "Electronic payments are unavailable", code: "PAYMENTS_DISABLED" });
+    }
     const body = CodCheckoutBodySchema.parse(request.body);
     try {
-      return reply.status(201).send(
-        await checkout.createCodOrder({
+      const input = {
           ...body,
           customerId: customerId(request),
           storeId: body.store_id,
@@ -293,8 +415,24 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
             body.delivery_type === "DELIVERY"
               ? body.shipping_country
               : undefined,
-        }),
-      );
+        };
+      const order = provider === "COD"
+        ? await checkout.createCodOrder(input)
+        : await checkout.createElectronicOrder(input, provider);
+      if (provider === "COD") return reply.status(201).send(order);
+      try {
+        const intent = await new PaymentService().createPaymentIntent({
+          provider, amount_npr: Number(order.total_amount),
+          order_reference: order.id, customer_id: customerId(request),
+          store_id: order.store_id, idempotency_key: `checkout:${order.id}:${provider}`,
+          created_by: customerId(request),
+        });
+        return reply.status(201).send({ order, payment: safePayment(intent) });
+      } catch {
+        const current = await ownedPayment(order.id, customerId(request));
+        return reply.status(202).send({ order, payment: safePayment(current?.intent),
+          message: "Order saved; payment initiation needs review." });
+      }
     } catch (error) {
       if (error instanceof MemberPricingQuoteError) {
         return reply.status(error.statusCode).send({
@@ -317,7 +455,8 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
         message.includes("store") ||
         message.includes("delivery") ||
         message.includes("municipality") ||
-        message.includes("Address");
+        message.includes("Address") ||
+        message.includes("Khalti requires");
       if (!clientError) request.log.error({ error }, "COD checkout failed");
       return reply
         .status(clientError ? 409 : 500)
@@ -327,4 +466,8 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
 
   fastify.post("/checkout/cod", createCodCheckout("WEB"));
   fastify.post("/app/checkout/cod", createCodCheckout("APP"));
+  fastify.post("/checkout/esewa", createCodCheckout("WEB", "ESEWA"));
+  fastify.post("/checkout/khalti", createCodCheckout("WEB", "KHALTI"));
+  fastify.post("/app/checkout/esewa", createCodCheckout("APP", "ESEWA"));
+  fastify.post("/app/checkout/khalti", createCodCheckout("APP", "KHALTI"));
 }

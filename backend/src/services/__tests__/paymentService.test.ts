@@ -327,13 +327,20 @@ describe("PaymentService", () => {
 
       (query as jest.Mock)
         .mockResolvedValueOnce({ rows: [mockIntent] })
-        .mockResolvedValueOnce({ rows: [] }) // Update status
         .mockResolvedValueOnce({ rows: [mockIntent] }); // Read persisted status
+      const clientQuery = jest.fn(async (sql: string) =>
+        sql.includes("SELECT * FROM payment_intents")
+          ? { rows: [mockIntent] }
+          : { rows: [] });
+      (getPool as jest.Mock).mockReturnValue({
+        connect: async () => ({ query: clientQuery, release: jest.fn() }),
+      });
 
       const result = await paymentService.verifyPaymentStatus("intent-uuid");
 
       expect(result).toBeDefined();
       expect(result.provider).toBe("ESEWA");
+      expect(clientQuery).toHaveBeenCalledWith("COMMIT");
     });
 
     it("should throw error if intent not found", async () => {
