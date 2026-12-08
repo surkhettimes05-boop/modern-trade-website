@@ -102,7 +102,7 @@ export function OperationsSidebar() {
       title: 'Payments',
       href: '/operations/payments',
       icon: <CreditCard className="h-5 w-5" />,
-      capability: 'orders.read',
+      capability: 'reconciliation.manage',
     }] : []),
     {
       title: 'COD cash',

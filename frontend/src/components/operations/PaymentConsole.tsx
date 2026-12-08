@@ -18,6 +18,7 @@ export function PaymentConsole() {
   const [intents, setIntents] = useState<Intent[]>([]);
   const [reconciliations, setReconciliations] = useState<Reconciliation[]>([]);
   const [refunds, setRefunds] = useState<Refund[]>([]);
+  const [refundAccess, setRefundAccess] = useState(true);
   const [provider, setProvider] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
@@ -39,11 +40,12 @@ export function PaymentConsole() {
       const urls = [`/api/payments/summary?${params}`, `/api/payments/intents?${filter}`, `/api/payments/reconciliations?${params}`, `/api/payments/refunds?${params}&limit=50`];
       const responses = await Promise.all(urls.map((url) => resilientFetch(url, { credentials: 'include', cache: 'no-store' })));
       const bodies = await Promise.all(responses.map((response) => response.json()));
-      if (responses.some((response) => !response.ok)) throw new Error(bodies.find((body) => body?.error)?.error || 'Payment reports are unavailable');
+      if (responses.slice(0, 3).some((response) => !response.ok)) throw new Error(bodies.find((body) => body?.error)?.error || 'Payment reports are unavailable');
       setSummary(bodies[0] as Summary);
       setIntents(bodies[1] as Intent[]);
       setReconciliations(bodies[2] as Reconciliation[]);
-      setRefunds(bodies[3] as Refund[]);
+      setRefundAccess(responses[3].ok);
+      setRefunds(responses[3].ok ? bodies[3] as Refund[] : []);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Payment reports are unavailable'); }
     finally { setLoading(false); }
   }, [storeId, provider, status, search, dateFrom, dateTo]);
@@ -70,6 +72,6 @@ export function PaymentConsole() {
     </form>
     <section className="overflow-x-auto rounded-xl border bg-white"><h2 className="p-4 text-xl font-bold">Electronic transactions</h2>{loading ? <p className="p-4">Loading…</p> : <table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-y bg-slate-50"><th className="p-3">Transaction</th><th className="p-3">Provider</th><th className="p-3">Order</th><th className="p-3">Amount</th><th className="p-3">Status</th><th className="p-3">Provider reference</th><th className="p-3">Date</th></tr></thead><tbody>{intents.map((intent) => <tr key={intent.id} className="border-t"><td className="p-3 font-semibold">{intent.intent_number}</td><td className="p-3">{intent.provider}</td><td className="p-3">{intent.order_reference || '—'}</td><td className="p-3">{money(intent.amount_npr)}</td><td className="p-3">{intent.status}</td><td className="p-3">{intent.provider_transaction_id || '—'}</td><td className="p-3">{new Date(intent.created_at).toLocaleString('en-NP')}</td></tr>)}</tbody></table>}</section>
     <section className="rounded-xl border bg-white p-4"><h2 className="text-xl font-bold">Daily provider reconciliation</h2><p className="mt-1 text-sm text-slate-600">Refund execution and provider settlement matching remain unavailable until the merchant contract is certified.</p>{reconciliations.map((row) => <p key={row.id} className="mt-3 border-t pt-3 text-sm">{row.reconciliation_date} · {row.provider} · {row.reconciliation_status} · {row.transaction_count} local attempts · {row.provider_report_count ?? 'provider report pending'}</p>)}</section>
-    <section className="rounded-xl border bg-white p-4"><h2 className="text-xl font-bold">Refund requests</h2><p className="mt-1 text-sm text-slate-600">Requests wait for approved merchant refund processing. A request does not send money.</p>{refunds.length === 0 ? <p className="mt-3 text-sm">No refund requests</p> : refunds.map((row) => <p key={row.id} className="mt-3 border-t pt-3 text-sm">{row.refund_number} · {row.provider} · {money(row.amount_npr)} · {row.status} · {row.reason}</p>)}</section>
+    <section className="rounded-xl border bg-white p-4"><h2 className="text-xl font-bold">Refund requests</h2><p className="mt-1 text-sm text-slate-600">Requests wait for approved merchant refund processing. A request does not send money.</p>{!refundAccess ? <p className="mt-3 text-sm">Refund approval access is required to view this queue.</p> : refunds.length === 0 ? <p className="mt-3 text-sm">No refund requests</p> : refunds.map((row) => <p key={row.id} className="mt-3 border-t pt-3 text-sm">{row.refund_number} · {row.provider} · {money(row.amount_npr)} · {row.status} · {row.reason}</p>)}</section>
   </main>;
 }

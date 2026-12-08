@@ -23,7 +23,7 @@ const modules: Record<string, Module> = {
   shifts: { title: 'Shifts', capability: 'shifts.manage', description: 'Open, monitor, close, and reconcile cash shifts.', endpoint: '/api/shifts', create: { endpoint: '/api/shifts', label: 'Open shift', fields: [{ name: 'opening_cash', label: 'Opening cash', type: 'number', defaultValue: '5000' }] } },
   reconciliation: { title: 'Tender reconciliation', capability: 'reconciliation.manage', description: 'Review tender reconciliation records and variances.', endpoint: '/api/tender-reconciliations' },
   'cod-cash': { title: 'COD cash reconciliation', capability: 'reconciliation.manage', description: 'Count collected COD cash and record variances.' },
-  payments: { title: 'Payments and reconciliation', capability: 'orders.read', description: 'Review electronic attempts and settlement status.' },
+  payments: { title: 'Payments and reconciliation', capability: 'reconciliation.manage', description: 'Review electronic attempts and settlement status.' },
   devices: { title: 'Devices and sync', capability: 'devices.manage', description: 'Monitor POS device registration and offline-sync health.', endpoint: '/api/pos-devices/offline' },
 };
 
