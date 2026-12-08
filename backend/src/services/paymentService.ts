@@ -1090,6 +1090,24 @@ export class PaymentService {
           `UPDATE payment_intents SET status = 'REFUNDED', refunded_at = NOW(),
              updated_at = NOW() WHERE id = $1`, [intent.id],
         );
+        const completedRefunds = await client.query(
+          `UPDATE payment_refunds SET status = 'COMPLETED',
+                  completed_at = COALESCE(completed_at, NOW()), updated_at = NOW()
+            WHERE payment_intent_id = $1 AND status IN ('REQUESTED','PROCESSING')
+            RETURNING id`, [intent.id],
+        );
+        if (!completedRefunds.rows.length) {
+          const refundNumber = `REF-${crypto.randomUUID()}`;
+          await client.query(
+            `INSERT INTO payment_refunds
+              (refund_id, refund_number, payment_intent_id, provider, amount,
+               amount_npr, currency, reason, status, created_by, requested_at,
+               completed_at)
+             VALUES ($1,$1,$2,$3,$4,$4,'NPR',
+                     'Provider refund observed','COMPLETED','provider-status',NOW(),NOW())`,
+            [refundNumber, intent.id, intent.provider, intent.amount_npr],
+          );
+        }
         await client.query("COMMIT");
         return;
       }

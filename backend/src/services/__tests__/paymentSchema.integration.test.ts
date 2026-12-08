@@ -115,6 +115,51 @@ test("verified provider status records evidence and pays its matching order atom
     expect(refunded.status).toBe("REFUNDED");
     const refundedOrder = await query("SELECT payment_status FROM web_orders WHERE id = $1", [orderId]);
     expect(refundedOrder.rows[0].payment_status).toBe("REFUNDED");
+    const completedRefund = await query(
+      "SELECT status, completed_at FROM payment_refunds WHERE refund_number = $1",
+      [refund.refund_number],
+    );
+    expect(completedRefund.rows[0].status).toBe("COMPLETED");
+    expect(completedRefund.rows[0].completed_at).toBeTruthy();
+    await service.verifyPaymentStatus(intentId);
+    const refundCount = await query(
+      "SELECT COUNT(*)::int AS count FROM payment_refunds WHERE payment_intent_id = $1",
+      [intentId],
+    );
+    expect(refundCount.rows[0].count).toBe(1);
+    const externallyRefundedOrderId = randomUUID();
+    const externallyRefundedIntentNumber = `PAY-${randomUUID()}`;
+    await query(
+      `INSERT INTO web_orders (id, order_number, customer_id, store_id, status,
+         subtotal, total_amount, currency, payment_method, payment_status)
+       VALUES ($1,$2,$3,$4,'RECEIVED',100.25,100.25,'NPR','ESEWA','PAID')`,
+      [externallyRefundedOrderId, `WO-${externallyRefundedOrderId}`, customerId, storeId],
+    );
+    const externalIntent = await query(
+      `INSERT INTO payment_intents (intent_id, intent_number, order_id, order_reference,
+         provider, payment_method, amount, amount_npr, currency, status,
+         provider_transaction_id, customer_id, store_id)
+       VALUES ($1,$1,$2::uuid,$2::text,'ESEWA','ESEWA',100.25,100.25,'NPR',
+               'COMPLETED',$3,$4,$5) RETURNING id`,
+      [externallyRefundedIntentNumber, externallyRefundedOrderId,
+        `ES-${randomUUID()}`, customerId, storeId],
+    );
+    await query("UPDATE web_orders SET payment_intent_id = $2 WHERE id = $1",
+      [externallyRefundedOrderId, externalIntent.rows[0].id]);
+    providerFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ product_code: "EPAYTEST",
+        transaction_uuid: externallyRefundedIntentNumber, total_amount: 100.25,
+        status: "FULL_REFUND" }),
+    } as Response);
+    await service.verifyPaymentStatus(externalIntent.rows[0].id);
+    const observedRefund = await query(
+      "SELECT status, reason FROM payment_refunds WHERE payment_intent_id = $1",
+      [externalIntent.rows[0].id],
+    );
+    expect(observedRefund.rows).toMatchObject([
+      { status: "COMPLETED", reason: "Provider refund observed" },
+    ]);
   } finally {
     providerFetch.mockRestore();
     delete process.env.ESEWA_MERCHANT_CODE;
