@@ -66,7 +66,8 @@ describe("pilot feature controls", () => {
 
   it("uses the admin switch for production website orders", () => {
     expect(webCustomerOrdersEnabled(false, { NODE_ENV: "production" })).toBe(false);
-    expect(webCustomerOrdersEnabled(true, { NODE_ENV: "production" })).toBe(true);
+    expect(webCustomerOrdersEnabled(true, { NODE_ENV: "production" })).toBe(false);
+    expect(webCustomerOrdersEnabled(true, { NODE_ENV: "production", ENABLE_REAL_CUSTOMER_ORDERS: "true" })).toBe(true);
     expect(webCustomerOrdersEnabled(false, { NODE_ENV: "qa" })).toBe(true);
   });
 });

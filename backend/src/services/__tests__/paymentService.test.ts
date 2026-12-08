@@ -40,12 +40,33 @@ describe("PaymentService", () => {
       delete process.env.ENABLE_ELECTRONIC_PAYMENTS;
     });
 
+    it("rejects a client amount that differs from the canonical order", async () => {
+      process.env.ENABLE_ELECTRONIC_PAYMENTS = "true";
+      process.env.ESEWA_MERCHANT_CODE = "EPAYTEST";
+      process.env.ESEWA_SECRET_KEY = "test-secret";
+      const configuredService = new PaymentService();
+      (query as jest.Mock).mockResolvedValueOnce({ rows: [{
+        id: "order-1", store_id: "store-1", customer_id: "customer-1",
+        total_amount: "100.01", currency: "NPR", payment_method: "ESEWA",
+        payment_status: "PENDING", status: "RECEIVED",
+      }] });
+      await expect(configuredService.createPaymentIntent({
+        provider: "ESEWA", amount_npr: 100, order_reference: "order-1",
+        customer_id: "customer-1", store_id: "store-1",
+      })).rejects.toThrow("authoritative order");
+      expect(query).toHaveBeenCalledTimes(1);
+      delete process.env.ENABLE_ELECTRONIC_PAYMENTS;
+      delete process.env.ESEWA_MERCHANT_CODE;
+      delete process.env.ESEWA_SECRET_KEY;
+    });
+
     it("should return existing intent on idempotency key match", async () => {
       const mockExisting = {
         id: "existing-uuid",
         intent_number: "PAY-20240115-000001",
         provider: "CASH",
         amount_npr: 1000,
+        store_id: "store-uuid",
       };
 
       (query as jest.Mock).mockResolvedValue({ rows: [mockExisting] });
@@ -58,6 +79,17 @@ describe("PaymentService", () => {
       });
 
       expect(result.id).toBe("existing-uuid");
+    });
+
+    it("rejects a reused idempotency key with a different amount", async () => {
+      (query as jest.Mock).mockResolvedValueOnce({ rows: [{
+        id: "existing-uuid", provider: "CASH", amount_npr: "100.00",
+        store_id: "store-uuid", order_reference: null, customer_id: null,
+      }] });
+      await expect(paymentService.createPaymentIntent({
+        provider: "CASH", amount_npr: 100.01, store_id: "store-uuid",
+        idempotency_key: "reused-key",
+      })).rejects.toThrow("IDEMPOTENCY_CONFLICT");
     });
 
     it("should create CASH payment intent without provider URL", async () => {
@@ -93,19 +125,6 @@ describe("PaymentService", () => {
         status: "Success",
       };
 
-      const mockIntent = {
-        id: "intent-uuid",
-        intent_number: "PAY-20240115-000001",
-        status: "CREATED",
-      };
-
-      (query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [] }) // Duplicate check
-        .mockResolvedValueOnce({ rows: [{ id: "log-uuid" }] }) // Insert log
-        .mockResolvedValueOnce({ rows: [mockIntent] }) // Find intent
-        .mockResolvedValueOnce({ rows: [] }) // Update intent
-        .mockResolvedValueOnce({ rows: [] }); // Update log
-
       const result = await paymentService.processWebhook(
         "ESEWA",
         webhookData,
@@ -114,14 +133,10 @@ describe("PaymentService", () => {
 
       expect(result.success).toBe(false);
       expect(result.message).toBe("Invalid signature");
+      expect(query).not.toHaveBeenCalled();
     });
 
-    it("does not persist webhook credentials or sensitive raw payloads", async () => {
-      (query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ id: "log-uuid" }] })
-        .mockResolvedValueOnce({ rows: [] });
-
+    it("does not persist forged webhook credentials or sensitive raw payloads", async () => {
       await paymentService.processWebhook(
         "ESEWA",
         {
@@ -136,14 +151,7 @@ describe("PaymentService", () => {
         },
       );
 
-      const insertParameters = (query as jest.Mock).mock.calls[1][1];
-      expect(JSON.stringify(insertParameters)).not.toContain("secret-token");
-      expect(JSON.stringify(insertParameters)).not.toContain(
-        "secret-signature",
-      );
-      expect(JSON.stringify(insertParameters)).not.toContain(
-        "4111111111111111",
-      );
+      expect(query).not.toHaveBeenCalled();
     });
 
     it("should reject an unsigned Khalti webhook", async () => {
@@ -153,19 +161,6 @@ describe("PaymentService", () => {
         status: "Completed",
       };
 
-      const mockIntent = {
-        id: "intent-uuid",
-        intent_number: "PAY-20240115-000002",
-        status: "CREATED",
-      };
-
-      (query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ id: "log-uuid" }] })
-        .mockResolvedValueOnce({ rows: [mockIntent] })
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] });
-
       const result = await paymentService.processWebhook(
         "KHALTI",
         webhookData,
@@ -174,33 +169,59 @@ describe("PaymentService", () => {
 
       expect(result.success).toBe(false);
       expect(result.message).toBe("Invalid signature");
+      expect(query).not.toHaveBeenCalled();
     });
 
     it("should ignore duplicate webhook", async () => {
-      const webhookData = { transactionId: "tx-123", status: "Success" };
+      process.env.ESEWA_SECRET_KEY = "webhook-test-secret";
+      const configuredService = new PaymentService();
+      const webhookData = {
+        transaction_code: "tx-123", status: "COMPLETE", total_amount: "100",
+        transaction_uuid: "PAY-1", product_code: "EPAYTEST",
+        signed_field_names: "transaction_code,status,total_amount,transaction_uuid,product_code,signed_field_names",
+      };
+      const signature = (configuredService as any).calculateWebhookSignature("ESEWA", webhookData);
 
       (query as jest.Mock).mockResolvedValue({
-        rows: [{ id: "existing-log" }],
+        rows: [{ id: "existing-log", processing_status: "PROCESSED" }],
       });
 
-      const result = await paymentService.processWebhook(
+      const result = await configuredService.processWebhook(
         "ESEWA",
         webhookData,
-        {},
+        { "x-esewa-signature": signature },
       );
 
       expect(result.success).toBe(true);
       expect(result.message).toBe("Duplicate webhook ignored");
+      delete process.env.ESEWA_SECRET_KEY;
+    });
+
+    it("reclaims a failed verified callback for retry", async () => {
+      process.env.ESEWA_SECRET_KEY = "webhook-test-secret";
+      const configuredService = new PaymentService();
+      const webhookData = {
+        transaction_code: "tx-retry", status: "COMPLETE", total_amount: "100",
+        transaction_uuid: "PAY-1", product_code: "EPAYTEST",
+        signed_field_names: "transaction_code,status,total_amount,transaction_uuid,product_code,signed_field_names",
+      };
+      const signature = (configuredService as any).calculateWebhookSignature("ESEWA", webhookData);
+      (query as jest.Mock)
+        .mockResolvedValueOnce({ rows: [{ id: "old-log", processing_status: "FAILED" }] })
+        .mockResolvedValueOnce({ rows: [{ id: "old-log" }] })
+        .mockRejectedValueOnce(new Error("Provider temporarily unavailable"))
+        .mockResolvedValueOnce({ rows: [] });
+      const result = await configuredService.processWebhook("ESEWA", webhookData,
+        { "x-esewa-signature": signature });
+      expect(result.success).toBe(false);
+      expect(query).toHaveBeenNthCalledWith(2,
+        expect.stringContaining("processing_status = 'FAILED' RETURNING id"), ["old-log"]);
+      delete process.env.ESEWA_SECRET_KEY;
     });
 
     it("should reject webhook with invalid signature", async () => {
       const webhookData = { transactionId: "tx-123", status: "Success" };
       const headers = { "x-esewa-signature": "invalid-signature" };
-
-      (query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ id: "log-uuid" }] })
-        .mockResolvedValueOnce({ rows: [] });
 
       const result = await paymentService.processWebhook(
         "ESEWA",
@@ -210,20 +231,19 @@ describe("PaymentService", () => {
 
       expect(result.success).toBe(false);
       expect(result.message).toBe("Invalid signature");
-      expect(query).toHaveBeenNthCalledWith(
-        3,
-        expect.stringContaining("WHERE id = $1"),
-        ["log-uuid"],
-      );
+      expect(query).not.toHaveBeenCalled();
     });
 
     it("records a verified webhook processing failure against the webhook log", async () => {
       process.env.ESEWA_SECRET_KEY = "webhook-test-secret";
       const configuredPaymentService = new PaymentService();
       const webhookData = {
-        transactionId: "tx-processing-failure",
-        pid: "missing-intent",
-        signed_field_names: "transactionId,pid",
+        transaction_code: "tx-processing-failure",
+        status: "COMPLETE",
+        total_amount: "100",
+        transaction_uuid: "missing-intent",
+        product_code: "EPAYTEST",
+        signed_field_names: "transaction_code,status,total_amount,transaction_uuid,product_code,signed_field_names",
       };
       const signature = (
         configuredPaymentService as any
@@ -358,7 +378,7 @@ describe("PaymentService", () => {
   });
 
   describe("reconcilePayments", () => {
-    it("should reconcile payments with provider", async () => {
+    it("records a local reconciliation as pending provider evidence", async () => {
       const storesyncData = {
         transaction_count: 10,
         total_amount: 10000,
@@ -374,7 +394,7 @@ describe("PaymentService", () => {
         .mockResolvedValueOnce({ rows: [storesyncData] })
         .mockResolvedValueOnce({
           rows: [
-            { provider: "ESEWA", reconciliation_date: new Date("2024-01-15") },
+            { provider: "ESEWA", reconciliation_date: new Date("2024-01-15"), reconciliation_status: "PENDING_PROVIDER" },
           ],
         });
 
@@ -385,9 +405,11 @@ describe("PaymentService", () => {
 
       expect(result.provider).toBe("ESEWA");
       expect(result.reconciliation_date).toEqual(new Date("2024-01-15"));
+      expect(result.reconciliation_status).toBe("PENDING_PROVIDER");
+      expect((query as jest.Mock).mock.calls[1][1].slice(-5)).toEqual([null, null, null, null, "PENDING_PROVIDER"]);
     });
 
-    it("should calculate discrepancies when provider data differs", async () => {
+    it("does not manufacture a discrepancy or match from a missing report", async () => {
       const storesyncData = {
         transaction_count: 10,
         total_amount: 10000,
@@ -405,9 +427,9 @@ describe("PaymentService", () => {
           rows: [
             {
               provider: "ESEWA",
-              count_discrepancy: 10,
-              amount_discrepancy_npr: 10000,
-              reconciliation_status: "DISCREPANCY",
+              count_discrepancy: null,
+              amount_discrepancy_npr: null,
+              reconciliation_status: "PENDING_PROVIDER",
             },
           ],
         });
@@ -417,10 +439,9 @@ describe("PaymentService", () => {
         "ESEWA",
       );
 
-      // Provider data is mocked as 0, so discrepancies should be calculated
-      expect(result.count_discrepancy).toBe(10);
-      expect(result.amount_discrepancy_npr).toBe(10000);
-      expect(result.reconciliation_status).toBe("DISCREPANCY");
+      expect(result.count_discrepancy).toBeNull();
+      expect(result.amount_discrepancy_npr).toBeNull();
+      expect(result.reconciliation_status).toBe("PENDING_PROVIDER");
     });
   });
 
@@ -502,6 +523,37 @@ describe("PaymentService", () => {
   });
 
   describe("Provider request contracts", () => {
+    it("does not trust an eSewa status response with a different order", async () => {
+      process.env.ESEWA_MERCHANT_CODE = "EPAYTEST";
+      process.env.ESEWA_SECRET_KEY = "test-secret";
+      const configuredService = new PaymentService();
+      const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({
+        ok: true,
+        json: async () => ({ product_code: "EPAYTEST", transaction_uuid: "other-order",
+          total_amount: 100, status: "COMPLETE", ref_id: "REF-1" }),
+      } as Response);
+      await expect((configuredService as any).verifyEsewaStatus({
+        intent_number: "PAY-1", amount_npr: "100.00", status: "PENDING",
+      })).rejects.toThrow("transaction mismatch");
+      fetchMock.mockRestore();
+      delete process.env.ESEWA_MERCHANT_CODE;
+      delete process.env.ESEWA_SECRET_KEY;
+    });
+
+    it("does not trust a Khalti lookup without its transaction ID", async () => {
+      process.env.KHALTI_SECRET_KEY = "test-secret";
+      const configuredService = new PaymentService();
+      const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({
+        ok: true,
+        json: async () => ({ pidx: "PIDX-1", total_amount: 10000, status: "Completed" }),
+      } as Response);
+      await expect((configuredService as any).verifyKhaltiStatus({
+        amount_npr: "100.00", provider_metadata: { pidx: "PIDX-1" }, status: "PENDING",
+      })).rejects.toThrow("transaction ID");
+      fetchMock.mockRestore();
+      delete process.env.KHALTI_SECRET_KEY;
+    });
+
     it("creates the documented eSewa HMAC/base64 signature", () => {
       process.env.ESEWA_MERCHANT_CODE = "EPAYTEST";
       process.env.ESEWA_SECRET_KEY = "8gBm/:&EnhH.1/q";
@@ -531,7 +583,7 @@ describe("PaymentService", () => {
       const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({
         ok: true,
         json: async () => ({
-          payment_url: "https://khalti.example/pay",
+          payment_url: "https://test-pay.khalti.com/?pidx=pidx-1",
           pidx: "pidx-1",
         }),
       } as Response);
@@ -543,7 +595,7 @@ describe("PaymentService", () => {
         { orderName: "Test order" },
       );
 
-      expect(result.paymentUrl).toBe("https://khalti.example/pay");
+      expect(result.paymentUrl).toBe("https://test-pay.khalti.com/?pidx=pidx-1");
       expect(result.metadata.pidx).toBe("pidx-1");
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining("/epayment/initiate/"),

@@ -1,6 +1,7 @@
 import { query } from "../database/connection.js";
 import crypto from "crypto";
 import { MARKET } from "../config/market.js";
+import { assertKhaltiHostedUrl, assertSandboxEndpoint, esewaStatus, khaltiStatus, nprToPaisa } from "./paymentProviderContracts.js";
 
 interface PaymentIntent {
   id: string;
@@ -30,14 +31,16 @@ export class PaymentService {
   private readonly ESEWA_MERCHANT_CODE = process.env.ESEWA_MERCHANT_CODE;
   private readonly ESEWA_SECRET_KEY = process.env.ESEWA_SECRET_KEY;
   private readonly ESEWA_API_URL =
-    process.env.ESEWA_API_URL || "https://uat.esewa.com.np";
+    process.env.ESEWA_API_URL || "https://rc-epay.esewa.com.np";
+  private readonly ESEWA_STATUS_URL =
+    process.env.ESEWA_STATUS_URL || "https://rc.esewa.com.np";
   private readonly APP_URL = process.env.APP_URL;
   private readonly ESEWA_SUCCESS_URL = process.env.ESEWA_SUCCESS_URL;
   private readonly ESEWA_FAILURE_URL = process.env.ESEWA_FAILURE_URL;
   private readonly KHALTI_SECRET_KEY = process.env.KHALTI_SECRET_KEY;
   private readonly KHALTI_PUBLIC_KEY = process.env.KHALTI_PUBLIC_KEY;
   private readonly KHALTI_API_URL =
-    process.env.KHALTI_API_URL || "https://khalti.com/api/v2";
+    process.env.KHALTI_API_URL || "https://dev.khalti.com/api/v2";
   private readonly KHALTI_RETURN_URL = process.env.KHALTI_RETURN_URL;
   private readonly KHALTI_WEBSITE_URL = process.env.KHALTI_WEBSITE_URL;
 
@@ -56,19 +59,37 @@ export class PaymentService {
     metadata?: any;
     created_by?: string;
   }): Promise<PaymentIntent> {
-    if (
-      !Number.isFinite(paymentData.amount_npr) ||
-      paymentData.amount_npr <= 0
-    ) {
-      throw new Error("Amount must be greater than 0");
-    }
-    if (paymentData.amount_npr > 1_000_000) {
+    const amountPaisa = nprToPaisa(paymentData.amount_npr);
+    if (amountPaisa > 100_000_000) {
       throw new Error("Amount exceeds maximum limit");
     }
     if (paymentData.currency && paymentData.currency !== MARKET.currencyCode) {
       throw new Error(`Only ${MARKET.currencyCode} currency is supported`);
     }
     this.assertProviderAvailable(paymentData.provider);
+    if (paymentData.provider === "ESEWA" || paymentData.provider === "KHALTI") {
+      if (!paymentData.order_reference) {
+        throw new Error("Electronic payment requires an order reference");
+      }
+      const order = await query(
+        `SELECT id, store_id, customer_id, total_amount, currency,
+                payment_method, payment_status, status
+           FROM web_orders
+          WHERE id::text = $1 OR order_number = $1`,
+        [paymentData.order_reference],
+      );
+      const canonical = order.rows[0];
+      if (!canonical || canonical.store_id !== paymentData.store_id ||
+          canonical.payment_method !== paymentData.provider ||
+          canonical.payment_status !== "PENDING" ||
+          canonical.currency !== MARKET.currencyCode ||
+          ["CANCELLED", "FAILED"].includes(canonical.status) ||
+          (paymentData.customer_id && canonical.customer_id !== paymentData.customer_id) ||
+          nprToPaisa(canonical.total_amount) !== amountPaisa) {
+        throw new Error("Payment does not match an eligible authoritative order");
+      }
+      paymentData.order_reference = canonical.id;
+    }
     // Check idempotency
     if (paymentData.idempotency_key) {
       const existing = await query(
@@ -76,7 +97,15 @@ export class PaymentService {
         [paymentData.idempotency_key],
       );
       if (existing.rows.length > 0) {
-        return existing.rows[0];
+        const prior = existing.rows[0];
+        if (prior.provider !== paymentData.provider ||
+            nprToPaisa(prior.amount_npr) !== amountPaisa ||
+            prior.store_id !== paymentData.store_id ||
+            (prior.order_reference || null) !== (paymentData.order_reference || null) ||
+            (prior.customer_id || null) !== (paymentData.customer_id || null)) {
+          throw new Error("IDEMPOTENCY_CONFLICT");
+        }
+        return prior;
       }
     }
 
@@ -162,16 +191,8 @@ export class PaymentService {
       return { success: false, message: "Missing provider transaction ID" };
     }
 
-    // Check for duplicate
-    const duplicateCheck = await query(
-      "SELECT id FROM payment_webhook_logs WHERE provider = $1 AND webhook_id = $2",
-      [provider, webhookId],
-    );
-
-    const isDuplicate = duplicateCheck.rows.length > 0;
-    const originalWebhookId = isDuplicate ? duplicateCheck.rows[0].id : null;
-
-    // Verify signature
+    // Authenticate before reserving the replay key. An attacker must not be
+    // able to consume a valid provider event ID with an unsigned request.
     const signatureProvided = this.extractSignature(headers, webhookData);
     const signatureCalculated = this.calculateWebhookSignature(
       provider,
@@ -180,6 +201,21 @@ export class PaymentService {
     const signatureValid =
       Boolean(signatureProvided) &&
       this.safeEqual(signatureProvided, signatureCalculated);
+    if (!signatureValid) {
+      return { success: false, message: "Invalid signature" };
+    }
+
+    const duplicateCheck = await query(
+      "SELECT id, processing_status FROM payment_webhook_logs WHERE provider = $1 AND webhook_id = $2",
+      [provider, webhookId],
+    );
+    const prior = duplicateCheck.rows[0];
+    if (prior?.processing_status === "PROCESSED") {
+      return { success: true, message: "Duplicate webhook ignored" };
+    }
+    if (prior && prior.processing_status !== "FAILED") {
+      return { success: false, message: "Webhook is already processing" };
+    }
 
     const safeRequestHeaders = {
       "content-type": headers?.["content-type"] || null,
@@ -191,8 +227,14 @@ export class PaymentService {
       provider_transaction_id: providerTransactionId,
     };
 
-    // Log webhook
-    const logResult = await query(
+    // Failed verified callbacks may retry after an outage. Claim the row
+    // atomically so concurrent retry requests cannot both process it.
+    const logResult = prior ? await query(
+      `UPDATE payment_webhook_logs
+          SET processing_status = 'PENDING', processing_error = NULL
+        WHERE id = $1 AND processing_status = 'FAILED' RETURNING id`,
+      [prior.id],
+    ) : await query(
       `INSERT INTO payment_webhook_logs (
         provider, webhook_id, event_type, provider_transaction_id,
         request_headers, request_body, signature_provided, signature_calculated,
@@ -209,31 +251,17 @@ export class PaymentService {
         JSON.stringify(safeRequestBody),
         null,
         null,
-        signatureValid,
-        isDuplicate,
-        originalWebhookId,
-        isDuplicate ? "DUPLICATE" : "PENDING",
+        true,
+        false,
+        null,
+        "PENDING",
       ],
     );
 
     if (!logResult.rows[0]) {
-      return { success: true, message: "Duplicate webhook ignored" };
+      return { success: false, message: "Webhook is already processing" };
     }
     const webhookLogId = logResult.rows[0].id;
-
-    if (isDuplicate) {
-      return { success: true, message: "Duplicate webhook ignored" };
-    }
-
-    if (!signatureValid) {
-      await query(
-        `UPDATE payment_webhook_logs
-         SET processing_status = 'FAILED', processing_error = 'Invalid signature'
-         WHERE id = $1`,
-        [webhookLogId],
-      );
-      return { success: false, message: "Invalid signature" };
-    }
 
     // Process webhook based on provider
     try {
@@ -283,11 +311,11 @@ export class PaymentService {
     const paymentIntent = intent.rows[0];
 
     if (paymentIntent.provider === "ESEWA") {
-      const status = await this.verifyEsewaStatus(paymentIntent);
-      await this.updatePaymentStatus(intentId, status);
+      const verified = await this.verifyEsewaStatus(paymentIntent);
+      await this.updatePaymentStatus(intentId, verified.status, verified.reference);
     } else if (paymentIntent.provider === "KHALTI") {
-      const status = await this.verifyKhaltiStatus(paymentIntent);
-      await this.updatePaymentStatus(intentId, status);
+      const verified = await this.verifyKhaltiStatus(paymentIntent);
+      await this.updatePaymentStatus(intentId, verified.status, verified.reference);
     }
 
     const updated = await query("SELECT * FROM payment_intents WHERE id = $1", [
@@ -416,25 +444,9 @@ export class PaymentService {
 
     const storesyncData = storesyncResult.rows[0];
 
-    // Provider data is unavailable until a provider report contract is supplied.
-    let providerData = { count: 0, amount: 0 };
-    if (this.ESEWA_MERCHANT_CODE || this.KHALTI_SECRET_KEY) {
-      providerData = await this.fetchProviderReconciliation(
-        provider,
-        date,
-        storeId,
-      );
-    }
-
-    // Calculate discrepancies
-    const countDiscrepancy =
-      storesyncData.transaction_count - providerData.count;
-    const amountDiscrepancy = storesyncData.total_amount - providerData.amount;
-
-    const reconciliationStatus =
-      countDiscrepancy === 0 && amountDiscrepancy === 0
-        ? "MATCHED"
-        : "DISCREPANCY";
+    // A missing provider report cannot mean zero settlements. Keep the run
+    // pending until a certified report import is available.
+    const reconciliationStatus = "PENDING_PROVIDER";
 
     const result = await query(
       `INSERT INTO payment_reconciliation (
@@ -460,10 +472,10 @@ export class PaymentService {
         storesyncData.failed_amount,
         storesyncData.refunded_count,
         storesyncData.refunded_amount,
-        providerData.count,
-        providerData.amount,
-        countDiscrepancy,
-        amountDiscrepancy,
+        null,
+        null,
+        null,
+        null,
         reconciliationStatus,
       ],
     );
@@ -491,6 +503,7 @@ export class PaymentService {
     }
 
     const signedData = this.signEsewaData(intentNumber, amount);
+    assertSandboxEndpoint(this.ESEWA_API_URL, "rc-epay.esewa.com.np");
     const paymentUrl = `${this.ESEWA_API_URL.replace(/\/$/, "")}/api/epay/main/v2/form`;
 
     return {
@@ -507,7 +520,6 @@ export class PaymentService {
     webhookLogId: string,
   ): Promise<void> {
     const intentNumber = webhookData.transaction_uuid || webhookData.pid;
-    const status = webhookData.status || "FAILED";
 
     const intent = await query(
       "SELECT * FROM payment_intents WHERE intent_number = $1",
@@ -518,8 +530,7 @@ export class PaymentService {
       throw new Error("Payment intent not found for transaction ID");
     }
 
-    const expectedAmount = Number(intent.rows[0].amount_npr);
-    if (Number(webhookData.total_amount) !== expectedAmount) {
+    if (nprToPaisa(webhookData.total_amount) !== nprToPaisa(intent.rows[0].amount_npr)) {
       throw new Error("Payment amount does not match payment intent");
     }
     if (webhookData.product_code !== this.ESEWA_MERCHANT_CODE) {
@@ -528,13 +539,22 @@ export class PaymentService {
       );
     }
 
+    // A signed return only identifies the attempt. eSewa's status endpoint is
+    // the authority for settlement; the return body cannot mark an order paid.
+    const verified = await this.verifyEsewaStatus(intent.rows[0]);
+    if (verified.status === "COMPLETED" &&
+        webhookData.transaction_code !== verified.reference) {
+      throw new Error("eSewa callback and status reference mismatch");
+    }
     await query(
       `UPDATE payment_intents
-       SET status = $1, provider_transaction_id = $2, completed_at = NOW()
-       WHERE intent_number = $3`,
+       SET status = $1, provider_transaction_id = CASE
+             WHEN $1 = 'COMPLETED' THEN $2 ELSE provider_transaction_id END,
+           completed_at = CASE WHEN $1 = 'COMPLETED' THEN NOW() ELSE completed_at END
+       WHERE intent_number = $3 AND status NOT IN ('COMPLETED','REFUNDED')`,
       [
-        status === "COMPLETE" ? "COMPLETED" : "FAILED",
-        webhookData.transaction_code || webhookData.transactionId,
+        verified.status,
+        verified.reference,
         intentNumber,
       ],
     );
@@ -547,37 +567,42 @@ export class PaymentService {
 
   private async verifyEsewaStatus(
     paymentIntent: PaymentIntent,
-  ): Promise<string> {
+  ): Promise<{ status: string; reference: string | null }> {
     if (!this.ESEWA_MERCHANT_CODE || !this.ESEWA_SECRET_KEY) {
-      return paymentIntent.status;
+      return { status: paymentIntent.status, reference: null };
     }
 
+    assertSandboxEndpoint(this.ESEWA_STATUS_URL, "rc.esewa.com.np");
     const url = new URL(
-      `${this.ESEWA_API_URL.replace(/\/$/, "")}/api/epay/transaction/status/`,
+      `${this.ESEWA_STATUS_URL.replace(/\/$/, "")}/api/epay/transaction/status/`,
     );
     url.search = new URLSearchParams({
       product_code: this.ESEWA_MERCHANT_CODE,
       total_amount: String(paymentIntent.amount_npr),
       transaction_uuid: paymentIntent.intent_number,
     }).toString();
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(8_000) });
     if (!response.ok)
       throw new Error(`eSewa status verification failed: ${response.status}`);
     const data = (await response.json()) as {
       status?: string;
       total_amount?: number;
       transaction_uuid?: string;
+      product_code?: string;
+      ref_id?: string | null;
     };
-    if (Number(data.total_amount) !== Number(paymentIntent.amount_npr)) {
+    if (nprToPaisa(data.total_amount) !== nprToPaisa(paymentIntent.amount_npr)) {
       throw new Error("eSewa verification amount mismatch");
     }
-    if (
-      data.transaction_uuid &&
-      data.transaction_uuid !== paymentIntent.intent_number
-    ) {
+    if (data.transaction_uuid !== paymentIntent.intent_number ||
+        data.product_code !== this.ESEWA_MERCHANT_CODE) {
       throw new Error("eSewa verification transaction mismatch");
     }
-    return data.status === "COMPLETE" ? "COMPLETED" : data.status || "PENDING";
+    const status = esewaStatus(data.status);
+    if (status === "COMPLETED" && !data.ref_id) {
+      throw new Error("eSewa verification has no provider reference");
+    }
+    return { status, reference: data.ref_id || null };
   }
 
   private async refundEsewaPayment(
@@ -636,7 +661,7 @@ export class PaymentService {
     }
 
     const payload = {
-      amount: amount * 100, // Khalti uses paisa
+      amount: nprToPaisa(amount),
       purchase_order_id: intentNumber,
       purchase_order_name: metadata?.orderName || "StoreSync Purchase",
       return_url:
@@ -649,6 +674,7 @@ export class PaymentService {
         "KHALTI_RETURN_URL and KHALTI_WEBSITE_URL are required for Khalti payments",
       );
     }
+    assertSandboxEndpoint(this.KHALTI_API_URL, "dev.khalti.com");
     const response = await fetch(
       `${this.KHALTI_API_URL.replace(/\/$/, "")}/epayment/initiate/`,
       {
@@ -658,6 +684,7 @@ export class PaymentService {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8_000),
       },
     );
     if (!response.ok)
@@ -668,6 +695,7 @@ export class PaymentService {
     };
     if (!data.payment_url || !data.pidx)
       throw new Error("Khalti response missing payment_url or pidx");
+    assertKhaltiHostedUrl(data.payment_url, data.pidx);
     return {
       paymentUrl: data.payment_url,
       metadata: { production: true, payload, pidx: data.pidx },
@@ -679,7 +707,7 @@ export class PaymentService {
     webhookLogId: string,
   ): Promise<void> {
     const purchaseOrderId = webhookData.purchase_order_id;
-    const idx = webhookData.idx;
+    const idx = webhookData.pidx;
 
     const intent = await query(
       "SELECT * FROM payment_intents WHERE intent_number = $1",
@@ -690,15 +718,17 @@ export class PaymentService {
       throw new Error("Payment intent not found for purchase order ID");
     }
 
+    const metadata = intent.rows[0].provider_metadata || {};
+    if (metadata.pidx !== idx) throw new Error("Khalti pidx mismatch");
     const verified = await this.verifyKhaltiStatus(intent.rows[0]);
-    if (verified !== "COMPLETED")
+    if (verified.status !== "COMPLETED")
       throw new Error("Khalti payment is not completed");
 
     await query(
       `UPDATE payment_intents
        SET status = $1, provider_transaction_id = $2, completed_at = NOW()
-       WHERE intent_number = $3`,
-      [verified, idx, purchaseOrderId],
+       WHERE intent_number = $3 AND status NOT IN ('COMPLETED','REFUNDED')`,
+      [verified.status, verified.reference, purchaseOrderId],
     );
 
     await query(
@@ -709,9 +739,9 @@ export class PaymentService {
 
   private async verifyKhaltiStatus(
     paymentIntent: PaymentIntent,
-  ): Promise<string> {
+  ): Promise<{ status: string; reference: string | null }> {
     if (!this.KHALTI_SECRET_KEY) {
-      return paymentIntent.status;
+      return { status: paymentIntent.status, reference: null };
     }
 
     const metadata =
@@ -720,6 +750,7 @@ export class PaymentService {
         : paymentIntent.provider_metadata || {};
     const pidx = metadata.pidx || paymentIntent.provider_transaction_id;
     if (!pidx) throw new Error("Khalti payment intent has no pidx");
+    assertSandboxEndpoint(this.KHALTI_API_URL, "dev.khalti.com");
     const response = await fetch(
       `${this.KHALTI_API_URL.replace(/\/$/, "")}/epayment/lookup/`,
       {
@@ -729,6 +760,7 @@ export class PaymentService {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ pidx }),
+        signal: AbortSignal.timeout(8_000),
       },
     );
     if (!response.ok)
@@ -737,13 +769,18 @@ export class PaymentService {
       status?: string;
       total_amount?: number;
       pidx?: string;
+      transaction_id?: string | null;
     };
-    if (data.pidx && data.pidx !== pidx)
+    if (data.pidx !== pidx)
       throw new Error("Khalti verification transaction mismatch");
-    if (Number(data.total_amount) !== Number(paymentIntent.amount_npr) * 100) {
+    if (data.total_amount !== nprToPaisa(paymentIntent.amount_npr)) {
       throw new Error("Khalti verification amount mismatch");
     }
-    return data.status === "Completed" ? "COMPLETED" : data.status || "PENDING";
+    const status = khaltiStatus(data.status);
+    if (status === "COMPLETED" && !data.transaction_id) {
+      throw new Error("Khalti verification has no transaction ID");
+    }
+    return { status, reference: data.transaction_id || null };
   }
 
   private async refundKhaltiPayment(
@@ -789,7 +826,8 @@ export class PaymentService {
     if (provider === "ESEWA") {
       const secret = this.ESEWA_SECRET_KEY;
       const signedFieldNames = String(data.signed_field_names || "");
-      if (!secret || !signedFieldNames) return "";
+      if (!secret || signedFieldNames !==
+          "transaction_code,status,total_amount,transaction_uuid,product_code,signed_field_names") return "";
       const message = signedFieldNames
         .split(",")
         .map((field) => `${field}=${data[field] ?? ""}`)
@@ -800,11 +838,9 @@ export class PaymentService {
         .digest("base64");
     }
     if (provider === "KHALTI") {
-      if (!this.KHALTI_SECRET_KEY) return "";
-      return crypto
-        .createHmac("sha256", this.KHALTI_SECRET_KEY)
-        .update(JSON.stringify(data))
-        .digest("hex");
+      // KPG-2 documents an unsigned browser return. It must be looked up by
+      // pidx; an invented HMAC over JSON would give false authentication.
+      return "";
     }
     return "";
   }
@@ -818,9 +854,9 @@ export class PaymentService {
 
   private extractWebhookId(provider: string, data: any): string {
     if (provider === "ESEWA") {
-      return data.transactionId || data.pid || data.tId || "";
+      return data.transaction_code || data.transactionId || data.pid || data.tId || "";
     } else if (provider === "KHALTI") {
-      return data.idx || data.transaction_id || "";
+      return data.pidx || data.idx || data.transaction_id || "";
     }
     return "";
   }
@@ -836,9 +872,9 @@ export class PaymentService {
 
   private extractProviderTransactionId(provider: string, data: any): string {
     if (provider === "ESEWA") {
-      return data.transactionId || data.pid || "";
+      return data.transaction_code || data.transactionId || data.pid || "";
     } else if (provider === "KHALTI") {
-      return data.idx || "";
+      return data.pidx || data.idx || "";
     }
     return "";
   }
@@ -856,28 +892,19 @@ export class PaymentService {
   private async updatePaymentStatus(
     intentId: string,
     status: string,
+    providerReference: string | null,
   ): Promise<void> {
-    await query(`UPDATE payment_intents SET status = $1 WHERE id = $2`, [
+    await query(`UPDATE payment_intents
+      SET status = $1,
+          provider_transaction_id = CASE WHEN $1 = 'COMPLETED' THEN $3 ELSE provider_transaction_id END,
+          completed_at = CASE WHEN $1 = 'COMPLETED' THEN COALESCE(completed_at, NOW()) ELSE completed_at END,
+          updated_at = NOW()
+      WHERE id = $2
+      AND status NOT IN ('COMPLETED','REFUNDED')`, [
       status,
       intentId,
+      providerReference,
     ]);
-  }
-
-  private async fetchProviderReconciliation(
-    provider: string,
-    _date: Date,
-    _storeId?: string,
-  ): Promise<{ count: number; amount: number }> {
-    // Mock implementation - would call provider API in production
-    if (provider === "ESEWA" && !this.ESEWA_MERCHANT_CODE) {
-      return { count: 0, amount: 0 };
-    }
-    if (provider === "KHALTI" && !this.KHALTI_SECRET_KEY) {
-      return { count: 0, amount: 0 };
-    }
-    throw new Error(
-      `${provider} reconciliation API is not defined by the current integration contract`,
-    );
   }
 
   private assertProviderAvailable(

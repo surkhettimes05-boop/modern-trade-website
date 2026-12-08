@@ -1,5 +1,6 @@
 import { getPool, query } from "../database/connection.js";
 import { webCheckoutGoogleReady } from "../config/integrations.js";
+import { realCustomerOrdersEnabled } from "../config/releaseFeatures.js";
 
 const FLAG_KEY = "web_checkout_open";
 
@@ -26,7 +27,8 @@ export async function webCheckoutAcceptingOrders(
   run: QueryFunction = query,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<boolean> {
-  return webCheckoutGoogleReady(env) && await webCheckoutOpen(run);
+  return realCustomerOrdersEnabled(env) &&
+    webCheckoutGoogleReady(env) && await webCheckoutOpen(run);
 }
 
 export async function webCheckoutReadiness(run: QueryFunction = query): Promise<CheckoutReadinessCheck[]> {

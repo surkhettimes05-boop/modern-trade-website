@@ -13,11 +13,13 @@ describe("production website checkout", () => {
     expect(await webCheckoutAcceptingOrders(openFlag, { ...production, SMS_PROVIDER: "twilio_verify" })).toBe(false);
   });
 
-  it("opens only when Firebase Google and the admin flag are both ready", async () => {
+  it("opens only when the founder order flag, Google verification and admin flag are ready", async () => {
     const configured = {
       ...production,
       FIREBASE_PROJECT_ID: "pasalho-test",
+      ENABLE_REAL_CUSTOMER_ORDERS: "true",
     };
+    expect(await webCheckoutAcceptingOrders(openFlag, { ...configured, ENABLE_REAL_CUSTOMER_ORDERS: "false" })).toBe(false);
     expect(await webCheckoutAcceptingOrders(openFlag, configured)).toBe(true);
     expect(await webCheckoutAcceptingOrders(closedFlag, configured)).toBe(false);
   });
