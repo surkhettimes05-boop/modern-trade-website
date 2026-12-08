@@ -8,6 +8,7 @@ import { LocationPicker, ProductCard, useShop } from '@/components/CommerceClien
 import BrandLogo from '@/components/BrandLogo';
 
 const hero = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1800&q=90';
+const foundingSignupEnabled = process.env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED === 'true';
 const fallbackTiles = [
   'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=720&q=85',
   'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=720&q=85',
@@ -105,7 +106,7 @@ export default function Home() {
   ];
 
   return <>
-    {browseOnly && <FoundingInvitation />}
+    {browseOnly && foundingSignupEnabled && <FoundingInvitation />}
     <section className="quick-hero shell">
       <Image className="quick-hero-image" src={heroImage} alt="Fresh vegetables and groceries at a local market" fill priority unoptimized sizes="100vw" />
       <div className="quick-hero-copy">
