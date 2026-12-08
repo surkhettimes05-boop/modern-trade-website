@@ -1,4 +1,4 @@
-import { query } from "../database/connection.js";
+import { getPool, query } from "../database/connection.js";
 import crypto from "crypto";
 import { MARKET } from "../config/market.js";
 import { assertKhaltiHostedUrl, assertSandboxEndpoint, esewaStatus, khaltiStatus, nprToPaisa } from "./paymentProviderContracts.js";
@@ -109,6 +109,10 @@ export class PaymentService {
       }
     }
 
+    if (paymentData.provider === "ESEWA" || paymentData.provider === "KHALTI") {
+      return this.createElectronicIntent(paymentData, amountPaisa);
+    }
+
     const intentNumber = await this.generateIntentNumber();
     const signature = this.calculatePaymentSignature(
       intentNumber,
@@ -119,24 +123,7 @@ export class PaymentService {
     let providerPaymentUrl: string | null = null;
     let providerMetadata: any = {};
 
-    // Provider-specific initialization
-    if (paymentData.provider === "ESEWA") {
-      const esewaData = await this.initiateEsewaPayment(
-        intentNumber,
-        paymentData.amount_npr,
-        paymentData.order_reference,
-      );
-      providerPaymentUrl = esewaData.paymentUrl;
-      providerMetadata = esewaData.metadata;
-    } else if (paymentData.provider === "KHALTI") {
-      const khaltiData = await this.initiateKhaltiPayment(
-        intentNumber,
-        paymentData.amount_npr,
-        paymentData.metadata,
-      );
-      providerPaymentUrl = khaltiData.paymentUrl;
-      providerMetadata = khaltiData.metadata;
-    } else if (paymentData.provider === "MOCK_QR") {
+    if (paymentData.provider === "MOCK_QR") {
       providerMetadata = {
         sandbox: true,
         qr_payload: `pasalho://pay?intent=${encodeURIComponent(intentNumber)}&amount=${paymentData.amount_npr}&currency=${MARKET.currencyCode}`,
@@ -145,11 +132,13 @@ export class PaymentService {
 
     const result = await query(
       `INSERT INTO payment_intents (
-        intent_number, provider, amount_npr, currency, status,
+        intent_id, intent_number, provider, amount, amount_npr,
+        payment_method, currency, status,
         order_reference, customer_id, store_id, device_id,
         provider_payment_url, provider_metadata, signature,
         idempotency_key, metadata, created_by
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+      ) VALUES ($1, $1, $2, $3, $3, $2, $4, $5, $6, $7, $8,
+                $9, $10, $11, $12, $13, $14, $15)
       RETURNING *`,
       [
         intentNumber,
@@ -171,6 +160,107 @@ export class PaymentService {
     );
 
     return result.rows[0];
+  }
+
+  private async createElectronicIntent(
+    paymentData: {
+      provider: "ESEWA" | "KHALTI" | "CASH" | "CARD" | "MOCK_QR";
+      amount_npr: number;
+      currency?: string;
+      order_reference?: string;
+      customer_id?: string;
+      store_id: string;
+      device_id?: string;
+      idempotency_key?: string;
+      metadata?: any;
+      created_by?: string;
+    },
+    amountPaisa: number,
+  ): Promise<PaymentIntent> {
+    const orderId = paymentData.order_reference;
+    if (!orderId) throw new Error("Electronic payment requires an order reference");
+    const client = await getPool().connect();
+    let reserved: PaymentIntent;
+    try {
+      await client.query("BEGIN");
+      // Serialize all processes attempting to charge the same canonical order.
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`payment:${orderId}`]);
+      const order = await client.query(
+        `SELECT id, store_id, customer_id, total_amount, currency,
+                payment_method, payment_status, status
+           FROM web_orders WHERE id = $1 FOR UPDATE`,
+        [orderId],
+      );
+      const canonical = order.rows[0];
+      if (!canonical || canonical.store_id !== paymentData.store_id ||
+          canonical.customer_id !== paymentData.customer_id ||
+          canonical.payment_method !== paymentData.provider ||
+          canonical.payment_status !== "PENDING" ||
+          canonical.currency !== MARKET.currencyCode ||
+          ["CANCELLED", "FAILED"].includes(canonical.status) ||
+          nprToPaisa(canonical.total_amount) !== amountPaisa) {
+        throw new Error("Payment does not match an eligible authoritative order");
+      }
+      const active = await client.query(
+        `SELECT * FROM payment_intents
+          WHERE order_reference = $1 AND provider = $2
+            AND status IN ('CREATED','PROCESSING','PENDING','COMPLETED','REFUNDED')
+          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+        [orderId, paymentData.provider],
+      );
+      if (active.rows[0]) {
+        await client.query("COMMIT");
+        return active.rows[0];
+      }
+      const generated = await client.query("SELECT generate_payment_intent_number() AS number");
+      const intentNumber = generated.rows[0].number;
+      const signature = this.calculatePaymentSignature(
+        intentNumber, paymentData.amount_npr, paymentData.provider,
+      );
+      const inserted = await client.query(
+        `INSERT INTO payment_intents (
+           intent_id, intent_number, provider, amount, amount_npr,
+           payment_method, currency, status, order_id, order_reference,
+           customer_id, store_id, device_id,
+           provider_metadata, signature, idempotency_key, metadata,
+           created_by, expires_at
+         ) VALUES ($1,$1,$2,$3,$3,$2,$4,'PROCESSING',$5,$5,$6,$7,$8,'{}'::jsonb,
+                   $9,$10,$11,$12,NOW() + INTERVAL '60 minutes')
+         RETURNING *`,
+        [intentNumber, paymentData.provider, paymentData.amount_npr,
+         MARKET.currencyCode, orderId, paymentData.customer_id,
+         paymentData.store_id, paymentData.device_id || null, signature,
+         paymentData.idempotency_key || null,
+         JSON.stringify(paymentData.metadata || {}),
+         paymentData.created_by || "system"],
+      );
+      reserved = inserted.rows[0];
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    try {
+      const initiated = paymentData.provider === "ESEWA"
+        ? await this.initiateEsewaPayment(reserved.intent_number, paymentData.amount_npr)
+        : await this.initiateKhaltiPayment(reserved.intent_number, paymentData.amount_npr, paymentData.metadata);
+      const updated = await query(
+        `UPDATE payment_intents
+            SET status = 'PENDING', provider_payment_url = $2,
+                provider_metadata = $3::jsonb, updated_at = NOW()
+          WHERE id = $1 AND status = 'PROCESSING' RETURNING *`,
+        [reserved.id, initiated.paymentUrl, JSON.stringify(initiated.metadata)],
+      );
+      if (!updated.rows[0]) throw new Error("Payment attempt changed during initiation");
+      return updated.rows[0];
+    } catch (error) {
+      // A provider may have accepted a timed-out request. Keep PROCESSING so
+      // a retry cannot make a second charge without manual reconciliation.
+      throw error;
+    }
   }
 
   /**
@@ -309,6 +399,9 @@ export class PaymentService {
     }
 
     const paymentIntent = intent.rows[0];
+    if (!["ESEWA", "KHALTI"].includes(paymentIntent.provider)) {
+      return paymentIntent;
+    }
 
     if (paymentIntent.provider === "ESEWA") {
       const verified = await this.verifyEsewaStatus(paymentIntent);
@@ -346,6 +439,9 @@ export class PaymentService {
     }
 
     const paymentIntent = intent.rows[0];
+    if (!["ESEWA", "KHALTI"].includes(paymentIntent.provider)) {
+      throw new Error("Refund provider is not supported");
+    }
 
     if (paymentIntent.status !== "COMPLETED") {
       throw new Error("Payment must be completed before refund");
@@ -450,7 +546,7 @@ export class PaymentService {
 
     const result = await query(
       `INSERT INTO payment_reconciliation (
-        reconciliation_date, provider, store_id,
+        reconciliation_id, date, reconciliation_date, provider, store_id,
         transaction_count, total_amount_npr,
         successful_count, successful_amount_npr,
         failed_count, failed_amount_npr,
@@ -458,7 +554,8 @@ export class PaymentService {
         provider_report_count, provider_report_amount_npr,
         count_discrepancy, amount_discrepancy_npr,
         reconciliation_status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+      ) VALUES ('REC-' || gen_random_uuid()::text, $1, $1, $2, $3,
+                $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
       RETURNING *`,
       [
         date,
@@ -509,7 +606,7 @@ export class PaymentService {
     return {
       paymentUrl,
       metadata: {
-        production: true,
+        sandbox: true,
         form: Object.fromEntries(new URLSearchParams(signedData)),
       },
     };
@@ -698,7 +795,7 @@ export class PaymentService {
     assertKhaltiHostedUrl(data.payment_url, data.pidx);
     return {
       paymentUrl: data.payment_url,
-      metadata: { production: true, payload, pidx: data.pidx },
+      metadata: { sandbox: true, payload, pidx: data.pidx },
     };
   }
 

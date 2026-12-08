@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "@jest/globals";
 import { PaymentService } from "../paymentService.js";
-import { query } from "../../database/connection.js";
+import { getPool, query } from "../../database/connection.js";
 
 jest.mock("../../database/connection.js");
 
@@ -58,6 +58,49 @@ describe("PaymentService", () => {
       delete process.env.ENABLE_ELECTRONIC_PAYMENTS;
       delete process.env.ESEWA_MERCHANT_CODE;
       delete process.env.ESEWA_SECRET_KEY;
+    });
+
+    it("reserves a Khalti attempt before calling the sandbox provider", async () => {
+      process.env.ENABLE_ELECTRONIC_PAYMENTS = "true";
+      process.env.KHALTI_SECRET_KEY = "test-secret";
+      process.env.KHALTI_PUBLIC_KEY = "test-public";
+      process.env.APP_URL = "https://merchant.example";
+      const configuredService = new PaymentService();
+      const canonical = { id: "order-1", store_id: "store-1", customer_id: "customer-1",
+        total_amount: "100.00", currency: "NPR", payment_method: "KHALTI",
+        payment_status: "PENDING", status: "PENDING_PAYMENT" };
+      const events: string[] = [];
+      (query as jest.Mock)
+        .mockResolvedValueOnce({ rows: [canonical] })
+        .mockImplementationOnce(async () => { events.push("provider-url-saved"); return { rows: [{ id: "intent-1", status: "PENDING" }] }; });
+      const clientQuery = jest.fn(async (sql: string) => {
+        if (sql.includes("FROM web_orders")) return { rows: [canonical] };
+        if (sql.includes("FROM payment_intents")) return { rows: [] };
+        if (sql.includes("generate_payment_intent_number")) return { rows: [{ number: "PAY-1" }] };
+        if (sql.includes("INSERT INTO payment_intents")) {
+          events.push("attempt-reserved");
+          return { rows: [{ id: "intent-1", intent_number: "PAY-1", status: "PROCESSING" }] };
+        }
+        return { rows: [] };
+      });
+      (getPool as jest.Mock).mockReturnValue({ connect: async () => ({ query: clientQuery, release: jest.fn() }) });
+      const fetchMock = jest.spyOn(global, "fetch").mockImplementation(async () => {
+        events.push("provider-called");
+        return { ok: true, json: async () => ({
+          pidx: "PIDX-1", payment_url: "https://test-pay.khalti.com/?pidx=PIDX-1",
+        }) } as Response;
+      });
+      const result = await configuredService.createPaymentIntent({
+        provider: "KHALTI", amount_npr: 100, order_reference: "order-1",
+        customer_id: "customer-1", store_id: "store-1",
+      });
+      expect(result.status).toBe("PENDING");
+      expect(events).toEqual(["attempt-reserved", "provider-called", "provider-url-saved"]);
+      fetchMock.mockRestore();
+      delete process.env.ENABLE_ELECTRONIC_PAYMENTS;
+      delete process.env.KHALTI_SECRET_KEY;
+      delete process.env.KHALTI_PUBLIC_KEY;
+      delete process.env.APP_URL;
     });
 
     it("should return existing intent on idempotency key match", async () => {

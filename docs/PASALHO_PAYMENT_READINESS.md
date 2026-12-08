@@ -13,7 +13,12 @@ evidence already exist in migrations 040 and 050. The Founding 1000 flow was
 not changed.
 
 The older phase 4 payment engine contains eSewa and Khalti adapters, intent,
-refund, webhook, and reconciliation tables, plus append-only payment evidence.
+refund, webhook, and reconciliation code, plus append-only payment evidence.
+The canonical migration manifest never included `phase4_payment_schema.sql`.
+The live migration path instead creates older payment tables in
+`expansion_phase2_schema.sql`; their required columns differ from the service's
+queries. Migration 054 bridges that discrepancy without replacing historical
+tables or discarding their data.
 It is behind `ENABLE_ELECTRONIC_PAYMENTS`, which is rejected in production by
 `validatePilotFeatureEnvironment`. The adapters are **not certified**: the
 generic provider classes still contain placeholders; no electronic order
@@ -45,24 +50,30 @@ Provider refund and report APIs have not been validated for this merchant.
   returned hosted URL must point to its matching sandbox pidx.
 - A daily electronic reconciliation without a certified provider report is
   labelled `PENDING_PROVIDER`, with no invented zero settlement or discrepancy.
+- Migration 054 adds the missing payment service columns, webhook log table,
+  and a unique active order/provider attempt guard. The service writes the
+  older required fields as well. For electronic initiation, it reserves and
+  commits a `PROCESSING` attempt under a per-order lock before any provider
+  call. An uncertain network result keeps that attempt reserved for manual
+  review; a retry cannot issue a second provider initiation.
 
 These changes are code-level protections. **No live provider sandbox payment
-was performed** because PASALHO merchant credentials and a public test return
-origin were not supplied. No real customer ordering or payments were enabled.
+was performed** because PASALHO merchant sandbox access is pending. No real
+customer ordering or payments were enabled.
 
-Backend type checking, production build, all 69 backend test suites (432
-tests), static security checks, and the production dependency audit passed on
-the isolated branch. Lint completed with one pre-existing warning in
+Backend type checking and all 70 backend test suites (434 tests) passed with
+migration 054. The earlier production build, static security checks, and the
+production dependency audit passed on the isolated branch. Lint completed with one pre-existing warning in
 `creatorManagement.ts`. An end-to-end provider claim requires the live sandbox
 matrix below; mocks are not proof of provider interoperability.
 
 ## Open implementation and certification work
 
 1. Build electronic order creation from the canonical checkout transaction,
-   preserving price, stock, delivery, and idempotency checks. Add a durable
-   payment-attempt table and one active attempt constraint. Reserve an attempt
-   before the Khalti network initiation call so concurrent requests cannot
-   initiate two charges. Bind every attempt to the canonical order ID.
+   preserving price, stock, delivery, and idempotency checks. The guarded
+   attempt reservation now exists, but there is no public customer order flow
+   to exercise it. Decide the operational resolution path for `PROCESSING`
+   attempts after uncertain provider initiation.
 2. Implement eSewa browser return and Khalti GET return handlers and a
    customer-owned payment status API. A return must trigger provider lookup;
    it must never mark an order paid by itself. Persist append-only verified
@@ -112,8 +123,10 @@ This work has not been deployed. Keep `ENABLE_REAL_CUSTOMER_ORDERS=false` and
 `ENABLE_ELECTRONIC_PAYMENTS=false` on Render, and keep the admin website
 checkout switch closed. On a test environment, deploy the backend and website
 from a reviewed commit, leave production flags off, set sandbox credentials as
-backend secrets, and run the payment test matrix. No database migration is
-required by the changes in this work.
+backend secrets, apply migration 054 with a database backup, and run the
+payment test matrix. Before applying migration 054 to an existing environment,
+check for duplicate active `(order_reference, provider)` rows; the unique
+index intentionally rejects those until resolved.
 
 For rollback, first set both server flags false and close the admin checkout
 switch. Confirm `/api/public/checkout-status` returns `enabled: false`; then
