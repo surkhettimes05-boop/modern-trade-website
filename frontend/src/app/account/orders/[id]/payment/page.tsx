@@ -51,6 +51,7 @@ export default function OrderPaymentPage() {
   const payment = view?.payment;
   const order = view?.order;
   const paid = order?.payment_status === 'PAID' && payment?.status === 'COMPLETED';
+  const fulfillmentReview = paid && order?.status === 'PENDING_PAYMENT';
   const retryable = payment && ['FAILED', 'CANCELLED', 'EXPIRED'].includes(payment.status);
   const khaltiUrl = payment?.provider === 'KHALTI' ? sandboxUrl(payment.provider_payment_url, 'test-pay.khalti.com') : null;
   const esewaUrl = payment?.provider === 'ESEWA' ? sandboxUrl(payment.provider_payment_url, 'rc-epay.esewa.com.np') : null;
@@ -61,7 +62,7 @@ export default function OrderPaymentPage() {
       <p className="font-semibold">Order {order.order_number}</p>
       <p className="mt-2">Amount due: <strong>{formatPrice(Number(order.total_amount))}</strong></p>
       <p className="mt-2">Method: {order.payment_method}</p>
-      <p className="mt-2" role="status">{paid ? 'Payment verified. Your receipt is ready.' : `Payment ${payment?.status?.toLowerCase() || 'not started'}. Your order is ${order.payment_status.toLowerCase()}.`}</p>
+      <p className="mt-2" role="status">{fulfillmentReview ? 'Payment verified. Stock reservation needs staff review before fulfillment.' : paid ? 'Payment verified. Your receipt is ready.' : `Payment ${payment?.status?.toLowerCase() || 'not started'}. Your order is ${order.payment_status.toLowerCase()}.`}</p>
       {payment && <p className="mt-2 text-sm text-slate-600">Transaction {payment.intent_number}</p>}
     </section>}
     {error && <p role="alert" className="mt-4 rounded bg-red-50 p-3 text-red-700">{error}</p>}
