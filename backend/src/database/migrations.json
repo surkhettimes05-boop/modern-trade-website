@@ -222,5 +222,13 @@
   [
     "053_pos_cash_tender",
     "../database/053_pos_cash_tender.sql"
+  ],
+  [
+    "054_web_checkout_release_approvals",
+    "../database/054_web_checkout_release_approvals.sql"
+  ],
+  [
+    "055_app_checkout_release_identity",
+    "../database/055_app_checkout_release_identity.sql"
   ]
 ]

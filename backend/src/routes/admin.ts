@@ -18,6 +18,8 @@ import {
   webCheckoutOpen,
   webCheckoutReadiness,
 } from "../services/webCheckoutControlService.js";
+import { allReleaseApprovalGates, changeReleaseApproval, type ReleaseApprovalKey } from "../services/webCheckoutReleaseApprovalService.js";
+import { appCheckoutReadiness } from "../services/appCheckoutControlService.js";
 
 type AdminActor = {
   id: string;
@@ -40,7 +42,7 @@ async function allowedStoreIds(
   user: AdminActor,
   requestedStoreId?: string,
 ): Promise<string[] | null> {
-  if (user.scopeType === "GLOBAL" || isPrivileged(user))
+  if (user.scopeType === "GLOBAL")
     return requestedStoreId ? [requestedStoreId] : null;
   if (user.scopeType === "ORGANIZATION" && user.scopeOrganizationId) {
     const result = await query(
@@ -60,6 +62,10 @@ async function allowedStoreIds(
 
 function actor(request: { user?: unknown }): AdminActor {
   return request.user as AdminActor;
+}
+
+function canManageSharedCatalog(user: AdminActor): boolean {
+  return user.scopeType === "GLOBAL";
 }
 
 // Validation schemas
@@ -94,6 +100,7 @@ const storeHoursSchema = z.object({
   saturday: z.string().trim().min(1).max(100),
   sunday: z.string().trim().min(1).max(100),
 }).strict();
+const releaseGateKeySchema = z.enum(allReleaseApprovalGates.map((gate) => gate.key) as [ReleaseApprovalKey, ...ReleaseApprovalKey[]]);
 
 export async function adminRoutes(fastify: FastifyInstance) {
   // Use centralized authentication middleware
@@ -156,10 +163,39 @@ export async function adminRoutes(fastify: FastifyInstance) {
     }
   });
 
-  fastify.get("/checkout-control", async () => ({
-    enabled: await webCheckoutOpen(),
-    readiness: await webCheckoutReadiness(),
-  }));
+  fastify.get("/checkout-control", async () => {
+    const [enabled, readiness, appReadiness] = await Promise.all([webCheckoutOpen(), webCheckoutReadiness(), appCheckoutReadiness()]);
+    return { enabled, acceptingOrders: enabled && readiness.every((check) => check.ready), readiness,
+      appAcceptingOrders: appReadiness.every((check) => check.ready), appReadiness };
+  });
+
+  fastify.post("/checkout-control/approvals/:gateKey", async (request, reply) => {
+    const user = actor(request);
+    if (!isPrivileged(user) || user.scopeType !== "GLOBAL")
+      return reply.status(403).send({ error: "Global system administrator required" });
+    const gateKey = releaseGateKeySchema.parse((request.params as { gateKey: string }).gateKey);
+    const body = z.object({
+      signer_name: z.string().trim().min(3).max(120),
+      evidence_reference: z.string().trim().min(8).max(500),
+    }).strict().parse(request.body);
+    await changeReleaseApproval({ gateKey, signerName: body.signer_name,
+      evidenceReference: body.evidence_reference, revoke: false, id: user.id,
+      roleKey: user.roleKey, capabilities: user.capabilities, ipAddress: request.ip,
+      userAgent: request.headers["user-agent"], correlationId: request.id });
+    return { readiness: await webCheckoutReadiness() };
+  });
+
+  fastify.delete("/checkout-control/approvals/:gateKey", async (request, reply) => {
+    const user = actor(request);
+    if (!isPrivileged(user) || user.scopeType !== "GLOBAL")
+      return reply.status(403).send({ error: "Global system administrator required" });
+    const gateKey = releaseGateKeySchema.parse((request.params as { gateKey: string }).gateKey);
+    const changed = await changeReleaseApproval({ gateKey, revoke: true, id: user.id,
+      roleKey: user.roleKey, capabilities: user.capabilities, ipAddress: request.ip,
+      userAgent: request.headers["user-agent"], correlationId: request.id });
+    if (!changed) return reply.status(404).send({ error: "Active signoff not found" });
+    return { readiness: await webCheckoutReadiness() };
+  });
 
   fastify.patch("/checkout-control", async (request, reply) => {
     const user = actor(request);
@@ -182,7 +218,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
       userAgent: request.headers["user-agent"],
       correlationId: request.id,
     });
-    if (result.enabled !== body.enabled) {
+    if (body.enabled && !result.acceptingOrders) {
       return reply.status(409).send({
         error: "Checkout prerequisites are incomplete",
         ...result,
@@ -785,6 +821,12 @@ export async function adminRoutes(fastify: FastifyInstance) {
   });
 
   fastify.post("/stores", async (request, reply) => {
+    const user = actor(request);
+    if (
+      user.scopeType !== "GLOBAL" &&
+      !(user.scopeType === "ORGANIZATION" && user.scopeOrganizationId)
+    )
+      return reply.status(403).send({ error: "Organization or global store scope required" });
     const storeSchema = z.object({
       name_en: z.string().min(1).max(255),
       name_ne: z.string().max(255).optional(),
@@ -1058,6 +1100,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
 
     try {
       const body = productSchema.parse(request.body);
+      if (!canManageSharedCatalog(actor(request)))
+        return reply.status(403).send({ error: "Global catalog scope required" });
       if (
         body.original_price != null &&
         (body.price === undefined || body.original_price < body.price)
@@ -1190,6 +1234,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
     { bodyLimit: 5 * 1024 * 1024 },
     async (request, reply) => {
       const body = productImportBodySchema.parse(request.body);
+      if (!canManageSharedCatalog(actor(request)))
+        return reply.status(403).send({ error: "Global catalog scope required" });
       const storeIds = await allowedStoreIds(actor(request), body.store_id);
       const includesOpeningStock = body.rows.some(
         (row) => Number(row.opening_quantity || 0) > 0,
@@ -1219,6 +1265,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
     { bodyLimit: 5 * 1024 * 1024 },
     async (request, reply) => {
       const body = productImportBodySchema.parse(request.body);
+      if (!canManageSharedCatalog(actor(request)))
+        return reply.status(403).send({ error: "Global catalog scope required" });
       const storeIds = await allowedStoreIds(actor(request), body.store_id);
       const includesOpeningStock = body.rows.some(
         (row) => Number(row.opening_quantity || 0) > 0,
@@ -1271,7 +1319,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
         .send({ error: "Store is outside your authorized scope" });
     const result = await query(
       `SELECT p.*, c.name_en AS category_name,
-      COALESCE((SELECT SUM(quantity) FROM batch_inventory WHERE product_id = p.id AND ($2::uuid IS NULL OR store_id = $2)), 0) AS stock,
+      COALESCE((SELECT SUM(quantity) FROM batch_inventory WHERE product_id = p.id AND ($3::uuid[] IS NULL OR store_id = ANY($3::uuid[]))), 0) AS stock,
       (SELECT price FROM product_prices
         WHERE product_id = p.id AND active = TRUE
           AND valid_from <= NOW() AND (valid_to IS NULL OR valid_to > NOW())
@@ -1300,7 +1348,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
         ORDER BY CASE WHEN $2::uuid IS NOT NULL AND store_id = $2 THEN 0 ELSE 1 END, valid_from DESC
         LIMIT 1) AS currency_code
       FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.id = $1`,
-      [id, input.store_id || null],
+      [id, input.store_id || null, storeIds],
     );
     if (!result.rowCount)
       return reply.status(404).send({ error: "Product not found" });
@@ -1378,6 +1426,11 @@ export async function adminRoutes(fastify: FastifyInstance) {
           ].includes(key),
       ),
     );
+    if (
+      !canManageSharedCatalog(actor(request)) &&
+      (Object.keys(productFields).length > 0 || !body.store_id)
+    )
+      return reply.status(403).send({ error: "Global catalog scope required" });
     if (!Object.keys(productFields).length && body.price === undefined)
       return reply
         .status(400)
@@ -1481,7 +1534,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
 
     const refreshed = await query(
       `SELECT p.*, c.name_en AS category_name,
-      COALESCE((SELECT SUM(quantity) FROM batch_inventory WHERE product_id = p.id AND ($2::uuid IS NULL OR store_id = $2)), 0) AS stock,
+      COALESCE((SELECT SUM(quantity) FROM batch_inventory WHERE product_id = p.id AND ($3::uuid[] IS NULL OR store_id = ANY($3::uuid[]))), 0) AS stock,
       (SELECT price FROM product_prices
         WHERE product_id = p.id AND active = TRUE
           AND valid_from <= NOW() AND (valid_to IS NULL OR valid_to > NOW())
@@ -1507,7 +1560,7 @@ export async function adminRoutes(fastify: FastifyInstance) {
         ORDER BY CASE WHEN $2::uuid IS NOT NULL AND store_id = $2 THEN 0 ELSE 1 END, valid_from DESC
         LIMIT 1) AS currency_code
       FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.id = $1`,
-      [id, body.store_id || null],
+      [id, body.store_id || null, storeIds],
     );
     return refreshed.rows[0];
   });
@@ -1646,6 +1699,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
   });
 
   fastify.post("/categories", async (request, reply) => {
+    if (!canManageSharedCatalog(actor(request)))
+      return reply.status(403).send({ error: "Global catalog scope required" });
     const body = z
       .object({
         name_en: z.string().min(1).max(255),
@@ -1698,6 +1753,8 @@ export async function adminRoutes(fastify: FastifyInstance) {
   });
 
   fastify.put("/categories/:id", async (request, reply) => {
+    if (!canManageSharedCatalog(actor(request)))
+      return reply.status(403).send({ error: "Global catalog scope required" });
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
     const body = z
       .object({

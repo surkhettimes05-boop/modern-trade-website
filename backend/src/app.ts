@@ -13,6 +13,7 @@ import { publicCampaignRoutes } from "./routes/campaigns.js";
 import { foundingRoutes, publicFoundingRoutes } from "./routes/founding.js";
 import { authRoutes } from "./routes/auth.js";
 import { shoppingCartRoutes } from "./routes/shoppingCart.js";
+import { customerFavoriteRoutes } from "./routes/customerFavorites.js";
 import { webOrderRoutes } from "./routes/webOrders.js";
 import { operationsAuthRoutes } from "./routes/operationsAuth.js";
 import { checkoutRoutes } from "./routes/checkout.js";
@@ -207,6 +208,7 @@ export async function buildApp(
   });
   await fastify.register(foundingRoutes, { prefix: "/api" });
   await fastify.register(shoppingCartRoutes, { prefix: "/api" });
+  await fastify.register(customerFavoriteRoutes, { prefix: "/api" });
   await fastify.register(checkoutRoutes, { prefix: "/api" });
   await fastify.register(addressRoutes, { prefix: "/api" });
   await fastify.register(customerSupportRoutes, { prefix: "/api" });

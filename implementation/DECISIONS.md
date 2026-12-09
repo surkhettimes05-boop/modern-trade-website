@@ -2,6 +2,46 @@
 
 Record decisions that materially affect implementation. Do not rewrite past entries; supersede them with a new entry.
 
+## ADR-013 - Founding signup stays closed until privacy approval
+
+- Date: 2026-12-06
+- Status: Accepted for the Nepal preview
+- Context: The live homepage opens a Founding 1000 invitation linked to a third-party Tally signup, while the published privacy page says no approved privacy policy exists and describes only WhatsApp enquiries. The modal appears on each homepage visit and can solicit personal information before the visitor reads any signup privacy notice.
+- Decision: Default the invitation off and require an explicit `NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED=true` build setting to render it. Before enabling, the admin must approve the offer, Tally data handling, and a published privacy notice that accurately covers signup. The existing invitation remains available for a later reviewed launch.
+- Consequences: A deployment without that setting has no Founding 1000 modal or signup link. This is a separate decision from website COD checkout; an enabled flag alone is not evidence that policy review occurred.
+
+## ADR-012 - Native COD requires shared release evidence and app identity review
+
+- Date: 2026-12-05
+- Status: Accepted for the Nepal COD pilot
+- Context: The app COD path could accept orders whenever its two production settings were true, without checking the store, catalogue, delivery, policy, tax, cash, recovery, or security signoffs used by the website.
+- Decision: Recheck the shared structural and human release gates on each production app COD request. Substitute a configured real SMS provider and a separately signed app OTP/customer-isolation gate for the website's Google-specific checks. Keep app identity signoff outside the website's nine-gate decision; migration 055 permits this additional key.
+- Consequences: Missing or revoked shared evidence, app identity signoff, real OTP configuration, or either app setting rejects native orders with HTTP 503. Revoking app identity does not close the website switch; revoking shared evidence still closes website checkout and the app runtime gate. The evidence records require actual operator review, not fabricated values.
+
+## ADR-011 - Production app orders require the app release flag
+
+- Date: 2026-12-05
+- Status: Accepted for the Nepal COD pilot
+- Context: The connected Render service lists both `ENABLE_REAL_CUSTOMER_ORDERS` and `ENABLE_REAL_APP_ORDERS`, but the app COD route used only the former. An operator could reasonably expect the app-specific setting to keep native orders closed.
+- Decision: Production app COD requires both settings to be exactly `true`. The production SMS configuration check follows the same pair. Nonproduction test behavior remains unchanged.
+- Consequences: Either false or missing setting closes app COD with `CUSTOMER_ORDERS_DISABLED`. The connector exposes key names, not values, so this change does not establish the current production setting or approve native orders. App launch still needs its own identity, business, and operations review.
+
+## ADR-010 - App checkout requires bearer authentication
+
+- Date: 2026-12-05
+- Status: Accepted for the Nepal COD pilot
+- Context: The web and app COD endpoints share customer session validation, but the app endpoint uses a separate production order switch. A website's cookie session could call the app path while the web checkout switch was closed.
+- Decision: The app COD endpoint requires a bearer customer session, and the Flutter client sends its securely stored session token as a bearer token for that endpoint. Other native requests retain their existing cookie and CSRF flow. The website endpoint retains cookie and CSRF authentication plus its launch switch.
+- Consequences: Browser cookies cannot cross into the app order channel. The separate app production flag still needs its own launch review; this change does not attest that app orders are ready.
+
+## ADR-009 - Delivery zone dates use the Nepal calendar day
+
+- Date: 2026-12-05
+- Status: Accepted for the Nepal COD pilot
+- Context: Delivery zone effective and expiry fields are SQL `DATE` values, but the quote service compared them to `NOW()`. A zone expired at the start of its listed expiry date; service-area and checkout-readiness queries used the database session's `CURRENT_DATE`, which can differ from Nepal's day.
+- Decision: Treat both date endpoints as inclusive calendar days in `Asia/Kathmandu` for quotes, service-area listings, and checkout readiness.
+- Consequences: A zone remains serviceable through its stated expiry day in Nepal. Database server timezone no longer changes this boundary. Business owners must still approve the actual wards, fees, and date ranges.
+
 ## ADR-008 - Idempotent browser cart handoff after customer sign-in
 
 - Date: 2026-12-03

@@ -19,6 +19,7 @@
     "db:migrate": "tsx src/database/migrate.ts",
     "deploy:migrate": "node dist/database/deployMigrate.js",
     "verify:database-role": "node dist/database/verifyDatabaseRole.js",
+    "verify:migrations": "node dist/database/verifyMigrationState.js",
     "security:verify-db-role": "tsx src/database/verifyDatabaseRole.ts",
     "seed": "tsx src/database/seed.ts",
     "bootstrap-admin": "tsx src/database/bootstrapAdmin.ts",
@@ -68,6 +69,9 @@
     "ts-jest": "^29.4.12",
     "tsx": "^4.23.11",
     "typescript": "^6.0.3",
-    "wrangler": "^4.127.1"
+    "wrangler": "^4.171.0"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
   }
 }

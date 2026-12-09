@@ -141,7 +141,11 @@ export default function AccountDashboard() {
         </div>
 
         {/* Quick Links */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <a href="/account/favorites" className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow">
+            <h3 className="font-semibold text-gray-900 mb-2">Saved Products</h3>
+            <p className="text-sm text-gray-600">Review products you saved for later</p>
+          </a>
           <a
             href="/account/addresses"
             className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow cursor-pointer"

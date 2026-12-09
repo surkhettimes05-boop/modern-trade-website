@@ -45,3 +45,5 @@ Turn the existing admin shell into a usable management application.
 - [x] Administrator, manager, and read-only roles are capability-filtered server/client-side; browser verification remains a release risk.
 
 Phase boundary: this phase delivers the protected admin workbench, live resource surfaces, a scoped audit-history drawer on record details, and confirmation dialogs for order cancellation, checkout switching, and creator settlement recording. Broader workflow browser/E2E verification remains an explicit release-gate item.
+
+Store creation now enforces the capability's declared global or organization scope at the route. A store-scoped actor cannot create an unassigned store; organization-scoped creation attaches the actor's organization.

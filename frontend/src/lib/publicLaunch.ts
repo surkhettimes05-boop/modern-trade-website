@@ -30,7 +30,7 @@ export function isStaffManagementRoute(pathname: string): boolean {
 // customer API mutation blocked; only staff-authenticated API routes pass.
 export function isStaffManagementApi(pathname: string): boolean {
   return (
-    /^\/api\/(?:admin|operations-auth|creators|creator-payouts|pos|shifts)(?:\/|$)/.test(pathname) ||
+    /^\/api\/(?:admin|operations-auth|creators|creator-payouts|pos|shifts|receiving|transfers)(?:\/|$)/.test(pathname) ||
     /^\/api\/web-orders\/[^/]+\/(?:status|payment-status|cancel|cod-settlement|fulfillment\/assign)$/.test(
       pathname,
     )
@@ -58,11 +58,11 @@ export function shouldBlockBrowseOnlyMutation(
 export function isWebCheckoutApi(pathname: string, method: string): boolean {
   return (
     (method === 'POST' &&
-      /^\/api\/(?:auth\/(?:google|logout)|customer-pricing\/web\/(?:prices|quotes)|checkout\/(?:cart\/validate|delivery-quote|cod)|shopping-cart(?:\/merge-browser)?|addresses|consent\/(?:grant|withdraw|data-request)|customer\/support\/tickets)$/.test(
+      /^\/api\/(?:auth\/(?:google|logout)|customer-pricing\/web\/(?:prices|quotes)|checkout\/(?:cart\/validate|delivery-quote|cod)|shopping-cart(?:\/merge-browser)?|addresses|consent\/(?:grant|withdraw|data-request)|customer\/(?:favorites|support\/tickets))$/.test(
         pathname,
       ) || /^\/api\/(?:addresses\/customer\/[0-9a-f-]+\/default\/[0-9a-f-]+|customer\/support\/tickets\/[0-9a-f-]+\/messages)$/i.test(pathname)) ||
     (method === 'PUT' &&
       /^\/api\/(?:shopping-cart\/[0-9a-f-]+\/items|addresses\/[0-9a-f-]+)$/i.test(pathname)) ||
-    (method === 'DELETE' && /^\/api\/addresses\/[0-9a-f-]+$/i.test(pathname))
+    (method === 'DELETE' && /^\/api\/(?:addresses|customer\/favorites)\/[0-9a-f-]+$/i.test(pathname))
   );
 }
