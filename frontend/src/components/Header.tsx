@@ -5,8 +5,12 @@ import { Check, ChevronDown, Heart, MapPin, Menu, Search, UserRound, X } from "l
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CartButton, MegaMenu, SearchBox, useShop } from "./CommerceClient";
 import BrandLogo from "./BrandLogo";
+import { usePathname } from "next/navigation";
+import headerStyles from "./PrelaunchHeader.module.css";
 
 export default function Header({ browseOnly = false, webCheckoutEnabled = false, creatorPortalEnabled = false }: { browseOnly?: boolean; webCheckoutEnabled?: boolean; creatorPortalEnabled?: boolean }) {
+  const pathname = usePathname();
+  const brandHome = browseOnly && pathname === "/";
   const [mega, setMega] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -59,7 +63,7 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
   };
 
   return <>
-    <div className="utility"><div className="shell">
+    <div className={`utility ${brandHome ? headerStyles.utility : ""}`}><div className="shell">
       {browseOnly ? <div className="delivery-location" aria-label="Store location to be announced in Birendranagar">
         <MapPin size={17} /><span><small>PREPARING IN BIRENDRANAGAR</small><b>Store location to be announced</b></span>
       </div> : <button ref={locationTriggerRef} className="delivery-location" type="button" onClick={() => setLocationOpen(true)} aria-haspopup="dialog" aria-expanded={locationOpen}>
@@ -69,7 +73,7 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
       </button>}
       <nav><Link href="/contact">Contact</Link><Link href="/faq">Help</Link><Link href="/about">About</Link>{(!browseOnly || webCheckoutEnabled) && <Link href="/account">Sign in</Link>}</nav>
     </div></div>
-    <header className="site-header"><div className="shell header-row">
+    <header className={`site-header ${brandHome ? headerStyles.header : ""}`}><div className="shell header-row">
       <Link href="/" className="brand-link" aria-label="Pasalho home"><BrandLogo /></Link>
       <button className="category-trigger" onClick={() => setMega(!mega)} aria-expanded={mega}><Menu size={19} /> Categories</button>
       <SearchBox />

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { X, ArrowRight, CheckCircle2, MapPin, PackageCheck, ShieldCheck, Store, Tags, Truck } from 'lucide-react';
 import { LocationPicker, ProductCard, useShop } from '@/components/CommerceClient';
 import BrandLogo from '@/components/BrandLogo';
+import { PrelaunchBrandHome } from '@/components/PrelaunchBrandHome';
 
 const hero = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1800&q=90';
 const foundingSignupEnabled = process.env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED === 'true';
@@ -108,6 +109,7 @@ export default function Home() {
 
   return <>
     {browseOnly && foundingSignupEnabled && <FoundingInvitation />}
+    {browseOnly ? <PrelaunchBrandHome foundingSignupEnabled={foundingSignupEnabled} /> : <>
     <section className="quick-hero shell">
       <Image className="quick-hero-image" src={heroImage} alt="Fresh vegetables and groceries at a local market" fill priority unoptimized sizes="100vw" />
       <div className="quick-hero-copy">
@@ -122,22 +124,6 @@ export default function Home() {
       </div>
     </section>
 
-    {browseOnly && <section className="shell section" aria-label="Build PASALHO together">
-      <p className="eyebrow">BE PART OF THE JOURNEY</p>
-      <h2 className="mb-4 text-2xl font-bold text-emerald-950">Help shape PASALHO</h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {[
-          ...(foundingSignupEnabled ? [{ href: '/founding-1000', title: 'Founding 1000', description: 'Free registration for our founding community.' }] : []),
-          { href: '/build-with-us', title: 'Build with us', description: 'Suggest products, locations and shopping improvements.' },
-          { href: '/suppliers', title: 'Become a supplier', description: 'Share your wholesale quotation and delivery terms.' },
-        ].map(item => <Link key={item.href} href={item.href} className="rounded-2xl border border-emerald-200 bg-white p-5 hover:border-emerald-700">
-          <h3 className="text-xl font-bold text-emerald-950">{item.title}</h3>
-          <p className="mt-2 text-slate-700">{item.description}</p>
-          <span className="mt-4 inline-flex items-center gap-2 font-bold text-emerald-900">Explore <ArrowRight size={16} aria-hidden="true" /></span>
-        </Link>)}
-      </div>
-    </section>}
-
     <section className="quick-promos shell" aria-label="Explore PASALHO">
       {tiles.filter((tile) => !browseOnly || tile.eyebrow !== 'CURRENT OFFER').map((tile) => <Link href={tile.href} className={`quick-promo quick-promo-${tile.tone}`} key={`${tile.eyebrow}-${tile.title}`}>
         {tile.image && <Image src={tile.image} alt="" fill unoptimized sizes="(max-width: 700px) 80vw, 25vw" />}
@@ -145,6 +131,8 @@ export default function Home() {
         <div className="quick-promo-copy"><h2>{tile.title}</h2><p>{tile.description}</p><b>Explore <ArrowRight size={15} /></b></div>
       </Link>)}
     </section>
+
+    </>}
 
     {!browseOnly && <div className="quick-service shell"><span><Truck /> Local delivery</span><span><PackageCheck /> Store pickup</span><span><ShieldCheck /> Cash on delivery</span><span><Tags /> Fresh offers</span></div>}
 
