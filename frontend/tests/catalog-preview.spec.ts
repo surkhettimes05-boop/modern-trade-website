@@ -226,7 +226,7 @@ test.describe('public catalogue preview', () => {
     await page.getByRole('button', { name: 'Review WhatsApp message' }).click();
     await expect(page.getByRole('heading', { name: 'Ready to open WhatsApp' })).toBeVisible();
     const href = await page.getByRole('link', { name: /Open WhatsApp/ }).getAttribute('href');
-    expect(href).toMatch(/^https:\/\/wa\.me\/9779822403262\?text=/);
+    expect(href).toMatch(/^https:\/\/wa\.me\/9779713256553\?text=/);
     const message = new URL(href!).searchParams.get('text') || '';
     expect(message).toMatch(/WA-\d{6}-[A-F0-9]{16}/);
     expect(message).toContain('QA Pasalho Customer');
@@ -256,7 +256,7 @@ test.describe('public catalogue preview', () => {
     await page.goto('/');
     await expect(page.getByRole('dialog', { name: /store/i })).toHaveCount(0);
     await expect(page.locator('.quick-hero').getByRole('link', { name: 'Browse products' })).toHaveAttribute('href', '/shop');
-    await expect(page.getByRole('link', { name: 'Ask PASALHO a question on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779822403262/);
+    await expect(page.getByRole('link', { name: 'Ask PASALHO a question on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779713256553/);
     await expect(page.locator('.whatsapp-enquiry')).not.toContainText('2');
     if (isMobile) {
       const links = page.getByRole('navigation', { name: 'Mobile bottom navigation' }).locator('a');
@@ -269,7 +269,7 @@ test.describe('public catalogue preview', () => {
     await expect(page.getByRole('heading', { name: 'Store opening details' })).toBeVisible();
     await expect(page.getByText('PASALHO Birendranagar', { exact: true })).toHaveCount(0);
     await page.goto('/contact');
-    await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779822403262/);
+    await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779713256553/);
     await expect(page.getByRole('link', { name: /Call \+977/ })).toHaveCount(0);
     await expect(page.getByText(/public store phone will be published after/i)).toBeVisible();
     await expect(page.locator('main form')).toHaveCount(0);

@@ -106,7 +106,7 @@ test.describe("release browser gate", () => {
     await expect(page.getByLabel("Prepared WhatsApp message")).toContainText("Ram Sharma");
     await expect(page.getByLabel("Prepared WhatsApp message")).toContainText("Baneshwor, Kathmandu");
     const href = await page.getByRole("link", { name: /Open WhatsApp/i }).getAttribute("href");
-    expect(href).toMatch(/^https:\/\/wa\.me\/9779822403262\?text=/);
+    expect(href).toMatch(/^https:\/\/wa\.me\/9779713256553\?text=/);
     expect(decodeURIComponent(href || "")).toContain("Delivery charge: To be confirmed");
   });
 
