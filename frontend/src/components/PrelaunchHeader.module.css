@@ -9,3 +9,5 @@
 .header :global(.category-trigger){border-color:#d9dfd1;background:transparent;border-radius:999px}
 .header :global(.main-links){gap:14px}
 @media(max-width:800px){.header :global(.header-row){height:auto;gap:8px}.utility :global(.shell){height:30px}.header :global(.search-box){border-radius:12px}}
+
+@media(min-width:1181px){.header :global(.search-wrap){max-width:clamp(280px,29vw,450px)}.header :global(.main-links){margin-left:auto}}

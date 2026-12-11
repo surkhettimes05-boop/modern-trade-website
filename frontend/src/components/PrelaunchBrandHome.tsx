@@ -9,13 +9,13 @@ export function PrelaunchBrandHome({ foundingSignupEnabled }: { foundingSignupEn
       <section className={`quick-hero shell ${styles.hero}`} aria-labelledby="pasalho-home-title">
         <div className={styles.heroCopy}>
           <span className={styles.kicker}><MapPin size={15} aria-hidden="true"/> BIRENDRANAGAR · SURKHET</span>
-          <span className={styles.edition}>THE FIRST STORE · COMING SOON</span>
-          <h1 id="pasalho-home-title">PASALHO is coming to Birendranagar.</h1>
-          <p className={styles.nepali} lang="ne">किनमेलको नयाँ सोच</p>
-          <p className={styles.intro}>Your town. Your supermarket. Help shape a new everyday shopping experience in Surkhet.</p>
+          
+          <h1 id="pasalho-home-title" lang="ne">सुर्खेत, तयार छौ?</h1>
+          <h2 className={styles.nepali}>PASALHO is coming to Birendranagar.</h2>
+          <p className={styles.intro}>Which everyday essential belongs on our first shelf? Tell us the product, brand or pack size your family buys.</p>
           <div className={styles.actions}>
-            {foundingSignupEnabled && <Link className={styles.primary} href="/founding-1000">Join Founding 1000 <ArrowRight size={17} aria-hidden="true"/></Link>}
-            <Link className={foundingSignupEnabled ? styles.secondary : styles.primary} href="/shop">Browse products</Link>
+            <Link className={styles.primary} href={foundingSignupEnabled ? "/founding-1000" : "/build-with-us"}>{foundingSignupEnabled ? "Join Founding 1000" : "Suggest a product"} <ArrowRight size={17} aria-hidden="true"/></Link>
+            <Link className={styles.secondary} href="/shop">Browse products</Link>
             <Link className={styles.textLink} href="/stores">Store updates <ArrowRight size={15} aria-hidden="true"/></Link>
           </div>
           <p className={styles.status}><span aria-hidden="true"/> Opening details to be announced</p>
@@ -24,13 +24,13 @@ export function PrelaunchBrandHome({ foundingSignupEnabled }: { foundingSignupEn
           <div className={styles.artInner}>
             <Image className={`quick-hero-image ${styles.illustration}`} src="/brand/surkhet-campaign-v2.webp" alt="Campaign artwork of a golden grocery basket filled with everyday essentials" fill unoptimized priority sizes="(max-width: 700px) 90vw, 48vw"/>
           </div>
-          <div className={styles.artLabel}><span>MADE FOR SURKHET</span><strong>Everyday, reimagined.</strong></div><span className={styles.artNote}>Concept artwork · Not a stock listing</span>
+          <div className={styles.artLabel}><strong lang="ne">किनमेलको नयाँ सोच</strong></div><span className={styles.artNote}>Concept artwork · Not a stock listing</span>
         </div>
       </section>
       <section className={`shell ${styles.community}`} aria-labelledby="pasalho-community-title">
         <div className={styles.headingRow}>
           <div><p className={styles.overline}>THE PEOPLE BEHIND PASALHO</p><h2 id="pasalho-community-title">Let’s build it together.</h2></div>
-          <p>Not just a new store. A new way to shop, shaped by the people who live here.</p>
+          <p>Choose how you’d like to take part.</p>
         </div>
         <div className={styles.tiles}>
           {foundingSignupEnabled && <Link href="/founding-1000" className={`${styles.tile} ${styles.founding}`}>
