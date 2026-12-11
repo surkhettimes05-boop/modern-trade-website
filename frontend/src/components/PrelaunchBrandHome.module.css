@@ -1,0 +1,42 @@
+.brand{background:#fbf7eb;padding:clamp(12px,2vw,26px) 0 32px;color:#103d2b}
+.hero.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);align-items:center;min-height:0;margin-top:0;background:#103d2b;border-radius:28px;overflow:hidden;color:#fff4d8;isolation:isolate}
+.hero.hero::after{display:none}
+.heroCopy{padding:clamp(27px,4.2vw,68px);position:relative;z-index:2;min-width:0}
+.kicker{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:850;letter-spacing:.12em;color:#ffe0a0}
+.nepali{font-size:clamp(20px,2.5vw,36px);font-weight:800;line-height:1.45;letter-spacing:0;color:#ffcb55;margin:24px 0 12px}
+.heroCopy h1{font-size:clamp(37px,4.65vw,70px);font-weight:850;letter-spacing:-.065em;line-height:.99;margin:0;max-width:12ch;color:#fff8e7;text-wrap:balance}
+.intro{font-size:clamp(15px,1.25vw,19px);line-height:1.6;max-width:38ch;color:#d9e6d8;margin:20px 0 0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:24px}
+.primary,.secondary,.darkButton{display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:48px;padding:10px 17px;font-size:14px;font-weight:800;border-radius:8px;transition:background .18s,color .18s}
+.primary{background:#ffca52;color:#103d2b!important}.primary:hover{background:#ffe195}
+.secondary{color:#fff8e7!important;border:1px solid #b3c9b5}.secondary:hover{background:#245840}
+.textLink{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:#fff0b8!important;text-decoration:underline;text-underline-offset:4px;font-weight:750;font-size:13px}
+.status{display:flex;align-items:center;gap:8px;color:#d4e2cc;font-size:12px;font-weight:600;margin:14px 0 0}.status span{height:8px;width:8px;background:#ffca52;border-radius:50%;flex:none}
+.heroArt{position:relative;min-width:0;padding:18px 20px 24px 0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;background:radial-gradient(ellipse closest-side,#21543b,transparent)}
+.artInner{position:relative;aspect-ratio:700/550;max-width:100%;animation:appear .7s ease-out both}
+.illustration.illustration{object-fit:contain;object-position:center;z-index:0}
+.artNote{font-size:10px;text-align:center;letter-spacing:.04em;color:#e6d5a3}
+.community{padding-top:44px;padding-bottom:36px}
+.headingRow{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:22px}
+.overline{font-size:11px;font-weight:850;letter-spacing:.12em;color:#39654c;margin:0 0 8px}
+.headingRow h2,.catalogStrip h2{font-size:clamp(27px,3.5vw,46px);font-weight:850;letter-spacing:-.045em;line-height:1.08;margin:0}
+.headingRow>p{max-width:30ch;color:#405946;font-size:15px;line-height:1.5;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.tile{display:flex;flex-direction:column;min-height:270px;position:relative;overflow:hidden;padding:25px;border-radius:18px;color:#103d2b!important;transition:transform .18s;isolation:isolate}
+.tile:hover{transform:translateY(-3px)}
+.tile:after{content:"";position:absolute;z-index:-1;right:-49px;top:-49px;width:190px;height:190px;border:1px solid currentColor;border-radius:50%;opacity:.2;box-shadow:0 0 0 19px transparent,0 0 0 20px currentColor,0 0 0 39px transparent,0 0 0 40px currentColor}
+.founding{background:#ffca52}.feedback{background:#dbe6ce}.supply{background:#17533b;color:#fff8e7!important}
+.tileNumber{position:absolute;right:19px;top:17px;font-size:12px;font-weight:800}
+.tileHero{font-weight:900;font-size:clamp(35px,4.4vw,64px);line-height:1.06;letter-spacing:-.07em;margin:18px 0}.tileHero[lang=ne]{letter-spacing:0;font-size:clamp(33px,4vw,52px);line-height:1.2}
+.tileHero span{color:#97660b}
+.tile h3{font-size:18px;font-weight:850;margin:0}
+.tile p{font-size:14px;line-height:1.45;margin:8px 0 22px;max-width:35ch}
+.tileCta{display:flex;gap:7px;align-items:center;font-weight:800;font-size:13px;margin-top:auto}
+.catalogStrip{display:flex;gap:20px;align-items:center;border-block:1px solid #d3d5be;padding-block:25px}
+.catalogIcon{border-radius:50%;background:#f6e4ad;padding:18px;flex-shrink:0}
+.catalogStrip h2{font-size:clamp(23px,2.5vw,34px)}.catalogStrip p:last-child{margin:6px 0 0;color:#4c6050}
+.darkButton{background:#103d2b;color:#fff8e7!important;margin-left:auto;flex:none}.darkButton:hover{background:#245840}
+@keyframes appear{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:800px){.hero.hero{grid-template-columns:1fr;border-radius:20px}.heroCopy{padding:24px 22px 12px}.heroCopy h1{font-size:clamp(36px,9vw,54px);max-width:16ch}.nepali{margin:12px 0 7px;font-size:23px}.intro{margin-top:12px}.actions{margin-top:17px;gap:7px}.heroArt{padding:0 20px 16px;max-width:460px;width:100%;justify-self:center}.artInner{aspect-ratio:700/470}.community{padding-top:29px;padding-bottom:25px}.headingRow{display:block}.headingRow>p{margin-top:10px;max-width:45ch}.tile{min-height:230px;padding:22px}.catalogStrip{display:grid;grid-template-columns:auto 1fr;gap:13px}.catalogIcon{padding:12px}.darkButton{grid-column:1/-1;margin:0}.catalogStrip p:last-child{font-size:13px}}
+@media(max-width:420px){.actions .primary,.actions .secondary{width:100%}.heroCopy h1{font-size:36px}.heroCopy{padding-inline:19px}.tileHero{font-size:43px}}
+@media(prefers-reduced-motion:reduce){.brand *{animation:none!important;transition:none!important}}
