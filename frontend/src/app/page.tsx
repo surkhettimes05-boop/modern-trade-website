@@ -122,6 +122,22 @@ export default function Home() {
       </div>
     </section>
 
+    {browseOnly && <section className="shell section" aria-label="Build PASALHO together">
+      <p className="eyebrow">BE PART OF THE JOURNEY</p>
+      <h2 className="mb-4 text-2xl font-bold text-emerald-950">Help shape PASALHO</h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[
+          ...(foundingSignupEnabled ? [{ href: '/founding-1000', title: 'Founding 1000', description: 'Free registration for our founding community.' }] : []),
+          { href: '/build-with-us', title: 'Build with us', description: 'Suggest products, locations and shopping improvements.' },
+          { href: '/suppliers', title: 'Become a supplier', description: 'Share your wholesale quotation and delivery terms.' },
+        ].map(item => <Link key={item.href} href={item.href} className="rounded-2xl border border-emerald-200 bg-white p-5 hover:border-emerald-700">
+          <h3 className="text-xl font-bold text-emerald-950">{item.title}</h3>
+          <p className="mt-2 text-slate-700">{item.description}</p>
+          <span className="mt-4 inline-flex items-center gap-2 font-bold text-emerald-900">Explore <ArrowRight size={16} aria-hidden="true" /></span>
+        </Link>)}
+      </div>
+    </section>}
+
     <section className="quick-promos shell" aria-label="Explore PASALHO">
       {tiles.filter((tile) => !browseOnly || tile.eyebrow !== 'CURRENT OFFER').map((tile) => <Link href={tile.href} className={`quick-promo quick-promo-${tile.tone}`} key={`${tile.eyebrow}-${tile.title}`}>
         {tile.image && <Image src={tile.image} alt="" fill unoptimized sizes="(max-width: 700px) 80vw, 25vw" />}
