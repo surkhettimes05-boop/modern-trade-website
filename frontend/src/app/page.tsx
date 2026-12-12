@@ -24,6 +24,7 @@ function SectionTitle({ eyebrow, title, href = '/shop', link = 'View all' }: { e
 function FoundingInvitation() {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
+    if (!foundingSignupEnabled && new URLSearchParams(window.location.search).get("preview") !== "invitation") return;
     const timer = window.setTimeout(() => {
       const element = dialog.current;
       if (!element || element.open) return;
@@ -33,19 +34,32 @@ function FoundingInvitation() {
   }, []);
   const close = () => dialog.current?.close();
   return (
-    <dialog ref={dialog} aria-labelledby="founding-title" className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-[480px] max-h-[90dvh] overflow-y-auto rounded-3xl border-0 bg-white p-6 text-center text-gray-900 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm sm:p-8">
-      <button type="button" aria-label="Close membership invitation" onClick={close} className="absolute right-3 top-3 grid h-11 w-11 place-items-center text-gray-500"><X size={22} /></button>
-      <BrandLogo size={64} wordmark={false} className="mx-auto mb-3 mt-5" />
-      <p className="mb-3 text-sm font-semibold text-[#92752e]">EXCLUSIVE FOUNDING MEMBERSHIP</p>
-      <h2 id="founding-title" className="mb-4 text-3xl font-bold leading-tight text-[#174d34]">Be One of Our First 1,000 Members</h2>
-      <p lang="ne" className="text-lg leading-relaxed">सुर्खेतमा किनमेलको नयाँ सुरुवात। PASALHO को संस्थापक सदस्य बन्नुहोस्।</p>
-      <ul className="my-5 space-y-3 border-t border-gray-200 pt-5 text-left text-base">
-        {['Free membership registration', 'Be part of our founding community', 'Choose whether to receive offers and updates'].map(item => <li key={item} className="flex items-start gap-3"><CheckCircle2 aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-[#17613c]" /><span>{item}</span></li>)}
-      </ul>
-      <a href="https://tally.so/r/larWB6" onClick={close} className="founding-join block rounded-xl bg-[#17613c] px-3 py-4 text-lg font-bold text-white">Join Founding 1000 — FREE</a>
-      <p className="mt-4 text-sm text-gray-600">No payment required · Limited to 1,000 members</p>
-      <p className="mt-2 text-sm text-gray-600">Applications are verified by PASALHO. <a className="underline" href="/privacy" target="_blank" rel="noopener noreferrer">Read our registration privacy notice</a>.</p>
-      <button type="button" onClick={close} className="mt-3 min-h-11 text-sm text-gray-600 underline">Maybe later</button>
+    <dialog ref={dialog} aria-labelledby="founding-title" className="fixed inset-0 m-auto max-h-[90dvh] w-[92vw] max-w-[560px] overflow-y-auto rounded-2xl border-0 bg-[#fff9ea] p-0 text-[#123c2c] shadow-2xl backdrop:bg-[#09281c]/65 backdrop:backdrop-blur-sm">
+      <div className="relative overflow-hidden bg-[#113e2d] px-6 pb-7 pt-5 text-[#fff4cd] sm:px-9">
+        <button type="button" aria-label="Close membership invitation" onClick={close} className="absolute right-2 top-2 z-10 grid h-11 w-11 place-items-center rounded-full bg-[#113e2d] text-white focus-visible:outline-2">
+          <X size={21} />
+        </button>
+        <BrandLogo size={32} light />
+        <p className="mt-5 text-xs font-bold tracking-widest text-[#ffe098]">BIRENDRANAGAR · SURKHET</p>
+        <h2 id="founding-title" aria-label="Be One of Our First 1,000 Members" className="mt-2 font-black tracking-tight">
+          <span className="block text-xl">Founding</span>
+          <span className="block text-[clamp(4.2rem,14vw,6.8rem)] leading-none tracking-[-0.07em] text-[#ffcf61]">1000</span>
+        </h2>
+        <Image src="/brand/surkhet-campaign-v2.webp" width={250} height={188} alt="" className="pointer-events-none absolute -right-5 bottom-0 h-[68%] w-[46%] rounded-tl-[70px] object-cover" />
+      </div>
+      <div className="border-t-2 border-dashed border-[#cca955] px-6 py-5 sm:px-9 sm:py-6">
+        <p lang="ne" className="text-2xl font-bold leading-relaxed">सुरुवात तपाईंबाट।</p>
+        <p className="mt-1 text-[15px] leading-relaxed">Be among the first 1,000 members helping shape PASALHO’s first store. Tell us what belongs on the shelves in Birendranagar.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1">
+          {foundingSignupEnabled ? (
+            <a href="https://tally.so/r/larWB6" onClick={close} className="founding-join inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#174d34] px-4 font-bold text-white">Join Founding 1000 — FREE <ArrowRight size={17} aria-hidden="true" /></a>
+          ) : (
+            <button disabled className="min-h-12 rounded-lg bg-[#174d34] px-4 font-bold text-white">Join Founding 1000 — FREE</button>
+          )}
+          <button type="button" onClick={close} className="min-h-11 text-sm underline underline-offset-4">Maybe later</button>
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-[#43584a]">PASALHO verifies applications. Offers and updates are optional. <a className="underline underline-offset-2" href="/privacy" target="_blank" rel="noopener noreferrer">Registration privacy notice</a></p>
+      </div>
     </dialog>
   );
 }
@@ -108,7 +122,7 @@ export default function Home() {
   ];
 
   return <>
-    {browseOnly && foundingSignupEnabled && <FoundingInvitation />}
+    {browseOnly && (foundingSignupEnabled || process.env.NEXT_PUBLIC_VERCEL_ENV === "preview") && <FoundingInvitation />}
     {browseOnly ? <PrelaunchBrandHome foundingSignupEnabled={foundingSignupEnabled} /> : <>
     <section className="quick-hero shell">
       <Image className="quick-hero-image" src={heroImage} alt="Fresh vegetables and groceries at a local market" fill priority unoptimized sizes="100vw" />
