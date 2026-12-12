@@ -34,31 +34,37 @@ function FoundingInvitation() {
   }, []);
   const close = () => dialog.current?.close();
   return (
-    <dialog ref={dialog} aria-labelledby="founding-title" className="fixed inset-0 m-auto max-h-[90dvh] w-[92vw] max-w-[560px] overflow-y-auto rounded-2xl border-0 bg-[#fff9ea] p-0 text-[#123c2c] shadow-2xl backdrop:bg-[#09281c]/65 backdrop:backdrop-blur-sm">
-      <div className="relative overflow-hidden bg-[#113e2d] px-6 pb-7 pt-5 text-[#fff4cd] sm:px-9">
-        <button type="button" aria-label="Close membership invitation" onClick={close} className="absolute right-2 top-2 z-10 grid h-11 w-11 place-items-center rounded-full bg-[#113e2d] text-white focus-visible:outline-2">
-          <X size={21} />
+    <dialog ref={dialog} aria-labelledby="founding-title" aria-describedby="founding-description"
+      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[92dvh] w-full max-w-[660px] overflow-y-auto overscroll-contain rounded-t-[24px] border-0 bg-[#fffaf0] p-0 text-[#103d2b] shadow-2xl backdrop:bg-[#09281c]/65 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:w-[94vw] sm:rounded-[22px]">
+      <div className="relative isolate overflow-hidden bg-[#113e2d] px-5 py-4 text-[#fff4cd] sm:px-8 sm:py-6">
+        <Image src="/brand/surkhet-campaign-v2.webp" width={360} height={270} alt="" className="absolute inset-y-0 right-0 -z-20 h-full w-1/2 object-cover object-center" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#113e2d] from-40% via-[#113e2d]/80 via-55% to-transparent" />
+        <button type="button" aria-label="Close membership invitation" onClick={close}
+          className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-[#103d2b]/90 text-white focus-visible:outline-2">
+          <X size={20} aria-hidden="true" />
         </button>
-        <BrandLogo size={32} light />
-        <p className="mt-5 text-xs font-bold tracking-widest text-[#ffe098]">BIRENDRANAGAR · SURKHET</p>
-        <h2 id="founding-title" aria-label="Be One of Our First 1,000 Members" className="mt-2 font-black tracking-tight">
-          <span className="block text-xl">Founding</span>
-          <span className="block text-[clamp(4.2rem,14vw,6.8rem)] leading-none tracking-[-0.07em] text-[#ffcf61]">1000</span>
+        <BrandLogo size={28} light />
+        <h2 id="founding-title" aria-label="Be One of Our First 1,000 Members" className="mt-3 text-sm font-bold leading-tight text-[#ffe8ad]">
+          Founding <span className="block text-[clamp(3rem,10vw,5rem)] font-black leading-none tracking-[-0.06em] text-[#ffcf61]">1000</span>
         </h2>
-        <Image src="/brand/surkhet-campaign-v2.webp" width={250} height={188} alt="" className="pointer-events-none absolute -right-5 bottom-0 h-[68%] w-[46%] rounded-tl-[70px] object-cover" />
       </div>
-      <div className="border-t-2 border-dashed border-[#cca955] px-6 py-5 sm:px-9 sm:py-6">
-        <p lang="ne" className="text-2xl font-bold leading-relaxed">सुरुवात तपाईंबाट।</p>
-        <p className="mt-1 text-[15px] leading-relaxed">Be among the first 1,000 members helping shape PASALHO’s first store. Tell us what belongs on the shelves in Birendranagar.</p>
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1">
+      <div className="border-t-2 border-dashed border-[#cfb874] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 sm:pb-6">
+        <p lang="ne" className="max-w-[24ch] text-[clamp(1.5rem,4vw,2.1rem)] font-bold leading-snug">पहिलो र्‍याकमा के राखौँ?</p>
+        <p id="founding-description" lang="ne" className="mt-2 max-w-[48ch] text-base leading-relaxed text-[#355443]">वीरेन्द्रनगरमा खुल्ने हाम्रो पहिलो पसलमा तपाईंको घरले खोज्ने सामान सुझाउनुहोस्। संस्थापक सदस्यताका लागि निःशुल्क आवेदन दिनुहोस्।</p>
+        <p className="mt-2 text-sm leading-relaxed text-[#526455]">Help choose what goes on our first shelves in Birendranagar.</p>
+        <div className="mt-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-5">
           {foundingSignupEnabled ? (
-            <a href="https://tally.so/r/larWB6" onClick={close} className="founding-join inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#174d34] px-4 font-bold text-white">Join Founding 1000 — FREE <ArrowRight size={17} aria-hidden="true" /></a>
+            <a href="https://tally.so/r/larWB6" onClick={close} className="founding-join inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-[#174d34] px-5 font-bold text-white">
+              Join Founding 1000 — FREE <ArrowRight size={17} aria-hidden="true" />
+            </a>
           ) : (
-            <button disabled className="min-h-12 rounded-lg bg-[#174d34] px-4 font-bold text-white">Join Founding 1000 — FREE</button>
+            <button disabled className="inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-[#174d34] px-5 font-bold text-white">
+              Join Founding 1000 — FREE <ArrowRight size={17} aria-hidden="true" />
+            </button>
           )}
-          <button type="button" onClick={close} className="min-h-11 text-sm underline underline-offset-4">Maybe later</button>
+          <button type="button" onClick={close} className="min-h-11 text-sm font-semibold underline underline-offset-4">Maybe later</button>
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-[#43584a]">PASALHO verifies applications. Offers and updates are optional. <a className="underline underline-offset-2" href="/privacy" target="_blank" rel="noopener noreferrer">Registration privacy notice</a></p>
+        <p className="mt-2 border-t border-[#e1d9c3] pt-3 text-xs leading-relaxed text-[#43584a]">PASALHO reviews each application. Promotional updates are optional. <a className="underline underline-offset-2" href="/privacy" target="_blank" rel="noopener noreferrer">Registration privacy notice</a></p>
       </div>
     </dialog>
   );
