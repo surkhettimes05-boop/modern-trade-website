@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef } from 'react';
 import { X, ArrowRight, CheckCircle2, MapPin, PackageCheck, ShieldCheck, Store, Tags, Truck } from 'lucide-react';
 import { LocationPicker, ProductCard, useShop } from '@/components/CommerceClient';
+import invitation from './FoundingInvitation.module.css';
 import BrandLogo from '@/components/BrandLogo';
 import { PrelaunchBrandHome } from '@/components/PrelaunchBrandHome';
 
@@ -34,37 +35,23 @@ function FoundingInvitation() {
   }, []);
   const close = () => dialog.current?.close();
   return (
-    <dialog ref={dialog} aria-labelledby="founding-title" aria-describedby="founding-description"
-      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[92dvh] w-full max-w-[660px] overflow-y-auto overscroll-contain rounded-t-[24px] border-0 bg-[#fffaf0] p-0 text-[#103d2b] shadow-2xl backdrop:bg-[#09281c]/65 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:w-[94vw] sm:rounded-[22px]">
-      <div className="relative isolate overflow-hidden bg-[#113e2d] px-5 py-4 text-[#fff4cd] sm:px-8 sm:py-6">
-        <Image src="/brand/surkhet-campaign-v2.webp" width={360} height={270} alt="" className="absolute inset-y-0 right-0 -z-20 h-full w-1/2 object-cover object-center" />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#113e2d] from-40% via-[#113e2d]/80 via-55% to-transparent" />
-        <button type="button" aria-label="Close membership invitation" onClick={close}
-          className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-[#103d2b]/90 text-white focus-visible:outline-2">
-          <X size={20} aria-hidden="true" />
-        </button>
-        <BrandLogo size={28} light />
-        <h2 id="founding-title" aria-label="Be One of Our First 1,000 Members" className="mt-3 text-sm font-bold leading-tight text-[#ffe8ad]">
-          Founding <span className="block text-[clamp(3rem,10vw,5rem)] font-black leading-none tracking-[-0.06em] text-[#ffcf61]">1000</span>
-        </h2>
-      </div>
-      <div className="border-t-2 border-dashed border-[#cfb874] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 sm:pb-6">
-        <p lang="ne" className="max-w-[24ch] text-[clamp(1.5rem,4vw,2.1rem)] font-bold leading-snug">पहिलो र्‍याकमा के राखौँ?</p>
-        <p id="founding-description" lang="ne" className="mt-2 max-w-[48ch] text-base leading-relaxed text-[#355443]">वीरेन्द्रनगरमा खुल्ने हाम्रो पहिलो पसलमा तपाईंको घरले खोज्ने सामान सुझाउनुहोस्। संस्थापक सदस्यताका लागि निःशुल्क आवेदन दिनुहोस्।</p>
-        <p className="mt-2 text-sm leading-relaxed text-[#526455]">Help choose what goes on our first shelves in Birendranagar.</p>
-        <div className="mt-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-5">
-          {foundingSignupEnabled ? (
-            <a href="https://tally.so/r/larWB6" onClick={close} className="founding-join inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-[#174d34] px-5 font-bold text-white">
-              Join Founding 1000 — FREE <ArrowRight size={17} aria-hidden="true" />
-            </a>
-          ) : (
-            <button disabled className="inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-[#174d34] px-5 font-bold text-white">
-              Join Founding 1000 — FREE <ArrowRight size={17} aria-hidden="true" />
-            </button>
-          )}
-          <button type="button" onClick={close} className="min-h-11 text-sm font-semibold underline underline-offset-4">Maybe later</button>
-        </div>
-        <p className="mt-2 border-t border-[#e1d9c3] pt-3 text-xs leading-relaxed text-[#43584a]">PASALHO reviews each application. Promotional updates are optional. <a className="underline underline-offset-2" href="/privacy" target="_blank" rel="noopener noreferrer">Registration privacy notice</a></p>
+    <dialog ref={dialog} aria-labelledby="founding-title" className={invitation.pass}>
+      <button type="button" aria-label="Close membership invitation" onClick={close} className={invitation.close}><X size={20} /></button>
+      <BrandLogo size={28} light className="mx-auto" />
+      <h2 id="founding-title" aria-label="Be One of Our First 1,000 Members" className={invitation.title}>
+        Founding
+        <span aria-hidden="true" className={invitation.digits}>
+          {['1', '0', '0', '0'].map((digit, index) => <span key={index}>{digit}</span>)}
+        </span>
+      </h2>
+      <div className={invitation.actions}>
+        {foundingSignupEnabled ? (
+          <a href="https://tally.so/r/larWB6" onClick={close} className={`founding-join ${invitation.join}`}>Join Founding 1000 — FREE</a>
+        ) : (
+          <button disabled className={invitation.join}>Join Founding 1000 — FREE</button>
+        )}
+        <button type="button" className={invitation.later} onClick={close}>Maybe later</button>
+        <a href="/privacy" target="_blank" rel="noopener noreferrer" className={invitation.privacy}>Registration privacy notice</a>
       </div>
     </dialog>
   );
