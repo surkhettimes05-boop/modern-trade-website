@@ -2,12 +2,64 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, MapPin, Sprout, MessageCircle, Users, ShoppingBasket } from 'lucide-react';
 import { BasketMotion } from './BasketMotion';
+import { useEffect, useState } from 'react';
+import type { Campaign } from '@/lib/catalog';
 import styles from './PrelaunchBrandHome.module.css';
 
-export function PrelaunchBrandHome({ foundingSignupEnabled }: { foundingSignupEnabled: boolean }) {
+function safeCampaignLink(value?: string | null) {
+  if (!value) return null;
+  try {
+    const url = new URL(value, 'https://www.khaacho.com');
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export function PrelaunchBrandHome({ foundingSignupEnabled, campaigns, storeId }: {
+  foundingSignupEnabled: boolean;
+  campaigns: Campaign[];
+  storeId?: string;
+}) {
+  // The public API supplies published rows in campaign priority order.
+  const [now, setNow] = useState(() => Date.now());
+  const eligible = campaigns.filter(row => row.placements?.includes('HOME_HERO') &&
+    row.channels?.includes('WEB') && (!row.store_id || row.store_id === storeId));
+  const campaign = eligible.find(row => Date.parse(row.start_date) <= now && now < Date.parse(row.end_date));
+  useEffect(() => {
+    const boundaries = campaigns.flatMap(row => [Date.parse(row.start_date), Date.parse(row.end_date)]);
+    let timer: number | undefined;
+    function refresh() {
+      const current = Date.now();
+      setNow(current);
+      const next = Math.min(...boundaries.filter(time => time > current));
+      if (Number.isFinite(next)) timer = window.setTimeout(refresh, Math.min(next - current + 1, 2147483647));
+    }
+    refresh();
+    return () => window.clearTimeout(timer);
+  }, [campaigns]);
+  const artwork = campaign?.banner_image_url || campaign?.image_url || campaign?.mobile_banner_image_url;
+  const cta = safeCampaignLink(campaign?.cta_url);
   return <>
     <div className={styles.brand}>
-      <section className={`quick-hero shell ${styles.hero}`} aria-labelledby="pasalho-home-title">
+      <section className={`quick-hero shell ${styles.hero}`} style={campaign && !artwork ? { gridTemplateColumns: "1fr" } : undefined} aria-labelledby="pasalho-home-title">
+        {campaign ? <>
+          <div className={styles.heroCopy}>
+            <h1 id="pasalho-home-title">{campaign.title_en}</h1>
+            {campaign.subtitle_en && <h2 className={styles.nepali}>{campaign.subtitle_en}</h2>}
+            {campaign.description_en && <p className={styles.intro}>{campaign.description_en}</p>}
+            {campaign.terms_en && <p className={styles.status}>{campaign.terms_en}</p>}
+            {cta && campaign.cta_text_en && <div className={styles.actions}>
+              <a className={styles.primary} href={cta}>{campaign.cta_text_en} <ArrowRight size={17} aria-hidden="true"/></a>
+            </div>}
+          </div>
+          {artwork && <div className={styles.heroArt}>
+            <picture>
+              {campaign.mobile_banner_image_url && <source media="(max-width: 850px)" srcSet={campaign.mobile_banner_image_url} />}
+              <Image className={styles.illustration} src={artwork} alt="" fill unoptimized priority />
+            </picture>
+          </div>}
+        </> : <>
         <div className={styles.heroCopy}>
           <span className={styles.kicker}><MapPin size={15} aria-hidden="true"/> BIRENDRANAGAR · SURKHET</span>
           
@@ -28,6 +80,7 @@ export function PrelaunchBrandHome({ foundingSignupEnabled }: { foundingSignupEn
           </div>
           <div className={styles.artLabel}><strong lang="ne">किनमेलको नयाँ सोच</strong></div><span className={styles.artNote}>Concept artwork · Not a stock listing</span>
         </div>
+        </>}
       </section>
       <section className={`shell ${styles.community}`} aria-labelledby="pasalho-community-title">
         <div className={styles.headingRow}>
