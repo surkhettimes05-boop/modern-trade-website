@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, MapPin, Sprout, MessageCircle, Users, ShoppingBasket } from 'lucide-react';
+import { BasketMotion } from './BasketMotion';
 import styles from './PrelaunchBrandHome.module.css';
 
 export function PrelaunchBrandHome({ foundingSignupEnabled }: { foundingSignupEnabled: boolean }) {
@@ -23,6 +24,7 @@ export function PrelaunchBrandHome({ foundingSignupEnabled }: { foundingSignupEn
         <div className={styles.heroArt}>
           <div className={styles.artInner}>
             <Image className={`quick-hero-image ${styles.illustration}`} src="/brand/surkhet-campaign-v2.webp" alt="Campaign artwork of a golden grocery basket filled with everyday essentials" fill unoptimized priority sizes="(max-width: 700px) 90vw, 48vw"/>
+            <BasketMotion />
           </div>
           <div className={styles.artLabel}><strong lang="ne">किनमेलको नयाँ सोच</strong></div><span className={styles.artNote}>Concept artwork · Not a stock listing</span>
         </div>
