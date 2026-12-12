@@ -18,7 +18,9 @@ function apiBaseUrl() {
 }
 
 async function fetchPublic<T>(path: string): Promise<PublicRows<T>> {
-  const base = apiBaseUrl();
+  // Preview only the published campaign feed. Admin and commerce requests keep their own backend.
+  const isCampaignPreview = process.env.VERCEL_ENV === 'preview' && path === 'campaigns?channel=WEB';
+  const base = isCampaignPreview ? new URL('https://www.khaacho.com') : apiBaseUrl();
   if (!base) return { rows: [], available: false };
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
