@@ -288,14 +288,16 @@ test.describe('public catalogue preview', () => {
     await expect(page.getByText(/public store phone will be published after/i)).toBeVisible();
     await expect(page.locator('main form')).toHaveCount(0);
     await page.goto('/shop');
-    const addButton = page.locator('.product-card .add-btn:not([disabled])').first();
+    const addButton = page.locator('.product-card').first().getByRole('button', { name: 'Add to WhatsApp request' });
     await expect(addButton).toBeVisible();
     await addButton.click();
+    const reviewButton = page.getByRole('button', { name: 'Review request · 1' });
+    await reviewButton.click();
     await expect(page.getByRole('dialog', { name: /Cart/ })).toBeVisible();
     expect(await page.locator('.mobile-nav').evaluate((element) => (element as HTMLElement).inert)).toBe(true);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: /Cart/ })).toHaveCount(0);
-    await expect(addButton).toBeFocused();
+    await expect(reviewButton).toBeFocused();
   });
 
   test('fits representative viewport widths without hiding the main actions', async ({ page }, testInfo) => {

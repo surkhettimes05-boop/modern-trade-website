@@ -374,7 +374,7 @@ export function ProductCard({ product, compact = false }: { product: Product; co
     <div className="product-copy">{product.brand !== 'Brand not specified' && <span className="brand">{product.brand}</span>}<Link href={`/product/${product.slug}`}><h3>{product.name}</h3></Link>{!browseOnly && <div className="rating"><Star size={14} fill="currentColor" /> {product.rating || '—'} <span>({product.reviews})</span></div>}
       <div className="price-row"><div><strong>{formatPrice(product.price)}</strong>{!browseOnly && product.originalPrice ? <del>{formatPrice(product.originalPrice)}</del> : null}</div></div>
       <p className="stock">{browseOnly ? 'Indicative price · Stock not yet confirmed' : `● ${product.availability}`}</p>
-      {unavailable ? <p className="stock">Currently unavailable</p> : variableWeight ? <Link className="product-quantity-link" href={href}>View options</Link> : null}
+      {unavailable ? <p className="stock">Currently unavailable</p> : variableWeight ? <Link className="product-quantity-link" href={href}>View details</Link> : null}
     </div>
   </article>;
 }
