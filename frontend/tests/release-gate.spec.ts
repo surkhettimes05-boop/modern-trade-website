@@ -120,9 +120,11 @@ test.describe("release browser gate", () => {
     expect(productName).toBeTruthy();
     await page.goto(href!, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: productName!, exact: true })).toBeVisible({ timeout: 12_000 });
-    await page.getByRole("button", { name: /zoom product image/i }).focus();
-    await expect(page.getByRole("button", { name: /zoom product image/i })).toBeFocused();
-    await page.getByRole("button", { name: /zoom product image/i }).click();
+    const zoomButton = page.getByRole("button", { name: /zoom product image/i });
+    await expect(zoomButton).toBeEnabled();
+    await zoomButton.focus();
+    await expect(zoomButton).toBeFocused();
+    await zoomButton.click();
     await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Close" })).toBeHidden();

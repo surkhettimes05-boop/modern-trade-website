@@ -14,6 +14,7 @@ Complete with risks. CI quality gates, frontend type-checking, reproducible test
 - Added backend `test:ci`, `test:coverage`, and lint baseline commands.
 - Added frontend `type-check` command.
 - Added quality-gate and critical-journey documentation.
+- Added a two-store admin catalog authorization regression: shared products and categories require global scope, store-scoped price updates require an authorized store, and product detail stock stays within the actor's store scope.
 
 ## Backend
 

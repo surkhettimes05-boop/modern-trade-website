@@ -374,7 +374,7 @@ export class POSService {
             `${item.product_id}:${sale.store_id}`,
           ]);
           const batches = await client.query(
-            "SELECT id, batch_id, quantity FROM batch_inventory WHERE store_id = $1 AND product_id = $2 AND quantity > 0 ORDER BY expiry_date, created_at FOR UPDATE",
+            "SELECT id, batch_id, quantity FROM batch_inventory WHERE store_id = $1 AND product_id = $2 AND quantity > 0 AND (expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date) ORDER BY expiry_date, created_at FOR UPDATE",
             [sale.store_id, item.product_id],
           );
           const reserved = await client.query(

@@ -9,8 +9,14 @@ import { useShop } from './CommerceClient';
 
 export function ProductGallery({ product }: { product: Product }) {
   const [zoom, setZoom] = useState(false);
+  const [ready, setReady] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setReady(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     if (!zoom) return;
@@ -25,7 +31,7 @@ export function ProductGallery({ product }: { product: Product }) {
   }, [zoom]);
 
   return <div className="gallery">
-    <button ref={triggerRef} className="gallery-main" onClick={() => setZoom(true)} aria-label="Zoom product image">
+    <button ref={triggerRef} className="gallery-main" disabled={!ready} onClick={() => setZoom(true)} aria-label="Zoom product image">
       <Image src={product.image} fill priority sizes="(max-width:800px) 100vw, 50vw" alt={product.imageIllustrative ? `Illustrative ingredient photo for ${product.name}` : product.name} /><span>Click to zoom</span>
     </button>
     {zoom && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Product image preview" onClick={() => setZoom(false)}>
@@ -36,8 +42,10 @@ export function ProductGallery({ product }: { product: Product }) {
 }
 
 export function BuyBox({ product }: { product: Product }) {
-  const { add, browseOnly, webCheckoutEnabled } = useShop();
+  const { add, authenticated, browseOnly, webCheckoutEnabled, favorites, favoritesLoading, favoritesError, favoriteBusyId, toggleFavorite, refreshFavorites } = useShop();
   const [quantity, setQuantity] = useState(1);
+  const saved = favorites.some((favorite) => favorite.product_id === product.id);
+  const favoriteBusy = favoriteBusyId === product.id;
   const save = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
   const unavailable = isUnavailable(product);
   return <div className="buy-box">
@@ -60,7 +68,13 @@ export function BuyBox({ product }: { product: Product }) {
     </> : <>
       <div className="fulfilment"><div><Truck /><span><b>Delivery</b><small>Eligibility shown at checkout</small></span><strong>CHECK</strong></div><div><ShoppingBag /><span><b>Store pickup</b><small>Ready time depends on store stock</small></span><strong>CHECK</strong></div></div>
       <div className="buy-actions"><div className="quantity standalone"><button aria-label="Decrease quantity" onClick={() => setQuantity(Math.max(1, quantity - 1))}><Minus /></button><span>{quantity}</span><button aria-label="Increase quantity" onClick={() => setQuantity(quantity + 1)}><Plus /></button></div><button className="primary-btn" disabled={unavailable} onClick={() => Array.from({ length: quantity }).forEach(() => add(product))}>Add to cart</button></div>
-      <button className="wishlist-btn" aria-label="Save to wishlist"><Heart /> Save to wishlist</button><p className="safe-copy">COD checkout · Store-based fulfilment · Pasalho quality promise</p>
+      {authenticated === true
+        ? <button className="wishlist-btn" type="button" aria-pressed={saved} disabled={favoriteBusyId !== null || favoritesLoading || Boolean(favoritesError)} onClick={() => void toggleFavorite(product)}><Heart fill={saved ? 'currentColor' : 'none'} /> {favoriteBusy ? 'Saving…' : saved ? 'Saved to favorites' : 'Save to favorites'}</button>
+        : authenticated === false
+          ? <Link className="wishlist-btn" href={`/account?next=${encodeURIComponent(`/product/${product.slug}`)}`}><Heart /> Sign in to save</Link>
+          : <button className="wishlist-btn" type="button" disabled>Checking account…</button>}
+      {favoritesError && <p role="alert" className="mt-2 text-sm text-red-700">{favoritesError} <button type="button" className="underline" onClick={() => void refreshFavorites()}>Retry</button></p>}
+      <p className="safe-copy">COD checkout · Store-based fulfilment · Pasalho quality promise</p>
     </>}
   </div>;
 }

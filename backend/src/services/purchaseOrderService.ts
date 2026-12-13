@@ -370,11 +370,12 @@ export class PurchaseOrderService {
            approved_at = NOW(),
            status = 'SENT',
            updated_at = NOW()
-       WHERE id = $2
+       WHERE id = $2 AND status = 'DRAFT' AND approval_status = 'PENDING'
        RETURNING *`,
       [approvedBy, poId],
     );
-
+    if (!result.rowCount)
+      throw new Error("Only a pending draft purchase order can be approved");
     return result.rows[0];
   }
 
@@ -392,11 +393,12 @@ export class PurchaseOrderService {
            approved_at = NOW(),
            status = 'CANCELLED',
            updated_at = NOW()
-       WHERE id = $2
+       WHERE id = $2 AND status = 'DRAFT' AND approval_status = 'PENDING'
        RETURNING *`,
       [approvedBy, poId],
     );
-
+    if (!result.rowCount)
+      throw new Error("Only a pending draft purchase order can be rejected");
     return result.rows[0];
   }
 
@@ -407,11 +409,18 @@ export class PurchaseOrderService {
     const result = await query(
       `UPDATE purchase_orders 
        SET status = 'SENT', updated_at = NOW()
-       WHERE id = $1
+       WHERE id = $1 AND approval_status = 'APPROVED' AND status = 'DRAFT'
        RETURNING *`,
       [poId],
     );
-
+    if (!result.rowCount) {
+      const sent = await query(
+        "SELECT * FROM purchase_orders WHERE id = $1 AND approval_status = 'APPROVED' AND status = 'SENT'",
+        [poId],
+      );
+      if (sent.rowCount) return sent.rows[0];
+      throw new Error("Only an approved draft purchase order can be sent");
+    }
     return result.rows[0];
   }
 
@@ -422,11 +431,12 @@ export class PurchaseOrderService {
     const result = await query(
       `UPDATE purchase_orders 
        SET status = 'ACKNOWLEDGED', updated_at = NOW()
-       WHERE id = $1
+       WHERE id = $1 AND approval_status = 'APPROVED' AND status = 'SENT'
        RETURNING *`,
       [poId],
     );
-
+    if (!result.rowCount)
+      throw new Error("Only a sent purchase order can be acknowledged");
     return result.rows[0];
   }
 
@@ -437,11 +447,16 @@ export class PurchaseOrderService {
     const result = await query(
       `UPDATE purchase_orders 
        SET status = 'CANCELLED', updated_at = NOW()
-       WHERE id = $1
+       WHERE id = $1 AND status IN ('DRAFT', 'SENT', 'ACKNOWLEDGED')
+         AND NOT EXISTS (SELECT 1 FROM receiving r WHERE r.po_id = purchase_orders.id
+           AND r.status = 'COMPLETED')
        RETURNING *`,
       [poId],
     );
-
+    if (!result.rowCount)
+      throw new Error(
+        "A received or cancelled purchase order cannot be cancelled",
+      );
     return result.rows[0];
   }
 

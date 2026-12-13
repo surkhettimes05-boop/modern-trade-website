@@ -1,15 +1,51 @@
-import { requiredOperationsCapabilities, requiresStepUpMfa } from "../protectedOperations.js";
+import {
+  requiredOperationsCapabilities,
+  requiresStepUpMfa,
+} from "../protectedOperations.js";
 
 test("cashiers can read only the store's open shift, while shift writes require managers", () => {
-  const shift = { prefix: "/shifts", read: ["shifts.manage"], write: ["shifts.manage"] };
-  expect(requiredOperationsCapabilities(shift, "/shifts/open", "GET"))
-    .toEqual(["shifts.manage", "pos.execute"]);
-  expect(requiredOperationsCapabilities(shift, "/shifts", "GET"))
-    .toEqual(["shifts.manage"]);
-  expect(requiredOperationsCapabilities(shift, "/shifts", "POST"))
-    .toEqual(["shifts.manage"]);
-  expect(requiredOperationsCapabilities(shift, "/shifts/123/close", "POST"))
-    .toEqual(["shifts.manage"]);
+  const shift = {
+    prefix: "/shifts",
+    read: ["shifts.manage"],
+    write: ["shifts.manage"],
+  };
+  expect(requiredOperationsCapabilities(shift, "/shifts/open", "GET")).toEqual([
+    "shifts.manage",
+    "pos.execute",
+  ]);
+  expect(requiredOperationsCapabilities(shift, "/shifts", "GET")).toEqual([
+    "shifts.manage",
+  ]);
+  expect(requiredOperationsCapabilities(shift, "/shifts", "POST")).toEqual([
+    "shifts.manage",
+  ]);
+  expect(
+    requiredOperationsCapabilities(shift, "/shifts/123/close", "POST"),
+  ).toEqual(["shifts.manage"]);
+});
+
+test("transfer approval and variance resolution require the approval capability", () => {
+  const transfer = {
+    prefix: "/transfers",
+    read: ["transfers.request", "transfers.approve"],
+    write: ["transfers.request", "transfers.approve"],
+  };
+  expect(
+    requiredOperationsCapabilities(transfer, "/transfers", "POST"),
+  ).toEqual(["transfers.request"]);
+  expect(
+    requiredOperationsCapabilities(transfer, "/transfers/id/ship", "POST"),
+  ).toEqual(["transfers.request"]);
+  expect(
+    requiredOperationsCapabilities(transfer, "/transfers/id/approve", "POST"),
+  ).toEqual(["transfers.approve"]);
+  expect(
+    requiredOperationsCapabilities(
+      transfer,
+      "/transfers/id/resolve-variance",
+      "POST",
+    ),
+  ).toEqual(["transfers.approve"]);
 });
 
 describe("protected operations step-up policy", () => {

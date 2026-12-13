@@ -9,9 +9,17 @@ const CUSTOMER = "22000000-0000-4000-8000-000000000003";
 const PROGRAM = "22000000-0000-4000-8000-000000000004";
 const SALE = "22000000-0000-4000-8000-000000000005";
 const ORDER = "22000000-0000-4000-8000-000000000006";
+const SALE2 = "22000000-0000-4000-8000-000000000007";
+const STAFF = "22000000-0000-4000-8000-000000000008";
 
 describe("Nepal loyalty MVP lifecycle", () => {
   const service = new LoyaltyMvpService();
+  const actor = {
+    id: STAFF,
+    roleKey: "platform_admin",
+    capabilities: ["system.manage"],
+    scopeType: "GLOBAL",
+  };
 
   beforeAll(async () => {
     await query(
@@ -35,14 +43,22 @@ describe("Nepal loyalty MVP lifecycle", () => {
       ON CONFLICT (program_id) DO UPDATE SET organization_id=$2, store_id=$3, is_active=true`,
       [PROGRAM, ORG, STORE],
     );
+    await query(
+      `INSERT INTO staff(id,staff_number,first_name,last_name,role,status)
+       VALUES ($1,'LOYALTY-MVP-TEST','Loyalty','Tester','MANAGER','ACTIVE')
+       ON CONFLICT (id) DO NOTHING`,
+      [STAFF],
+    );
   });
 
   beforeEach(async () => {
+    await query(`DELETE FROM audit_events WHERE actor_id=$1`, [STAFF]);
     await query(`DELETE FROM loyalty_ledger WHERE customer_id=$1`, [CUSTOMER]);
     await query(`DELETE FROM customer_loyalty_accounts WHERE customer_id=$1`, [
       CUSTOMER,
     ]);
     await query(`DELETE FROM sales WHERE id=$1`, [SALE]);
+    await query(`DELETE FROM sales WHERE id=$1`, [SALE2]);
     await query(`DELETE FROM web_orders WHERE id=$1`, [ORDER]);
   });
 
@@ -164,5 +180,102 @@ describe("Nepal loyalty MVP lifecycle", () => {
       [ORDER],
     );
     expect(reversal.rows[0]?.reversal_of_id).toBeTruthy();
+  });
+
+  it("replays only the same redemption and caps cumulative points on a sale", async () => {
+    await service.enroll(CUSTOMER);
+    await query(
+      `INSERT INTO sales(id,sale_number,customer_id,store_id,sale_status,total_amount,currency,created_by)
+       VALUES ($1,'LOYALTY-MVP-EARN',$2,$3,'DRAFT',5000,'NPR','test')`,
+      [SALE2, CUSTOMER, STORE],
+    );
+    await query(`UPDATE sales SET sale_status='COMPLETED' WHERE id=$1`, [
+      SALE2,
+    ]);
+    await query(
+      `INSERT INTO sales(id,sale_number,customer_id,store_id,sale_status,total_amount,currency,created_by)
+       VALUES ($1,'LOYALTY-MVP-REDEEM',$2,$3,'DRAFT',15,'NPR','test')`,
+      [SALE, CUSTOMER, STORE],
+    );
+    await query(`UPDATE sales SET sale_status='COMPLETED' WHERE id=$1`, [SALE]);
+
+    const key = "loyalty-redemption-retry-key";
+    const first = await service.redeemSale(SALE, 10, key, actor);
+    const replay = await service.redeemSale(SALE, 10, key, actor);
+    expect(replay.id).toBe(first.id);
+    await expect(
+      service.redeemSale(SALE, 11, key, actor),
+    ).rejects.toMatchObject({
+      code: "IDEMPOTENCY_CONFLICT",
+    });
+    await expect(
+      service.redeemSale(SALE2, 10, key, actor),
+    ).rejects.toMatchObject({
+      code: "IDEMPOTENCY_CONFLICT",
+    });
+    await expect(
+      service.redeemSale(SALE, 10, "loyalty-redemption-new-key", actor),
+    ).rejects.toMatchObject({ code: "SALE_LIMIT" });
+
+    const account = await query(
+      `SELECT current_points, redeemed_points FROM customer_loyalty_accounts WHERE customer_id=$1`,
+      [CUSTOMER],
+    );
+    const sale = await query(`SELECT points_redeemed FROM sales WHERE id=$1`, [
+      SALE,
+    ]);
+    const ledger = await query(
+      `SELECT COUNT(*)::int count FROM loyalty_ledger WHERE customer_id=$1 AND entry_type='REDEEM'`,
+      [CUSTOMER],
+    );
+    const audits = await query(
+      `SELECT COUNT(*)::int count FROM audit_events WHERE actor_id=$1 AND event_type='LOYALTY_REDEEM'`,
+      [STAFF],
+    );
+    expect(account.rows[0]).toMatchObject({
+      current_points: 40,
+      redeemed_points: 10,
+    });
+    expect(sale.rows[0].points_redeemed).toBe(10);
+    expect(ledger.rows[0].count).toBe(1);
+    expect(audits.rows[0].count).toBe(1);
+  });
+
+  it("serializes concurrent redemptions sharing a key across different sales", async () => {
+    await service.enroll(CUSTOMER);
+    await query(
+      `INSERT INTO sales(id,sale_number,customer_id,store_id,sale_status,total_amount,currency,created_by)
+       VALUES ($1,'LOYALTY-MVP-EARN',$2,$3,'DRAFT',5000,'NPR','test')`,
+      [SALE2, CUSTOMER, STORE],
+    );
+    await query(`UPDATE sales SET sale_status='COMPLETED' WHERE id=$1`, [
+      SALE2,
+    ]);
+    await query(
+      `INSERT INTO sales(id,sale_number,customer_id,store_id,sale_status,total_amount,currency,created_by)
+       VALUES ($1,'LOYALTY-MVP-REDEEM',$2,$3,'DRAFT',15,'NPR','test')`,
+      [SALE, CUSTOMER, STORE],
+    );
+    await query(`UPDATE sales SET sale_status='COMPLETED' WHERE id=$1`, [SALE]);
+
+    const key = "loyalty-concurrent-cross-sale-key";
+    const results = await Promise.allSettled([
+      service.redeemSale(SALE, 10, key, actor),
+      service.redeemSale(SALE2, 10, key, actor),
+    ]);
+    expect(
+      results.filter((result) => result.status === "fulfilled"),
+    ).toHaveLength(1);
+    expect(
+      results.filter((result) => result.status === "rejected"),
+    ).toHaveLength(1);
+    expect(
+      results.find((result) => result.status === "rejected"),
+    ).toMatchObject({ reason: { code: "IDEMPOTENCY_CONFLICT" } });
+    const ledger = await query(
+      `SELECT COUNT(*)::int count FROM loyalty_ledger WHERE idempotency_key=$1`,
+      [key],
+    );
+    expect(ledger.rows[0].count).toBe(1);
   });
 });

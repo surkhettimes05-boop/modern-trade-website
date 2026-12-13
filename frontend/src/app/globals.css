@@ -159,3 +159,6 @@ footer{background:var(--ink)}
 .category-card-placeholder{background:linear-gradient(135deg,#f7edc8,var(--cream))!important;color:var(--brand)}
 .illustrative-badge{color:var(--brand)}
 .mobile-nav a[aria-current="page"]{background:#fff4cf;color:var(--brand)}
+.product-card .wish[aria-pressed="true"]{color:var(--brand);border-color:var(--brand);background:var(--cream)}
+.product-card .wish:disabled{cursor:wait;opacity:.6}
+.product-image > a.wish{position:absolute;top:10px;right:10px;width:34px;height:34px;display:grid;place-items:center;z-index:1}

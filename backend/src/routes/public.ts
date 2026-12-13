@@ -305,7 +305,8 @@ export async function publicRoutes(fastify: FastifyInstance) {
           COALESCE(store_price.price, organization_price.price) as price,
           COALESCE(store_price.original_price, organization_price.original_price) as original_price,
           COALESCE(store_price.currency_code, organization_price.currency_code, '${MARKET.currencyCode}') as currency_code,
-          COALESCE(spa.availability_status, CASE WHEN GREATEST(COALESCE(stock.quantity, 0) - COALESCE(reserved.quantity, 0), 0) > 0 THEN 'AVAILABLE' ELSE 'OUT_OF_STOCK' END) as availability_status,
+          CASE WHEN GREATEST(COALESCE(stock.quantity, 0) - COALESCE(reserved.quantity, 0), 0) <= 0
+               THEN 'OUT_OF_STOCK' ELSE COALESCE(spa.availability_status, 'AVAILABLE') END as availability_status,
           GREATEST(COALESCE(stock.quantity, 0) - COALESCE(reserved.quantity, 0), 0)::int AS available_quantity,
           COALESCE(products.meta_title_${validatedLang}, products.meta_title_en) as meta_title,
           COALESCE(products.meta_description_${validatedLang}, products.meta_description_en) as meta_description
@@ -313,6 +314,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
         LEFT JOIN categories c ON c.id = products.category_id
         LEFT JOIN LATERAL (
           SELECT SUM(quantity) AS quantity FROM batch_inventory WHERE product_id = products.id AND store_id = COALESCE($1::uuid, (SELECT id FROM stores WHERE status = 'PUBLISHED' ORDER BY name_en LIMIT 1))
+            AND (expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
         ) stock ON TRUE
         LEFT JOIN LATERAL (
           SELECT SUM(quantity) AS quantity FROM stock_reservations WHERE product_id = products.id AND store_id = COALESCE($1::uuid, (SELECT id FROM stores WHERE status = 'PUBLISHED' ORDER BY name_en LIMIT 1)) AND status = 'ACTIVE' AND (order_id IS NOT NULL OR expires_at > NOW())
@@ -420,7 +422,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
           COALESCE(products.meta_description_${validatedLang}, products.meta_description_en) as meta_description
         FROM products
         LEFT JOIN categories c ON c.id = products.category_id
-        LEFT JOIN LATERAL (SELECT SUM(quantity) AS quantity FROM batch_inventory WHERE product_id = products.id AND store_id = ${storeExpr}) stock ON TRUE
+        LEFT JOIN LATERAL (SELECT SUM(quantity) AS quantity FROM batch_inventory WHERE product_id = products.id AND store_id = ${storeExpr} AND (expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)) stock ON TRUE
         LEFT JOIN LATERAL (SELECT SUM(quantity) AS quantity FROM stock_reservations WHERE product_id = products.id AND store_id = ${storeExpr} AND status = 'ACTIVE' AND (order_id IS NOT NULL OR expires_at > NOW())) reserved ON TRUE
         LEFT JOIN LATERAL (
           SELECT pp.price, pp.original_price, pp.currency_code FROM product_prices pp

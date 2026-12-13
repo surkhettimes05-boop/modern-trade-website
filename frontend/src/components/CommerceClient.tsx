@@ -10,6 +10,7 @@ import BrandLogo from '@/components/BrandLogo';
 
 type CartItem = { product: Product; qty: number };
 type ServerCartItem = { product_id: string; quantity: number };
+export type Favorite = { product_id: string; created_at: string; name: string | null };
 const cartSnapshot = (value: CartItem[]) => JSON.stringify(value.map(({ product, qty }) => ({ product_id: product.id, quantity: qty })).sort((a, b) => a.product_id.localeCompare(b.product_id)));
 function applyCartEdits(base: CartItem[], before: CartItem[], after: CartItem[]): CartItem[] {
   const result = new Map(base.map((item) => [item.product.id, { ...item }]));
@@ -28,14 +29,17 @@ function applyCartEdits(base: CartItem[], before: CartItem[], after: CartItem[])
 type DisplayPrice = { sku: string; regularUnitPrice: string; appliedUnitPrice: string; savingPerUnit: string; promotionSnapshot: { id: string; name: string; version: number } | null };
 type PricingQuoteItem = Omit<DisplayPrice, 'savingPerUnit'> & { quantity: string; lineDiscount: string; lineTotal: string };
 type PricingQuote = { quoteId: string; channel: 'WEB'; items: PricingQuoteItem[]; subtotal: string; discountTotal: string; finalTotal: string; campaignPromotion: { id: string; name: string; promotionType: 'PERCENTAGE'; discountValue: string } | null; currency: 'NPR'; issuedAt: string; expiresAt: string; signedQuoteToken: string };
-type ShopContext = { browseOnly: boolean; webCheckoutEnabled: boolean; items: CartItem[]; products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[]; selectedStore: Store | null; setSelectedStore: (store: Store) => void; add: (product: Product) => void; change: (id: string, delta: number) => void; clear: () => void; drawer: boolean; setDrawer: (value: boolean) => void; loading: boolean; catalogAvailable: boolean; authenticated: boolean | null; cartReady: boolean; cartSyncError: string; retryCartSync: () => void; pricingQuote: PricingQuote | null; pricingQuoteNeedsConfirmation: boolean; requirePricingQuoteConfirmation: () => void; confirmPricingQuote: () => void; pricingBusy: boolean; pricingError: string; refreshPricingQuote: () => Promise<PricingQuote>; };
+type ShopContext = { browseOnly: boolean; webCheckoutEnabled: boolean; items: CartItem[]; products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[]; selectedStore: Store | null; setSelectedStore: (store: Store) => void; add: (product: Product) => void; change: (id: string, delta: number) => void; clear: () => void; drawer: boolean; setDrawer: (value: boolean) => void; loading: boolean; catalogAvailable: boolean; authenticated: boolean | null; cartReady: boolean; cartSyncError: string; retryCartSync: () => void; favorites: Favorite[]; favoritesLoading: boolean; favoritesError: string; favoriteBusyId: string | null; toggleFavorite: (product: Pick<Product, 'id' | 'name'>) => Promise<void>; refreshFavorites: () => Promise<void>; pricingQuote: PricingQuote | null; pricingQuoteNeedsConfirmation: boolean; requirePricingQuoteConfirmation: () => void; confirmPricingQuote: () => void; pricingBusy: boolean; pricingError: string; refreshPricingQuote: () => Promise<PricingQuote>; };
 const Ctx = createContext<ShopContext | null>(null);
 
 export function CommerceProvider({ children, browseOnly = false, webCheckoutEnabled: initialWebCheckoutEnabled = false, initialProducts = [], initialCategories = [], initialStores = [], initialOffers = [], initialCampaigns = [] }: { children: React.ReactNode; browseOnly?: boolean; webCheckoutEnabled?: boolean; initialProducts?: Product[]; initialCategories?: StorefrontCategory[]; initialStores?: Store[]; initialOffers?: Offer[]; initialCampaigns?: Campaign[] }) {
+  const pathname = usePathname();
   const [webCheckoutEnabled, setWebCheckoutEnabled] = useState(initialWebCheckoutEnabled);
   const [products, setProducts] = useState<Product[]>(initialProducts); const [categories, setCategories] = useState<StorefrontCategory[]>(initialCategories); const [stores, setStores] = useState<Store[]>(initialStores); const [offers, setOffers] = useState<Offer[]>(initialOffers); const [campaigns, setCampaigns] = useState<Campaign[]>(initialCampaigns); const [loading, setLoading] = useState(!(initialProducts.length && initialCategories.length)); const [catalogAvailable, setCatalogAvailable] = useState(Boolean(initialProducts.length || initialCategories.length || initialStores.length)); const [items, setItems] = useState<CartItem[]>([]); const [drawer, setDrawer] = useState(false); const [selectedStore, setSelectedStoreState] = useState<Store | null>(initialStores.find((store) => !store.is_temporarily_closed) || null); const [hydrated, setHydrated] = useState(false);
   const [authenticated, setAuthenticated] = useState<boolean | null>(browseOnly && !webCheckoutEnabled ? false : null);
   const [customerId, setCustomerId] = useState<string | null>(null);
+  const [favoriteState, setFavoriteState] = useState<{ owner: string; rows: Favorite[]; loading: boolean; error: string; busyId: string | null }>({ owner: '', rows: [], loading: false, error: '', busyId: null });
+  const favoriteMutationInFlight = useRef(false);
   const [authEpoch, setAuthEpoch] = useState(0);
   const [cartSyncError, setCartSyncError] = useState('');
   const [cartRetryEpoch, setCartRetryEpoch] = useState(0);
@@ -97,6 +101,56 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
   const [pricingError, setPricingError] = useState('');
   const quoteRequestId = useRef(0);
   const csrf = () => decodeURIComponent(document.cookie.match(/(?:^|; )customer_csrf=([^;]+)/)?.[1] || '');
+  const refreshFavorites = useCallback(async (signal?: AbortSignal) => {
+    if (!customerId || authenticated !== true) return;
+    setFavoriteState((current) => ({ ...current, owner: customerId, rows: current.owner === customerId ? current.rows : [], loading: true, error: '' }));
+    try {
+      const response = await resilientFetch('/api/customer/favorites', { credentials: 'include', cache: 'no-store', signal });
+      if (!response.ok) throw new Error('Could not load saved products.');
+      const rows: unknown = await response.json();
+      if (!Array.isArray(rows)) throw new Error('Could not load saved products.');
+      if (!signal?.aborted) setFavoriteState((current) => current.owner === customerId ? { ...current, rows: rows as Favorite[], loading: false } : current);
+    } catch (error) {
+      if (!signal?.aborted) setFavoriteState((current) => current.owner === customerId ? { ...current, loading: false, error: error instanceof Error ? error.message : 'Could not load saved products.' } : current);
+    }
+  }, [authenticated, customerId]);
+  useEffect(() => {
+    if (!customerId || authenticated !== true) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => { void refreshFavorites(controller.signal); }, 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [authenticated, customerId, refreshFavorites]);
+  const favorites = authenticated === true && favoriteState.owner === customerId ? favoriteState.rows : [];
+  const favoritesLoading = authenticated === null || (authenticated === true && (favoriteState.owner !== customerId || favoriteState.loading));
+  const favoritesError = authenticated === true && favoriteState.owner === customerId ? favoriteState.error : '';
+  const favoriteBusyId = authenticated === true && favoriteState.owner === customerId ? favoriteState.busyId : null;
+  const toggleFavorite = async (product: Pick<Product, 'id' | 'name'>) => {
+    if (!customerId || authenticated !== true || favoritesLoading || favoritesError || favoriteMutationInFlight.current) return;
+    favoriteMutationInFlight.current = true;
+    const saved = favorites.some((row) => row.product_id === product.id);
+    setFavoriteState((current) => ({ ...current, busyId: product.id, error: '' }));
+    try {
+      const response = await resilientFetch(saved ? `/api/customer/favorites/${product.id}` : '/api/customer/favorites', {
+        method: saved ? 'DELETE' : 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf() },
+        ...(!saved ? { body: JSON.stringify({ product_id: product.id }) } : {}),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(typeof body.error === 'string' ? body.error : 'Could not update saved products.');
+      }
+      setFavoriteState((current) => current.owner === customerId ? {
+        ...current,
+        rows: saved ? current.rows.filter((row) => row.product_id !== product.id) : [{ product_id: product.id, name: product.name, created_at: new Date().toISOString() }, ...current.rows],
+      } : current);
+    } catch (error) {
+      setFavoriteState((current) => current.owner === customerId ? { ...current, error: error instanceof Error ? error.message : 'Could not update saved products.' } : current);
+    } finally {
+      favoriteMutationInFlight.current = false;
+      setFavoriteState((current) => current.owner === customerId ? { ...current, busyId: null } : current);
+    }
+  };
   const requestPricingQuote = useCallback(async (signal?: AbortSignal) => {
     if (authenticated !== true || !selectedStore || !items.length) {
       throw new Error('Sign in, choose a store, and add products before requesting a quote.');
@@ -314,7 +368,7 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
   const requirePricingQuoteConfirmation = () => setPricingQuoteNeedsConfirmation(true);
   const confirmPricingQuote = () => setPricingQuoteNeedsConfirmation(false);
   const cartReady = Boolean(authenticated && customerId && selectedStore && cartSync?.key === `${customerId}:${selectedStore.id}` && cartSync.snapshot === cartSnapshot(items) && !cartSyncError);
-  return <Ctx.Provider value={{ browseOnly, webCheckoutEnabled, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, cartReady, cartSyncError, retryCartSync: () => setCartRetryEpoch((value) => value + 1), pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote }}>{children}<CartDrawer /></Ctx.Provider>;
+  return <Ctx.Provider value={{ browseOnly, webCheckoutEnabled, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, cartReady, cartSyncError, retryCartSync: () => setCartRetryEpoch((value) => value + 1), favorites, favoritesLoading, favoritesError, favoriteBusyId, toggleFavorite, refreshFavorites, pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote }}>{children}{favoritesError && !pathname.startsWith('/product/') && pathname !== '/account/favorites' && <div role="alert" className="fixed bottom-20 left-4 right-4 z-[95] mx-auto flex max-w-lg items-center justify-between gap-3 rounded-xl border border-red-200 bg-white p-4 text-sm text-red-800 shadow-lg"><span>{favoritesError}</span><button type="button" className="font-semibold underline" onClick={() => void refreshFavorites()}>Refresh saved products</button></div>}<CartDrawer /></Ctx.Provider>;
 }
 export const useShop = () => { const value = useContext(Ctx); if (!value) throw new Error('shop provider missing'); return value; };
 
@@ -337,10 +391,13 @@ export function SearchBox() {
 export function MegaMenu({ open, onClose }: { open: boolean; onClose: () => void }) { const { categories } = useShop(); const [active, setActive] = useState<StorefrontCategory | null>(null); const current = active || categories[0]; if (!open) return null; return <div className="mega" role="dialog" aria-label="Shop categories"><div className="mega-depts">{categories.slice(0, 8).map((category) => <button className={current?.id === category.id ? 'active' : ''} onMouseEnter={() => setActive(category)} onFocus={() => setActive(category)} key={category.id}>{category.name}<span>›</span></button>)}</div><div><p className="eyebrow">Explore {current?.name}</p><div className="mega-links"><Link onClick={onClose} href={current ? `/category/${current.slug || slugify(current.name)}` : '/shop'}>Shop all</Link><Link onClick={onClose} href="/offers">Offers</Link></div></div></div>; }
 
 export function ProductCard({ product, compact = false }: { product: Product; compact?: boolean }) {
-  const { add, browseOnly, webCheckoutEnabled } = useShop();
+  const { add, browseOnly, webCheckoutEnabled, authenticated, favorites, favoritesLoading, favoritesError, favoriteBusyId, toggleFavorite, refreshFavorites } = useShop();
+  const shoppingEnabled = !browseOnly || webCheckoutEnabled;
   const save = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
+  const saved = favorites.some((favorite) => favorite.product_id === product.id);
+  const favoriteLabel = saved ? `Remove ${product.name} from favorites` : `Save ${product.name} to favorites`;
   return <article className={`product-card ${compact ? 'compact' : ''}`}>
-    <div className="product-image"><Link href={`/product/${product.slug}`}><Image src={product.image} fill sizes="(max-width: 600px) 70vw, 260px" alt={product.imageIllustrative ? `Illustrative ingredient photo for ${product.name}` : product.image === '/placeholder-product.svg' ? 'Product photo pending' : product.name} /></Link>{product.imageIllustrative && <span className="illustrative-badge">Illustrative photo</span>}{!browseOnly && save ? <span className="deal-badge">Save {save}%</span> : null}{!browseOnly && <button className="wish" aria-label={`Wishlist ${product.name}`}><Heart size={19} /></button>}</div>
+    <div className="product-image"><Link href={`/product/${product.slug}`}><Image src={product.image} fill sizes="(max-width: 600px) 70vw, 260px" alt={product.imageIllustrative ? `Illustrative ingredient photo for ${product.name}` : product.image === '/placeholder-product.svg' ? 'Product photo pending' : product.name} /></Link>{product.imageIllustrative && <span className="illustrative-badge">Illustrative photo</span>}{shoppingEnabled && save ? <span className="deal-badge">Save {save}%</span> : null}{shoppingEnabled && (authenticated === false ? <Link className="wish" href={`/account?next=${encodeURIComponent(`/product/${product.slug}`)}`} aria-label={`Sign in to save ${product.name}`}><Heart size={19} /></Link> : <button className="wish" type="button" aria-label={favoritesError ? 'Retry loading saved products' : favoriteLabel} aria-pressed={favoritesError ? undefined : saved} disabled={authenticated !== true || favoritesLoading || favoriteBusyId !== null} onClick={() => void (favoritesError ? refreshFavorites() : toggleFavorite(product))}><Heart size={19} fill={saved ? 'currentColor' : 'none'} /></button>)}</div>
     <div className="product-copy">{product.brand !== 'Brand not specified' && <span className="brand">{product.brand}</span>}<Link href={`/product/${product.slug}`}><h3>{product.name}</h3></Link>{!browseOnly && <div className="rating"><Star size={14} fill="currentColor" /> {product.rating || '—'} <span>({product.reviews})</span></div>}
       <div className="price-row"><div><strong>{formatPrice(product.price)}</strong>{!browseOnly && product.originalPrice ? <del>{formatPrice(product.originalPrice)}</del> : null}</div></div>
       <p className="stock">{browseOnly ? 'Indicative price · Stock not yet confirmed' : `● ${product.availability}`}</p>

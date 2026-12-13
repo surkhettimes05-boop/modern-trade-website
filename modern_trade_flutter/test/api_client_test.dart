@@ -45,6 +45,27 @@ void main() {
     expect(putRequest.headers['x-csrf-token'], 'new-csrf');
   });
 
+  test('uses the saved bearer session only for app COD checkout', () async {
+    final store = MemorySessionStore();
+    store.values['customer_session'] = 'app-session';
+    store.values['customer_csrf'] = 'csrf';
+    final requests = <http.Request>[];
+    final api = testApi((request) async {
+      requests.add(request);
+      return jsonResponse({});
+    }, store: store);
+    await api.restoreSession();
+    await api.post('/api/app/checkout/cod');
+    await api.post('/api/shopping-cart');
+
+    expect(requests[0].headers['authorization'], 'Bearer app-session');
+    expect(requests[0].headers.containsKey('cookie'), isFalse);
+    expect(requests[0].headers.containsKey('x-csrf-token'), isFalse);
+    expect(requests[1].headers['cookie'], contains('app-session'));
+    expect(requests[1].headers['x-csrf-token'], 'csrf');
+    expect(requests[1].headers.containsKey('authorization'), isFalse);
+  });
+
   test('401 clears secure session and notifies app once', () async {
     final store = MemorySessionStore()
       ..values.addAll({'customer_session': 'old', 'customer_csrf': 'csrf'});

@@ -1,44 +1,125 @@
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { TransferService } from "../services/transferService.js";
+import { query } from "../database/connection.js";
 
 const transferService = new TransferService();
 
+function transferError(reply: import("fastify").FastifyReply, error: unknown) {
+  const known = new Set([
+    "Transfers require two different stores and at least one item",
+    "Both transfer stores must be active",
+    "Transfer stores must belong to one organization",
+    "Transfer items require a unique batch and whole positive quantity",
+    "Source batch is unavailable or has no expiry date",
+    "Only a requested transfer can be approved",
+    "Only a requested transfer can be rejected",
+    "Transfer not found",
+    "Only an approved transfer can be dispatched",
+    "Transfer has no items",
+    "Dispatch must count every transfer item exactly once",
+    "Dispatch quantity is invalid",
+    "Source batch is expired or has insufficient stock",
+    "Insufficient unreserved stock for dispatch",
+    "Only an in-transit transfer can be received",
+    "Receipt must count every transfer item exactly once",
+    "Transfer receipt quantity is invalid",
+    "A transfer shortage requires a variance reason",
+    "Destination batch has a different expiry date",
+    "A dispatched transfer cannot be cancelled",
+    "Variance resolution requires a reason",
+    "Only a transfer variance can be resolved",
+  ]);
+  if (error instanceof Error && known.has(error.message))
+    return reply.status(409).send({ error: error.message });
+  return reply.status(500).send({ error: "Transfer operation failed" });
+}
+
 export async function transferRoutes(fastify: FastifyInstance) {
+  fastify.get("/transfers/stores", async (request) => {
+    const actor = request.user as {
+      scopeType?: string;
+      scopeOrganizationId?: string;
+      scopeStoreIds?: string[];
+      storeId?: string;
+    };
+    const scopedIds =
+      actor.scopeType === "GLOBAL"
+        ? null
+        : actor.scopeType === "ORGANIZATION" && actor.scopeOrganizationId
+          ? null
+          : actor.scopeStoreIds?.length
+            ? actor.scopeStoreIds
+            : actor.storeId
+              ? [actor.storeId]
+              : [];
+    const result = await query(
+      `SELECT id, name_en AS name FROM stores
+       WHERE status = 'PUBLISHED'
+         AND ($1::uuid IS NULL OR organization_id = $1)
+         AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
+       ORDER BY name_en`,
+      [
+        actor.scopeType === "ORGANIZATION" ? actor.scopeOrganizationId : null,
+        scopedIds,
+      ],
+    );
+    return { items: result.rows };
+  });
+
+  fastify.get("/transfers/destinations", async (request) => {
+    const { from_store_id } = z
+      .object({ from_store_id: z.string().uuid() })
+      .parse(request.query);
+    const result = await query(
+      `SELECT destination.id, destination.name_en AS name
+         FROM stores source
+         JOIN stores destination
+           ON destination.organization_id = source.organization_id
+        WHERE source.id = $1 AND source.status = 'PUBLISHED'
+          AND destination.status = 'PUBLISHED' AND destination.id <> source.id
+        ORDER BY destination.name_en`,
+      [from_store_id],
+    );
+    return { items: result.rows };
+  });
+
+  fastify.get("/transfers/source-batches", async (request) => {
+    const { store_id } = z
+      .object({ store_id: z.string().uuid() })
+      .parse(request.query);
+    return transferService.getSourceBatches(store_id);
+  });
+
   // Transfer: Create transfer request
   fastify.post("/transfers", async (request, reply) => {
     const schema = z.object({
       from_store_id: z.string().uuid(),
       to_store_id: z.string().uuid(),
-      from_warehouse_id: z.string().uuid().optional(),
-      to_warehouse_id: z.string().uuid().optional(),
       items: z
         .array(
           z.object({
             product_id: z.string().uuid(),
-            batch_id: z.string().optional(),
-            expiry_date: z.coerce.date().optional(),
-            quantity_requested: z.number().positive(),
-            unit_cost: z.number().optional(),
+            batch_id: z.string().min(1),
+            quantity_requested: z.number().int().positive(),
             notes: z.string().optional(),
           }),
         )
         .min(1),
       notes: z.string().optional(),
       metadata: z.any().optional(),
-      requested_by: z.string(),
     });
 
     const transferData = schema.parse(request.body);
 
     try {
-      const transfer =
-        await transferService.createTransferRequest(transferData);
+      const transfer = await transferService.createTransferRequest({
+        ...transferData,
+        requested_by: (request.user as { id: string }).id,
+      });
       return reply.status(201).send(transfer);
-    } catch {
-      return reply
-        .status(500)
-        .send({ error: "Failed to create transfer request" });
+    } catch (error) {
+      return transferError(reply, error);
     }
   });
 
@@ -84,6 +165,7 @@ export async function transferRoutes(fastify: FastifyInstance) {
   // Transfer: Get all transfers
   fastify.get("/transfers", async (request, reply) => {
     const schema = z.object({
+      store_id: z.string().uuid().optional(),
       from_store_id: z.string().uuid().optional(),
       to_store_id: z.string().uuid().optional(),
       from_warehouse_id: z.string().uuid().optional(),
@@ -96,6 +178,7 @@ export async function transferRoutes(fastify: FastifyInstance) {
           "COMPLETED",
           "CANCELLED",
           "REJECTED",
+          "VARIANCE",
         ])
         .optional(),
       date_from: z.coerce.date().optional(),
@@ -136,12 +219,8 @@ export async function transferRoutes(fastify: FastifyInstance) {
       transferId: z.string().uuid(),
     });
 
-    const bodySchema = z.object({
-      approved_by: z.string(),
-    });
-
     const { transferId } = paramsSchema.parse(request.params);
-    const { approved_by } = bodySchema.parse(request.body);
+    const approved_by = (request.user as { id: string }).id;
 
     try {
       const transfer = await transferService.approveTransfer(
@@ -149,8 +228,8 @@ export async function transferRoutes(fastify: FastifyInstance) {
         approved_by,
       );
       return reply.send(transfer);
-    } catch {
-      return reply.status(500).send({ error: "Failed to approve transfer" });
+    } catch (error) {
+      return transferError(reply, error);
     }
   });
 
@@ -161,12 +240,12 @@ export async function transferRoutes(fastify: FastifyInstance) {
     });
 
     const bodySchema = z.object({
-      approved_by: z.string(),
       notes: z.string().optional(),
     });
 
     const { transferId } = paramsSchema.parse(request.params);
-    const { approved_by, notes } = bodySchema.parse(request.body);
+    const { notes } = bodySchema.parse(request.body);
+    const approved_by = (request.user as { id: string }).id;
 
     try {
       const transfer = await transferService.rejectTransfer(
@@ -175,8 +254,8 @@ export async function transferRoutes(fastify: FastifyInstance) {
         notes,
       );
       return reply.send(transfer);
-    } catch {
-      return reply.status(500).send({ error: "Failed to reject transfer" });
+    } catch (error) {
+      return transferError(reply, error);
     }
   });
 
@@ -187,19 +266,19 @@ export async function transferRoutes(fastify: FastifyInstance) {
     });
 
     const bodySchema = z.object({
-      shipped_by: z.string(),
       items: z
         .array(
           z.object({
             item_id: z.string().uuid(),
-            quantity_shipped: z.number().positive(),
+            quantity_shipped: z.number().int().positive(),
           }),
         )
-        .optional(),
+        .min(1),
     });
 
     const { transferId } = paramsSchema.parse(request.params);
-    const { shipped_by, items } = bodySchema.parse(request.body);
+    const { items } = bodySchema.parse(request.body);
+    const shipped_by = (request.user as { id: string }).id;
 
     try {
       const transfer = await transferService.shipTransfer(
@@ -208,8 +287,8 @@ export async function transferRoutes(fastify: FastifyInstance) {
         items,
       );
       return reply.send(transfer);
-    } catch {
-      return reply.status(500).send({ error: "Failed to ship transfer" });
+    } catch (error) {
+      return transferError(reply, error);
     }
   });
 
@@ -220,19 +299,20 @@ export async function transferRoutes(fastify: FastifyInstance) {
     });
 
     const bodySchema = z.object({
-      received_by: z.string(),
       items: z
         .array(
           z.object({
             item_id: z.string().uuid(),
-            quantity_received: z.number().positive(),
+            quantity_received: z.number().int().min(0),
+            variance_reason: z.string().trim().optional(),
           }),
         )
-        .optional(),
+        .min(1),
     });
 
     const { transferId } = paramsSchema.parse(request.params);
-    const { received_by, items } = bodySchema.parse(request.body);
+    const { items } = bodySchema.parse(request.body);
+    const received_by = (request.user as { id: string }).id;
 
     try {
       const transfer = await transferService.receiveTransfer(
@@ -241,8 +321,8 @@ export async function transferRoutes(fastify: FastifyInstance) {
         items,
       );
       return reply.send(transfer);
-    } catch {
-      return reply.status(500).send({ error: "Failed to receive transfer" });
+    } catch (error) {
+      return transferError(reply, error);
     }
   });
 
@@ -257,46 +337,43 @@ export async function transferRoutes(fastify: FastifyInstance) {
     try {
       const transfer = await transferService.cancelTransfer(transferId);
       return reply.send(transfer);
-    } catch {
-      return reply.status(500).send({ error: "Failed to cancel transfer" });
+    } catch (error) {
+      return transferError(reply, error);
     }
   });
 
   // Transfer: Update transfer item
-  fastify.put("/transfers/items/:itemId", async (request, reply) => {
-    const paramsSchema = z.object({
-      itemId: z.string().uuid(),
+  fastify.put("/transfers/items/:itemId", async (_request, reply) => {
+    return reply.status(409).send({
+      error: "Cancel and recreate a requested transfer to change its items",
     });
-
-    const bodySchema = z.object({
-      batch_id: z.string().optional(),
-      expiry_date: z.coerce.date().optional(),
-      quantity_requested: z.number().positive().optional(),
-      quantity_shipped: z.number().positive().optional(),
-      quantity_received: z.number().positive().optional(),
-      unit_cost: z.number().optional(),
-      notes: z.string().optional(),
-    });
-
-    const { itemId } = paramsSchema.parse(request.params);
-    const updates = bodySchema.parse(request.body);
-
-    try {
-      const item = await transferService.updateTransferItem(itemId, updates);
-      return reply.send(item);
-    } catch (error) {
-      if (error instanceof Error && error.message === "No fields to update") {
-        return reply.status(400).send({ error: "No fields to update" });
-      }
-      return reply
-        .status(500)
-        .send({ error: "Failed to update transfer item" });
-    }
   });
+
+  fastify.post(
+    "/transfers/:transferId/resolve-variance",
+    async (request, reply) => {
+      const { transferId } = z
+        .object({ transferId: z.string().uuid() })
+        .parse(request.params);
+      const { reason } = z
+        .object({ reason: z.string().trim().min(1) })
+        .parse(request.body);
+      try {
+        return await transferService.resolveVariance(
+          transferId,
+          (request.user as { id: string }).id,
+          reason,
+        );
+      } catch (error) {
+        return transferError(reply, error);
+      }
+    },
+  );
 
   // Transfer: Get summary
   fastify.get("/transfers/summary", async (request, reply) => {
     const schema = z.object({
+      store_id: z.string().uuid().optional(),
       from_store_id: z.string().uuid().optional(),
       to_store_id: z.string().uuid().optional(),
       status: z
@@ -307,6 +384,7 @@ export async function transferRoutes(fastify: FastifyInstance) {
           "COMPLETED",
           "CANCELLED",
           "REJECTED",
+          "VARIANCE",
         ])
         .optional(),
       date_from: z.coerce.date().optional(),

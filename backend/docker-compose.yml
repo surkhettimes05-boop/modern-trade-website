@@ -114,6 +114,7 @@ services:
     environment:
       NODE_ENV: production
       MIGRATION_DATABASE_URL: postgresql://storesync:${DB_PASSWORD:?Set DB_PASSWORD}@postgres:5432/storesync
+      DATABASE_MIGRATION_ROLE: storesync
       DATABASE_BACKUP_DIR: /var/backups/storesync
     command: ["node", "dist/database/deployMigrate.js"]
     depends_on:

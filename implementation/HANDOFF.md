@@ -2,6 +2,78 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06 - Founding signup privacy gate
+
+- Finding: The live homepage opens a third-party Founding 1000 signup after one second, but its published privacy status notice says no approved policy exists and mentions only WhatsApp enquiries.
+- Changes made: Keep the invitation code but render it only when `NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED=true`; document the admin's offer and privacy review prerequisite and update browser tests for the default closed state.
+- Tests run: Frontend typecheck, changed-file lint, and diff validation passed locally. The public capture establishes the old behavior; preview verification and full CI remain open.
+- Remaining blockers: The admin must approve the actual offer, Tally data handling, and published signup privacy text before enabling this separate prelaunch collection flow. Website checkout remains closed for its broader launch gates.
+
+## 2026-12-05 - Native COD release evidence gate
+
+- Finding: Even with separate app flags and bearer sessions, the production app route skipped the business and operations signoffs required for website checkout.
+- Changes made: Add app runtime readiness based on shared structural and human gates, real SMS configuration, and an app-specific identity signoff; show it in the admin panel. Migration 055 adds the app approval key without changing the website's nine-gate requirement. Native COD fails closed on readiness errors.
+- Tests run: Five focused backend suites passed (26 tests), plus backend/frontend typechecks and changed-file lint. Full CI and production app identity/order drills remain open.
+- Remaining blockers: Apply and verify migration 055 after the canonical backup/restore procedure, record genuine signoffs and operator data, verify app OTP and cash journeys, then review app launch separately. Website checkout stays closed.
+
+## 2026-12-05 - Explicit production app order switch
+
+- Finding: Render lists `ENABLE_REAL_APP_ORDERS`, but the app COD route checked only `ENABLE_REAL_CUSTOMER_ORDERS`.
+- Changes made: Require both settings for production app COD and align the SMS startup check. Document both as false in the production example. Website order gating is unchanged.
+- Tests run: Three focused suites passed (16 tests), plus backend typecheck and changed-file lint. Full CI and Render variable values remain unverified.
+- Remaining blockers: The app needs its own launch review; the website remains browse-only pending verified business records, policies, migration and restore proof, and real operations drills.
+
+## 2026-12-05 - App checkout channel boundary
+
+- Finding: A website customer cookie was accepted by the separately flagged app COD route because the shared middleware accepts either cookies or bearer tokens.
+- Changes made: Require a bearer session on the app COD route, send the Flutter client's saved session as a bearer token for that request, and document the channel boundary in ADR-010. Website COD still uses the launch gate and CSRF-protected cookie flow.
+- Tests run: The focused route test and adjacent COD journey passed (3 tests); backend typecheck and changed-file lint passed. Flutter API client and checkout tests passed (10 tests), and Flutter analysis found no issues. Full CI remains pending.
+- Remaining blockers: The app's separate production order flag needs a release review. The website remains browse-only until verified store data, approved policies, production migration/restore, and operational drills are complete.
+
+## 2026-12-05 - Nepal delivery-zone date boundary
+
+- Finding: Delivery quotes compared SQL `DATE` columns to a timestamp, excluding a zone during its stated expiry day. The service-area list and launch-readiness check used the database session date rather than Nepal's day.
+- Changes made: Use inclusive `Asia/Kathmandu` calendar dates in all three paths and document the date interpretation in ADR-009.
+- Tests run: A PostgreSQL regression exercised mismatched database time zones; the delivery-zone and checkout-readiness suites passed (11 tests), along with backend typecheck and changed-file lint. Full CI remains pending.
+- Remaining blockers: Approved wards, delivery fees, store hours, real stock and catalogue, policies, and production database/operations evidence remain absent. Checkout stays closed.
+
+## 2026-12-05 - Admin store creation scope
+
+- Finding: A store-scoped admin could call store creation and insert a store outside their assigned scope; an organization-scoped actor with no organization ID could also create an unassigned store.
+- Changes made: Require global scope or organization scope with an authenticated organization ID before accepting store creation. Added a regression for both denied cases and successful organization-owned creation.
+- Tests run: The regression failed against the old route, then three adjacent admin suites passed (18 tests). Backend typecheck and changed-file lint passed. Full CI remains pending.
+- Remaining blockers: Production store details, catalogue, policies, migration/restore, and role/store browser verification are still required before opening checkout.
+
+## 2026-12-05 - Legacy product 404 accessibility
+
+- Objective: Serve an accessible real 404 for missing legacy product IDs while preserving canonical redirects.
+- Finding: A fresh public request for an unknown legacy ID returned 404 with `<html id="__next_error__">` and no `lang` attribute. The earlier desktop/mobile axe failure used this legacy path.
+- Changes made: Replaced the legacy page's `notFound()` throw with a route response that redirects authoritative IDs with 308, uses a temporary 307 fallback while the catalogue is unavailable, and serves a branded `en-NP`, noindex HTML document for missing IDs. Added SEO assertions for status, language, and content.
+- Tests run: Next.js production build, frontend typecheck, changed-file lint, and diff check passed. The protected Vercel preview at `24bba8e` returned a direct HTTP 404 with `lang="en-NP"`, noindex, heading, and links for an unknown legacy ID; an opening ID reached the canonical route through the fallback redirect.
+- Remaining blockers: The canonical `/product/[slug]` 404 shell still needs an upstream or safe application fix; the full release browser gate requires representative approved catalogue data and all production/business evidence.
+
+## 2026-12-05 - Migration ledger and backup preflight
+
+- Objective: Give the operator a read-only post-migration proof and prevent an unconfigured or unreadable local archive from preceding production SQL changes.
+- Changes made: Added `npm run verify:migrations`, shared the runner's SQL manifest loader, required an explicit absolute production backup directory, and checked the nonempty dump with `pg_restore --list` before applying migrations.
+- Tests run: A disposable migrated PostgreSQL ledger matched all 57 shipped SQL checksums through 054; focused comparison, backup configuration, and legacy baseline tests passed. Backend typecheck, production build, and changed-file lint passed. The compiled loader read both source and staged image layouts with matching latest checksums. Docker image execution and a durable restore drill remain unverified on this host.
+- Remaining blockers: Identify the actual StoreSync production database, run and witness the separate migration/backup/restore sequence, verify the runtime role and ledger there, then deploy and observe a new healthy backend instance. Store, catalogue, delivery, policy, and physical operations approvals remain absent.
+
+## 2026-12-05 - Web runtime release credentials
+
+- Objective: Keep the web service from holding migration/backup/bootstrap credentials or running migrations during startup.
+- Evidence: The Render connector lists `MIGRATION_DATABASE_URL`, `DATABASE_BACKUP_URL`, and `BOOTSTRAP_ADMIN_PASSWORD` as direct variable names on the connected web service; values are not exposed. The previous Docker command could run `deploy:migrate` on web start when its flag was true.
+- Changes made: Start the API directly from the Docker image and reject the legacy migration flag and nonempty release-job credentials in production web configuration. Document the one-shot job and Render cleanup sequence.
+- Tests run: Focused environment suite passed 37 tests; backend TypeScript and changed-file ESLint passed. Docker image execution is unavailable on this host.
+- Remaining blockers: Identify the actual production database, confirm durable backup/restore, apply and verify migrations through 054 using a separate job, remove release-job variables from Render web runtime, deploy a reviewed image, and prove readiness 200 on the new instance.
+
+## 2026-12-05 - Readiness CI and launch checklist
+
+- Objective: Verify the stacked readiness-diagnostics change and make the operator launch steps match the current Google/COD pilot.
+- Evidence: Draft PR #172 at commit 38c87a6 passed quality, Flutter, and both Vercel preview checks. The failed Render rollout's actual dependency failure remains unverified because the production StoreSync migration ledger and database owner have not been identified.
+- Changes made: Replaced the stale OTP/migration-050 website checklist with the current 053/054 migration, Google identity, business-record, POS/COD, recovery, and approval sequence. The checklist retains the closed checkout decision.
+- Remaining blockers: Operator values and approved text are undefined, production migration/backup/restore and a successful new deploy are unproven, and physical order/cash/stock and browser release drills still need evidence. The dynamic product 404 HTML language defect remains open.
+
 ## 2026-12-04 - Public preview unverified store details
 
 - Objective: Avoid publishing store contact and location records the operator has not verified.

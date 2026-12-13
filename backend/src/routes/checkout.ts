@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   authenticateCustomer,
+  customerBearerToken,
   customerId,
 } from "../middleware/customerAuthentication.js";
 import { CheckoutService } from "../services/checkoutService.js";
@@ -13,8 +14,9 @@ import { DeliveryZoneService } from "../services/deliveryZoneService.js";
 import { AddressService } from "../services/addressService.js";
 import { CartValidationService } from "../services/cartValidationService.js";
 import { MemberPricingQuoteError } from "../services/memberPricingQuoteService.js";
-import { realCustomerOrdersEnabled, webCustomerOrdersEnabled } from "../config/releaseFeatures.js";
+import { webCustomerOrdersEnabled } from "../config/releaseFeatures.js";
 import { webCheckoutAcceptingOrders } from "../services/webCheckoutControlService.js";
+import { appCheckoutAcceptingOrders } from "../services/appCheckoutControlService.js";
 
 const checkout = new CheckoutService();
 const deliveryZones = new DeliveryZoneService();
@@ -186,8 +188,8 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
            FROM delivery_zones
           WHERE store_id = $1
             AND is_active = TRUE
-            AND (effective_date IS NULL OR effective_date <= CURRENT_DATE)
-            AND (expiry_date IS NULL OR expiry_date >= CURRENT_DATE)
+            AND (effective_date IS NULL OR effective_date <= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
+            AND (expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
        )
        SELECT m.id,
               m.name_en,
@@ -243,13 +245,20 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
 
   const createCodCheckout = (channel: "WEB" | "APP") =>
     async (request: FastifyRequest, reply: FastifyReply) => {
-    let ordersEnabled = channel === "APP" ? realCustomerOrdersEnabled() : true;
-    if (channel === "WEB") {
-      try {
-        ordersEnabled = webCustomerOrdersEnabled(await webCheckoutAcceptingOrders());
-      } catch {
-        ordersEnabled = webCustomerOrdersEnabled(false);
-      }
+    // A website cookie must not reach the separately enabled app order path.
+    if (channel === "APP" && !customerBearerToken(request)) {
+      return reply.status(403).send({
+        error: "App checkout requires a bearer session",
+        code: "APP_BEARER_REQUIRED",
+      });
+    }
+    let ordersEnabled = false;
+    try {
+      ordersEnabled = channel === "APP"
+        ? await appCheckoutAcceptingOrders()
+        : webCustomerOrdersEnabled(await webCheckoutAcceptingOrders());
+    } catch {
+      ordersEnabled = false;
     }
     if (!ordersEnabled) {
       return reply.status(503).send({

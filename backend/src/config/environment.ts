@@ -106,6 +106,22 @@ export function validateProductionEnvironment(
   if (env.EXPOSE_DEVELOPMENT_OTP === "true") {
     throw new Error("EXPOSE_DEVELOPMENT_OTP cannot be enabled in production");
   }
+  if (env.RUN_DEPLOY_MIGRATIONS_ON_START === "true") {
+    throw new Error(
+      "RUN_DEPLOY_MIGRATIONS_ON_START is unsupported; run migrations as a separate release job",
+    );
+  }
+  const releaseJobOnly = [
+    "MIGRATION_DATABASE_URL",
+    "DATABASE_BACKUP_URL",
+    "BOOTSTRAP_ADMIN_PASSWORD",
+  ] as const;
+  const leakedReleaseCredentials = releaseJobOnly.filter((name) => env[name]?.trim());
+  if (leakedReleaseCredentials.length) {
+    throw new Error(
+      `Release-job credentials cannot be present in the web runtime: ${leakedReleaseCredentials.join(", ")}`,
+    );
+  }
   const workerRuntime = env.CLOUDFLARE_WORKER === "true";
   const required = [
     "DATABASE_URL",
@@ -143,7 +159,7 @@ export function validateProductionEnvironment(
     try {
       const value = new URL(env[name]!);
       if (
-        ["DATABASE_URL", "MIGRATION_DATABASE_URL"].includes(name) &&
+        name === "DATABASE_URL" &&
         !["postgres:", "postgresql:"].includes(value.protocol)
       ) {
         throw new Error("DATABASE_URL must use postgres or postgresql");
@@ -171,22 +187,6 @@ export function validateProductionEnvironment(
   const runtimeDatabase = new URL(env.DATABASE_URL!);
   if (runtimeDatabase.username !== env.DATABASE_RUNTIME_ROLE) {
     throw new Error("DATABASE_URL username must match DATABASE_RUNTIME_ROLE");
-  }
-  if (env.MIGRATION_DATABASE_URL) {
-    let migrationDatabase: URL;
-    try {
-      migrationDatabase = new URL(env.MIGRATION_DATABASE_URL);
-    } catch {
-      throw new Error("MIGRATION_DATABASE_URL must be a valid absolute URL");
-    }
-    if (!["postgres:", "postgresql:"].includes(migrationDatabase.protocol)) {
-      throw new Error("MIGRATION_DATABASE_URL must use postgres or postgresql");
-    }
-    if (migrationDatabase.username !== env.DATABASE_MIGRATION_ROLE) {
-      throw new Error(
-        "MIGRATION_DATABASE_URL username must match DATABASE_MIGRATION_ROLE",
-      );
-    }
   }
   if (!/^[a-f0-9]{64}$/i.test(env.PAYMENT_ENCRYPTION_KEY!)) {
     throw new Error(

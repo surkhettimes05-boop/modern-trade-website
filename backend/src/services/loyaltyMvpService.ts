@@ -135,6 +135,13 @@ export class LoyaltyMvpService {
     const client = await getPool().connect();
     try {
       await client.query("BEGIN");
+      // The ledger key is global, while the sale lock is per sale. Serialize
+      // identical keys before reading the ledger so competing sales cannot
+      // race into a unique-key error or replay one another's redemption.
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))",
+        [`loyalty:redeem:${idempotencyKey}`],
+      );
       const saleResult = await client.query(
         `SELECT s.*, st.organization_id FROM sales s JOIN stores st ON st.id = s.store_id WHERE s.id = $1 FOR UPDATE OF s`,
         [saleId],
@@ -153,13 +160,31 @@ export class LoyaltyMvpService {
           "SALE_INELIGIBLE",
           "Only a completed customer sale can redeem points",
         );
+      if (sale.currency !== "NPR")
+        throw new LoyaltyMvpError(
+          "CURRENCY_DENIED",
+          "Only NPR sales can redeem points",
+        );
       const prior = await client.query(
         `SELECT * FROM loyalty_ledger WHERE idempotency_key = $1`,
         [idempotencyKey],
       );
       if (prior.rowCount) {
+        const entry = prior.rows[0];
+        if (
+          entry.entry_type !== "REDEEM" ||
+          entry.entry_status !== "POSTED" ||
+          entry.source_type !== "POS_SALE" ||
+          entry.source_id !== sale.id ||
+          entry.customer_id !== sale.customer_id ||
+          Number(entry.points_signed) !== -Math.trunc(requestedPoints)
+        )
+          throw new LoyaltyMvpError(
+            "IDEMPOTENCY_CONFLICT",
+            "Redemption key belongs to a different request",
+          );
         await client.query("COMMIT");
-        return prior.rows[0];
+        return entry;
       }
       const accountResult = await client.query(
         `SELECT a.*, p.redemption_min_points, p.redemption_max_points, p.rule_version
@@ -185,10 +210,13 @@ export class LoyaltyMvpService {
         );
       if (points > account.current_points)
         throw new LoyaltyMvpError("INSUFFICIENT_POINTS", "Insufficient points");
-      if (points > Number(sale.total_amount))
+      if (
+        Number(sale.points_redeemed || 0) + points >
+        Number(sale.total_amount)
+      )
         throw new LoyaltyMvpError(
           "SALE_LIMIT",
-          "Points cannot exceed the authoritative sale total",
+          "Cumulative points cannot exceed the authoritative sale total",
         );
       const entry = await client.query(
         `INSERT INTO loyalty_ledger(customer_id, account_id, program_id, organization_id, points_signed,

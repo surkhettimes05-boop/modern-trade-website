@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 const session = {
   authenticated: true,
@@ -344,6 +345,48 @@ test.describe("admin workspace", () => {
     await dialog.getByRole("button", { name: "Open checkout" }).click();
     await expect.poll(() => change).toMatchObject({ enabled: true, confirmation: "OPEN CHECKOUT" });
     await expect(page.getByRole("button", { name: "Close website checkout" })).toBeVisible();
+  });
+
+  test("records and revokes named launch signoff evidence", async ({ page }) => {
+    await mockAdmin(page, {
+      ...session,
+      role: { key: "platform_admin", name: "Platform administrator", level: 9 },
+      scope: { ...session.scope, type: "GLOBAL" },
+    });
+    let signed = false;
+    let submitted: Record<string, unknown> | undefined;
+    await page.route("**/api/admin/checkout-control/approvals/nepal_tax", (route) => {
+      if (route.request().method() === "POST") {
+        submitted = route.request().postDataJSON() as Record<string, unknown>;
+        signed = true;
+      } else if (route.request().method() === "DELETE") signed = false;
+      return route.fulfill({ json: { readiness: [] } });
+    });
+    await page.route("**/api/admin/checkout-control", (route) => route.fulfill({ json: {
+      enabled: false,
+      acceptingOrders: false,
+      readiness: [{
+        key: "approval:nepal_tax",
+        label: "Nepal tax and receipt review",
+        ready: signed,
+        detail: signed ? "Signed by Tax reviewer; evidence: review/launch/tax" : "Named signoff and evidence required",
+      }],
+    } }));
+    await page.goto("/admin/settings");
+    await page.getByRole("button", { name: "Record signoff" }).click();
+    await page.getByRole("textbox", { name: "Named approver" }).fill("Tax reviewer");
+    await page.getByRole("textbox", { name: "Evidence reference" }).fill("review/launch/tax");
+    const accessibility = await new AxeBuilder({ page }).include('[data-testid="checkout-control-panel"]').analyze();
+    expect(accessibility.violations.filter((violation) => ["serious", "critical"].includes(violation.impact || ""))).toEqual([]);
+    await page.getByRole("button", { name: "Save signoff" }).click();
+    await expect.poll(() => submitted).toMatchObject({ signer_name: "Tax reviewer", evidence_reference: "review/launch/tax" });
+    await expect(page.getByText("Signed by Tax reviewer; evidence: review/launch/tax")).toBeVisible();
+    await page.getByRole("button", { name: "Revoke", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Revoke launch signoff" });
+    await expect(dialog.getByRole("button", { name: "Revoke signoff" })).toBeDisabled();
+    await dialog.getByRole("textbox", { name: "Type REVOKE SIGNOFF to confirm" }).fill("REVOKE SIGNOFF");
+    await dialog.getByRole("button", { name: "Revoke signoff" }).click();
+    await expect(page.getByText("Named signoff and evidence required")).toBeVisible();
   });
 
   test("confirms creator settlement details before recording paid", async ({ page }) => {

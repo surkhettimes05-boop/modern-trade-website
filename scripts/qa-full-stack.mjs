@@ -52,6 +52,7 @@ try {
   run(process.execPath, ["scripts/qa-compose.mjs", "down", "--volumes", "--remove-orphans"]);
   run(process.execPath, ["scripts/qa-compose.mjs", "up", "-d", "--build"]);
   run(process.execPath, ["scripts/qa-verify.mjs"]);
+  run(process.execPath, ["scripts/qa-restore-drill.mjs"], { ...qaEnv, NODE_ENV: "qa" });
   run(npm, ["run", "test:e2e:chromium", "--prefix", "frontend"]);
 
   const browseOnlyEnv = { ...qaEnv, PASALHO_BROWSE_ONLY: "true" };

@@ -155,34 +155,6 @@ const RESOURCE_LOOKUPS: ResourceLookup[] = [
     sql: "SELECT DISTINCT store_id FROM batch_inventory WHERE id = ANY($1::uuid[])",
   },
   {
-    path: /^\/transfers\/number\//,
-    values: (request) => [field(request, "params", "transferNumber")],
-    sql: `SELECT from_store_id, to_store_id
-            FROM inventory_transfers
-           WHERE transfer_number = $1
-           LIMIT 1`,
-    storeColumns: ["from_store_id", "to_store_id"],
-  },
-  {
-    path: /^\/transfers\/items\//,
-    values: (request) => [field(request, "params", "itemId")],
-    sql: `SELECT t.from_store_id, t.to_store_id
-            FROM inventory_transfer_items i
-            JOIN inventory_transfers t ON t.id = i.transfer_id
-           WHERE i.id = $1
-           LIMIT 1`,
-    storeColumns: ["from_store_id", "to_store_id"],
-  },
-  {
-    path: /^\/transfers\//,
-    values: (request) => [field(request, "params", "transferId")],
-    sql: `SELECT from_store_id, to_store_id
-            FROM inventory_transfers
-           WHERE id = $1
-           LIMIT 1`,
-    storeColumns: ["from_store_id", "to_store_id"],
-  },
-  {
     path: /^\/shifts\/number\//,
     values: (request) => [field(request, "params", "shiftNumber")],
     sql: "SELECT store_id FROM shifts WHERE shift_number = $1 LIMIT 1",
@@ -402,6 +374,119 @@ async function assertStaffTargetSecurity(
   return target.store_id || undefined;
 }
 
+async function assertTransferScope(
+  request: FastifyRequest,
+  path: string,
+  actor: AuthenticatedUser,
+): Promise<void> {
+  if (path === "/transfers/stores" && request.method === "GET") return;
+
+  if (path === "/transfers" && request.method === "POST") {
+    const sourceId = field(request, "body", "from_store_id");
+    if (!sourceId)
+      throw new ProtectedResourceScopeError(
+        "Source store is required",
+        "STORE_ID_REQUIRED",
+      );
+    await requireStoreAccess(request, sourceId);
+    return;
+  }
+
+  if (
+    request.method === "GET" &&
+    [
+      "/transfers",
+      "/transfers/summary",
+      "/transfers/source-batches",
+      "/transfers/destinations",
+    ].includes(path)
+  ) {
+    const storeId = field(
+      request,
+      "query",
+      path === "/transfers/destinations" ? "from_store_id" : "store_id",
+    );
+    if (!storeId)
+      throw new ProtectedResourceScopeError(
+        "Store ID is required for store-scoped operations",
+        "STORE_ID_REQUIRED",
+      );
+    await requireStoreAccess(request, storeId);
+    return;
+  }
+
+  // This legacy mutation always returns 409 and does not reveal an item.
+  if (path.startsWith("/transfers/items/") && request.method === "PUT") return;
+
+  const transferId = field(request, "params", "transferId");
+  const transferNumber = field(request, "params", "transferNumber");
+  if (!transferId && !transferNumber) {
+    throw new ProtectedResourceScopeError(
+      "Transfer ownership must be resolved server-side",
+      "RESOURCE_SCOPE_UNVERIFIED",
+    );
+  }
+  const result = await query(
+    `SELECT from_store_id, to_store_id FROM inventory_transfers
+       WHERE ${transferId ? "id" : "transfer_number"} = $1 LIMIT 1`,
+    [transferId || transferNumber],
+  );
+  const transfer = result.rows[0] as
+    { from_store_id: string; to_store_id: string } | undefined;
+  if (!transfer)
+    throw new ProtectedResourceScopeError(
+      "Transfer not found",
+      "RESOURCE_NOT_FOUND",
+    );
+
+  if (request.method === "GET") {
+    if (actor.scopeType === "ORGANIZATION") {
+      if (!actor.scopeOrganizationId) {
+        throw new ProtectedResourceScopeError(
+          "Organization scope is incomplete",
+          "STORE_SCOPE_DENIED",
+        );
+      }
+      const membership = await query(
+        "SELECT 1 FROM stores WHERE id = ANY($1::uuid[]) AND organization_id = $2 LIMIT 1",
+        [
+          [transfer.from_store_id, transfer.to_store_id],
+          actor.scopeOrganizationId,
+        ],
+      );
+      if (membership.rowCount) return;
+    } else {
+      const allowed =
+        actor.scopeType === "OWN_REGISTER"
+          ? [actor.storeId]
+          : actor.scopeStoreIds || [];
+      if (
+        allowed.includes(transfer.from_store_id) ||
+        allowed.includes(transfer.to_store_id)
+      )
+        return;
+    }
+    throw new ProtectedResourceScopeError(
+      "Transfer is outside the staff scope",
+      "STORE_SCOPE_DENIED",
+    );
+  }
+
+  if (/\/(?:approve|reject|resolve-variance)$/.test(path)) {
+    await requireStoreAccess(request, transfer.from_store_id);
+    await requireStoreAccess(request, transfer.to_store_id);
+  } else if (path.endsWith("/receive")) {
+    await requireStoreAccess(request, transfer.to_store_id);
+  } else if (path.endsWith("/ship") || path.endsWith("/cancel")) {
+    await requireStoreAccess(request, transfer.from_store_id);
+  } else {
+    throw new ProtectedResourceScopeError(
+      "Transfer action is outside the staff scope",
+      "RESOURCE_SCOPE_UNVERIFIED",
+    );
+  }
+}
+
 /**
  * Enforce store scope using the authoritative target where one is available.
  * Opaque resource routes without an ownership resolver fail closed: accepting a
@@ -427,6 +512,10 @@ export async function assertProtectedResourceScope(
   // here would break authorized all-store/organization views and would make a
   // client-controlled value the source of truth.
   const path = request.url.split("?", 1)[0].replace(/^\/api/, "");
+  if (path === "/transfers" || path.startsWith("/transfers/")) {
+    await assertTransferScope(request, path, actor);
+    return;
+  }
   if (
     /^\/admin\/(?:dashboard|context\/stores|notifications(?:\/read)?|search|products(?:\/[^/]+)?|categories(?:\/[^/]+)?|stores(?:\/[^/]+)?|inventory|inventory-adjustments|customers(?:\/[^/]+(?:\/orders)?)?|roles(?:\/[^/]+)?|audit(?:\/[^/]+)?|pages(?:\/[^/]+)?|orders(?:\/[^/]+(?:\/items)?)?|batches|suppliers(?:\/[^/]+)?|purchase-orders(?:\/[^/]+(?:\/items)?)?|receiving(?:\/[^/]+(?:\/items)?)?|staff(?:\/[^/]+)?|member-pricing\/promotions(?:\/[^/]+(?:\/(?:preview|performance|activate|pause|archive))?)?)$/.test(
       path,

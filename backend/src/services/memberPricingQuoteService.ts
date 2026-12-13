@@ -1031,6 +1031,7 @@ export async function getMemberPricingCatalog(storeReference: string) {
                     AS has_missing_cost
              FROM batch_inventory bi
             WHERE bi.store_id = $1 AND bi.product_id = p.id AND bi.quantity > 0
+              AND (bi.expiry_date IS NULL OR bi.expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
          ) cost ON TRUE
         WHERE p.status IN ('PUBLISHED', 'DRAFT', 'ARCHIVED')
         ORDER BY p.sku, p.id`,

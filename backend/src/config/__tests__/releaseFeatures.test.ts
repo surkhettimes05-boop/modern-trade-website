@@ -1,7 +1,7 @@
 import {
   PILOT_FEATURES,
   memberPricingEnabled,
-  realCustomerOrdersEnabled,
+  appCustomerOrdersEnabled,
   webCustomerOrdersEnabled,
   validatePilotFeatureEnvironment,
 } from "../releaseFeatures.js";
@@ -47,21 +47,29 @@ describe("pilot feature controls", () => {
     expect(memberPricingEnabled({ ENABLE_MEMBER_PRICING: "true" })).toBe(true);
   });
 
-  it("fails closed for production customer orders until explicitly enabled", () => {
-    expect(realCustomerOrdersEnabled({ NODE_ENV: "production" })).toBe(false);
+  it("requires both production app-order switches", () => {
+    expect(appCustomerOrdersEnabled({ NODE_ENV: "production" })).toBe(false);
     expect(
-      realCustomerOrdersEnabled({
+      appCustomerOrdersEnabled({
         NODE_ENV: "production",
         ENABLE_REAL_CUSTOMER_ORDERS: "false",
+        ENABLE_REAL_APP_ORDERS: "true",
       }),
     ).toBe(false);
     expect(
-      realCustomerOrdersEnabled({
+      appCustomerOrdersEnabled({
         NODE_ENV: "production",
         ENABLE_REAL_CUSTOMER_ORDERS: "true",
       }),
+    ).toBe(false);
+    expect(
+      appCustomerOrdersEnabled({
+        NODE_ENV: "production",
+        ENABLE_REAL_CUSTOMER_ORDERS: "true",
+        ENABLE_REAL_APP_ORDERS: "true",
+      }),
     ).toBe(true);
-    expect(realCustomerOrdersEnabled({ NODE_ENV: "test" })).toBe(true);
+    expect(appCustomerOrdersEnabled({ NODE_ENV: "test" })).toBe(true);
   });
 
   it("uses the admin switch for production website orders", () => {

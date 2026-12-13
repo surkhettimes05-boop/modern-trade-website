@@ -89,17 +89,24 @@ class ApiClient {
     return Uri.parse('$root$path').replace(queryParameters: query);
   }
 
-  Map<String, String> _headers({bool mutation = false}) {
+  Map<String, String> _headers(
+      {bool mutation = false, bool appCheckoutBearer = false}) {
     final headers = <String, String>{
       'accept': 'application/json',
       'content-type': 'application/json'
     };
     if (_sessionToken != null) {
-      final cookies = <String>['customer_session=$_sessionToken'];
-      if (_csrfToken != null) cookies.add('customer_csrf=$_csrfToken');
-      headers['cookie'] = cookies.join('; ');
+      if (appCheckoutBearer) {
+        headers['authorization'] = 'Bearer $_sessionToken';
+      } else {
+        final cookies = <String>['customer_session=$_sessionToken'];
+        if (_csrfToken != null) cookies.add('customer_csrf=$_csrfToken');
+        headers['cookie'] = cookies.join('; ');
+      }
     }
-    if (mutation && _csrfToken != null) headers['x-csrf-token'] = _csrfToken!;
+    if (mutation && !appCheckoutBearer && _csrfToken != null) {
+      headers['x-csrf-token'] = _csrfToken!;
+    }
     return headers;
   }
 
@@ -108,7 +115,9 @@ class ApiClient {
       const Duration(seconds: 15));
   Future<dynamic> post(String path, {Object? body}) => _send(
       () => _client.post(_uri(path),
-          headers: _headers(mutation: true),
+          headers: _headers(
+              mutation: true,
+              appCheckoutBearer: path == '/api/app/checkout/cod'),
           body: jsonEncode(body ?? const {})),
       const Duration(seconds: 20));
   Future<dynamic> put(String path, {Object? body}) => _send(

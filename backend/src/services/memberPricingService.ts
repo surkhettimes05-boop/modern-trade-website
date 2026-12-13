@@ -395,6 +395,7 @@ export class MemberPricingService {
             WHERE bi.store_id = s.id
               AND bi.product_id = p.id
               AND bi.quantity > 0
+              AND (bi.expiry_date IS NULL OR bi.expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
          ) cost ON TRUE
          CROSS JOIN member_pricing_policies policies
         WHERE s.organization_id = $1
@@ -997,6 +998,7 @@ export async function resolveMemberPricing(
                   AS has_missing_cost
            FROM batch_inventory bi
           WHERE bi.store_id = $1 AND bi.product_id = p.id AND bi.quantity > 0
+            AND (bi.expiry_date IS NULL OR bi.expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)
        ) cost ON TRUE
        CROSS JOIN member_pricing_policies policies
       WHERE p.id = ANY($2::uuid[])

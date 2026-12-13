@@ -162,17 +162,18 @@ export class DeliveryZoneService {
   async getStoreDeliveryZones(
     storeId: string,
     activeOnly = true,
+    run: typeof query = query,
   ): Promise<DeliveryZone[]> {
     const conditions = ["store_id = $1"];
     const params: any[] = [storeId];
 
     if (activeOnly) {
       conditions.push("is_active = TRUE");
-      conditions.push("(effective_date IS NULL OR effective_date <= NOW())");
-      conditions.push("(expiry_date IS NULL OR expiry_date >= NOW())");
+      conditions.push("(effective_date IS NULL OR effective_date <= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)");
+      conditions.push("(expiry_date IS NULL OR expiry_date >= (NOW() AT TIME ZONE 'Asia/Kathmandu')::date)");
     }
 
-    const result = await query(
+    const result = await run(
       `SELECT * FROM delivery_zones WHERE ${conditions.join(" AND ")} ORDER BY zone_name`,
       params,
     );

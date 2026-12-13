@@ -2,7 +2,7 @@
 
 ## Before migration
 
-Use `node dist/database/deployMigrate.js`. It creates a PostgreSQL custom-format dump in `DATABASE_BACKUP_DIR` before invoking the canonical migration runner. Confirm the dump is on durable storage and periodically test it with `pg_restore --list`. Never continue when backup creation fails.
+Use `node dist/database/deployMigrate.js` in a separate release job. Production requires an explicit absolute `DATABASE_BACKUP_DIR` mounted on durable storage. The job creates a PostgreSQL custom-format dump and requires a nonempty archive that `pg_restore --list` can read before invoking the canonical migration runner. Afterward, run `npm run verify:migrations` with the runtime database role to compare every ledger ID and checksum with the shipped SQL files. A list check and checksum comparison do not replace a restore drill to a separate database. Never continue when backup creation or verification fails.
 
 ## Restore and rollback
 
@@ -16,7 +16,7 @@ Use `node dist/database/deployMigrate.js`. It creates a PostgreSQL custom-format
 ## Failure procedures
 
 - Migration: the runner rolls back the current transaction. Keep traffic blocked and restore to a new database if validation shows external side effects.
-- Database: readiness returns 503. Stop checkout/POS writes, fail over or restore, then verify migration 020.
+- Database: readiness returns 503. Stop checkout/POS writes, fail over or restore, then verify the current migration ID from the deployed manifest and the schema ledger.
 - Redis: readiness returns 503 and startup fails closed. Restore Redis, verify `PING`, restart backend and confirm readiness.
 - Payment: electronic routes are disabled. For COD, preserve the idempotency key and verify no order exists before retrying.
 - Queue/notification: retain outbox rows, alert on oldest-pending age, restore the worker/provider, and replay idempotently. Never fabricate delivery success.
@@ -24,6 +24,6 @@ Use `node dist/database/deployMigrate.js`. It creates a PostgreSQL custom-format
 
 ## Monitoring and alerts
 
-Probe `/api/health/live` for liveness and `/api/health/ready` for database/migration/Redis readiness. Alert on readiness failure, restart loops, migration/backup failure, authorization denial spikes, checkout error rate, outbox age, queue retry exhaustion and webhook signature failures. `/api/health/integrations` reports state without secrets.
+Probe `/api/health/live` for liveness and `/api/health/ready` for database/migration/Redis readiness. Alert on readiness failure, restart loops, migration/backup failure, authorization denial spikes, checkout error rate, outbox age, queue retry exhaustion and webhook signature failures. `/api/health/integrations` reports state without secrets outside production and returns 404 in production.
 
 Structured errors include request IDs. Logs must not contain authorization headers, cookies, credentials, phone numbers, email addresses or customer/address fields.

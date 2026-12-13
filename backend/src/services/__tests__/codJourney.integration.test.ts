@@ -118,7 +118,9 @@ test("customer → address → serviceability → assigned cart → COD recovery
   const migrationManifest = JSON.parse(
     await readFile("src/database/migrations.json", "utf8"),
   ) as Array<[string, string]>;
-  expect(Number(migrationState.rows[0].migration_count)).toBe(migrationManifest.length);
+  expect(Number(migrationState.rows[0].migration_count)).toBe(
+    migrationManifest.length,
+  );
   const migrationIds = await query(
     "SELECT migration_id FROM schema_migrations ORDER BY migration_id",
   );
@@ -152,9 +154,9 @@ test("customer → address → serviceability → assigned cart → COD recovery
     "044_creator_purchase_cost_evidence",
     "045_creator_manual_payouts",
   ]) {
-    expect(migrationIds.rows.some((row) => row.migration_id === migration)).toBe(
-      true,
-    );
+    expect(
+      migrationIds.rows.some((row) => row.migration_id === migration),
+    ).toBe(true);
   }
   expect(migrationState.rows[0].idempotency_index).toMatch(
     /CREATE UNIQUE INDEX/,
@@ -279,6 +281,28 @@ test("customer → address → serviceability → assigned cart → COD recovery
       .find((item: any) => item.id === riceFixture.rows[0].id);
     expect(Number(firstRice.price)).toBeGreaterThan(0);
     expect(firstRice.availability_status).toBe("AVAILABLE");
+    const expiredBatchId = `QA-EXPIRED-${randomUUID()}`;
+    await query(
+      `INSERT INTO batch_inventory (store_id, product_id, batch_id, expiry_date, quantity, cost)
+       VALUES ($1, $2, $3, CURRENT_DATE - 1, 100, 1)`,
+      [firstAssignment.fulfillment_store_id, riceFixture.rows[0].id, expiredBatchId],
+    );
+    try {
+      const afterExpiry = await app.inject({
+        method: "GET", url: scopedQuery(address.id, firstAssignment.fulfillment_store_id), headers,
+      });
+      const riceAfterExpiry = afterExpiry.json().find((item: any) => item.id === riceFixture.rows[0].id);
+      expect(riceAfterExpiry.available_quantity).toBe(firstRice.available_quantity);
+      const expiredCart = await app.inject({
+        method: "POST", url: "/api/checkout/cart/validate", headers,
+        payload: { address_id: address.id, items: [{ product_id: riceFixture.rows[0].id, quantity: 101 }] },
+      });
+      expect(expiredCart.json().items[0].available_quantity).toBe(firstRice.available_quantity);
+    } finally {
+      await query("DELETE FROM batch_inventory WHERE store_id = $1 AND product_id = $2 AND batch_id = $3", [
+        firstAssignment.fulfillment_store_id, riceFixture.rows[0].id, expiredBatchId,
+      ]);
+    }
     const scopedSearch = await app.inject({
       method: "GET",
       url: scopedQuery(
@@ -512,7 +536,9 @@ test("customer → address → serviceability → assigned cart → COD recovery
       [firstAssignment.fulfillment_store_id, product.rows[0].product_id],
     );
     const preflightKey = randomUUID();
-    const preflight = await app.inject(await makeCheckout(cartId, preflightKey));
+    const preflight = await app.inject(
+      await makeCheckout(cartId, preflightKey),
+    );
     expect(preflight.statusCode).toBe(409);
     expect(
       (
@@ -627,6 +653,70 @@ test("customer → address → serviceability → assigned cart → COD recovery
       reservations: "1",
       created_events: "1",
     });
+
+    // Two different carts and keys compete for the final two units. The
+    // product/store advisory lock must serialize the stock check and reserve
+    // only one order, even though neither request shares an idempotency lock.
+    const competingKeys = [randomUUID(), randomUUID()];
+    const competingCheckouts = [];
+    for (const key of competingKeys) {
+      competingCheckouts.push(await makeCheckout(await createCart(), key));
+    }
+    const existingReserved = await query(
+      `SELECT COALESCE(SUM(quantity), 0)::int AS quantity
+         FROM stock_reservations
+        WHERE store_id = $1 AND product_id = $2 AND status = 'ACTIVE'
+          AND (order_id IS NOT NULL OR expires_at > NOW())`,
+      [firstAssignment.fulfillment_store_id, product.rows[0].product_id],
+    );
+    const finalStock = Number(existingReserved.rows[0].quantity) + 2;
+    await query(
+      `UPDATE batch_inventory SET quantity = CASE WHEN batch_id = $3 THEN $4 ELSE 0 END
+        WHERE store_id = $1 AND product_id = $2`,
+      [
+        firstAssignment.fulfillment_store_id,
+        product.rows[0].product_id,
+        batches.rows[0].batch_id,
+        finalStock,
+      ],
+    );
+    try {
+      const competing = await Promise.all(
+        competingCheckouts.map((request) => app.inject(request)),
+      );
+      expect(competing.map((response) => response.statusCode).sort()).toEqual([
+        201, 409,
+      ]);
+      const competitionState = await query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM web_orders WHERE idempotency_key = ANY($1::text[])) AS new_orders,
+           (SELECT COALESCE(SUM(quantity), 0)::int FROM batch_inventory
+             WHERE store_id = $2 AND product_id = $3) AS stock,
+           (SELECT COALESCE(SUM(quantity), 0)::int FROM stock_reservations
+             WHERE store_id = $2 AND product_id = $3 AND status = 'ACTIVE'
+               AND (order_id IS NOT NULL OR expires_at > NOW())) AS reserved`,
+        [
+          competingKeys,
+          firstAssignment.fulfillment_store_id,
+          product.rows[0].product_id,
+        ],
+      );
+      expect(competitionState.rows[0].new_orders).toBe(1);
+      expect(competitionState.rows[0].stock).toBe(finalStock);
+      expect(competitionState.rows[0].reserved).toBe(finalStock);
+    } finally {
+      for (let index = 0; index < batches.rows.length; index++) {
+        await query(
+          "UPDATE batch_inventory SET quantity = $1 WHERE store_id = $2 AND product_id = $3 AND batch_id = $4",
+          [
+            originalQuantities[index],
+            firstAssignment.fulfillment_store_id,
+            product.rows[0].product_id,
+            batches.rows[index].batch_id,
+          ],
+        );
+      }
+    }
 
     // Check each successful primary order has exactly one of every transactional
     // child record despite its same-key retry.
