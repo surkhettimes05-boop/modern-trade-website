@@ -27,7 +27,7 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
     if (!locationOpen) return;
     const previousFocus = locationTriggerRef.current;
     const dialog = locationDialogRef.current;
-    const background = Array.from(document.querySelectorAll<HTMLElement>('.utility, header.site-header, main, footer, .mobile-nav, .whatsapp-enquiry'));
+    const background = Array.from(document.querySelectorAll<HTMLElement>('.utility, header.site-header, main, footer, .mobile-nav, .whatsapp-enquiry, .basket-shortcut'));
     const priorInert = background.map((element) => element.inert);
     background.forEach((element) => { element.inert = true; });
     const priorOverflow = document.body.style.overflow;

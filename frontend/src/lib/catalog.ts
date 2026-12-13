@@ -27,6 +27,10 @@ export function isUnavailable(product: Product): boolean {
   return product.availability.toUpperCase().replaceAll('_', ' ').includes('OUT OF STOCK');
 }
 
+export function isVariableWeight(product: Product): boolean {
+  return /^(?:kg|g|kilograms?|grams?)$/i.test(product.unit?.trim() || '');
+}
+
 export type StorefrontCategory = { id: string; name: string; slug: string; image?: string; description?: string; skuCount?: number; priority?: 'Core' | 'Standard' | 'Test' };
 
 export function mapCategory(row: Record<string, unknown>): StorefrontCategory {
