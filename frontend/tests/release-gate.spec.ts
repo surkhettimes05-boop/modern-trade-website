@@ -76,7 +76,7 @@ test.describe("release browser gate", () => {
     const productHref = await firstProduct.locator("a").first().getAttribute("href");
     expect(productHref).toMatch(/^\/product\//);
     await firstProduct.getByRole("button", { name: /add to (?:cart|WhatsApp request)/i }).click();
-    await expect(firstProduct.locator("output")).toHaveText("1");
+    await expect(page.locator(".product-card output")).toHaveText(["1"]);
     await expect(page.getByRole("dialog", { name: "Cart (1)" })).toHaveCount(0);
     await page.getByRole("button", { name: /^(?:View basket|Review request) · 1$/ }).click();
     await expect(page.getByRole("dialog", { name: "Cart (1)" })).toBeVisible();
