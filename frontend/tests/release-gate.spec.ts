@@ -69,12 +69,16 @@ test.describe("release browser gate", () => {
 
   test("storefront browsing and cart persistence work", async ({ page }) => {
     await page.goto("/shop", { waitUntil: "domcontentloaded" });
-    const firstProduct = page.locator(".product-card").filter({ has: page.locator('.add-btn:not([disabled])') }).first();
+    const addProduct = page.getByRole("button", { name: /add to (?:cart|WhatsApp request)/i });
+    const firstProduct = page.locator(".product-card").filter({ has: addProduct }).first();
     await expect(page.getByText("Loading products...")).toHaveCount(0, { timeout: 12_000 });
     await expect(firstProduct).toBeVisible({ timeout: 12_000 });
     const productHref = await firstProduct.locator("a").first().getAttribute("href");
     expect(productHref).toMatch(/^\/product\//);
     await firstProduct.getByRole("button", { name: /add to (?:cart|WhatsApp request)/i }).click();
+    await expect(firstProduct.locator("output")).toHaveText("1");
+    await expect(page.getByRole("dialog", { name: "Cart (1)" })).toHaveCount(0);
+    await page.getByRole("button", { name: /^(?:View basket|Review request) · 1$/ }).click();
     await expect(page.getByRole("dialog", { name: "Cart (1)" })).toBeVisible();
     await page.goto("/cart");
     await expect(page.getByRole("heading", { name: "Your cart", exact: true })).toBeVisible();
@@ -89,7 +93,8 @@ test.describe("release browser gate", () => {
   test("guest can prepare a complete WhatsApp order request", async ({ page }) => {
     await page.goto("/shop", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Loading products...")).toHaveCount(0, { timeout: 12_000 });
-    await page.locator(".product-card .add-btn:not([disabled])").first().click();
+    await page.locator(".product-card").getByRole("button", { name: /add to (?:cart|WhatsApp request)/i }).first().click();
+    await page.getByRole("button", { name: /^(?:View basket|Review request) · 1$/ }).click();
     const cart = page.getByRole('dialog', { name: 'Cart (1)' });
     await expect(cart).toBeVisible();
     await cart.getByRole('link', { name: /(?:Prepare WhatsApp request|Order through WhatsApp)/ }).click();
