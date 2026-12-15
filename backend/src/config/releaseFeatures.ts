@@ -77,5 +77,6 @@ export function webCustomerOrdersEnabled(
   adminSwitchOpen: boolean,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  return env.NODE_ENV !== "production" || adminSwitchOpen;
+  return realCustomerOrdersEnabled(env) &&
+    (env.NODE_ENV !== "production" || adminSwitchOpen);
 }

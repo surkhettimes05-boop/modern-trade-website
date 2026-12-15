@@ -28,28 +28,39 @@ export async function paymentWebhookRoutes(fastify: FastifyInstance) {
     }
   });
 
-  fastify.post("/payments/webhooks/khalti", options, async (request, reply) => {
-    try {
-      const result = await paymentService.processWebhook(
-        "KHALTI",
-        request.body,
-        request.headers,
-      );
-      return reply.status(result.success ? 200 : 401).send(result);
-    } catch {
-      return reply
-        .status(500)
-        .send({ error: "Failed to process Khalti webhook" });
-    }
-  });
+  // KPG-2 documents an unsigned browser GET return, not a signed webhook.
+  // The authenticated customer's verify route performs the authoritative lookup.
 }
 
 export async function paymentRoutes(fastify: FastifyInstance) {
+  fastify.get("/payments/summary", async (request) => {
+    const { store_id } = z.object({ store_id: z.string().uuid().optional() }).parse(request.query);
+    const storeFilter = store_id ? "WHERE store_id = $1" : "";
+    const params = store_id ? [store_id] : [];
+    const [electronic, cash, discrepancies, pendingReports] = await Promise.all([
+      query(`SELECT provider, status, COUNT(*)::int AS count,
+             COALESCE(SUM(amount_npr),0)::text AS amount_npr
+               FROM payment_intents ${storeFilter}
+              GROUP BY provider, status`, params),
+      query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::text AS amount_npr
+               FROM cod_cash_collections ${storeFilter}`, params),
+      query(`SELECT COUNT(*)::int AS count FROM cod_cash_settlements
+              ${store_id ? "WHERE store_id = $1 AND status = 'DISCREPANCY'" : "WHERE status = 'DISCREPANCY'"}`, params),
+      query(`SELECT COUNT(*)::int AS count FROM payment_reconciliation
+              ${store_id ? "WHERE store_id = $1 AND reconciliation_status = 'PENDING_PROVIDER'" : "WHERE reconciliation_status = 'PENDING_PROVIDER'"}`, params),
+    ]);
+    return { electronic: electronic.rows, cod_collected: cash.rows[0],
+      cod_discrepancies: discrepancies.rows[0].count,
+      pending_provider_reports: pendingReports.rows[0].count };
+  });
   fastify.get("/payments/intents", async (request, reply) => {
     const schema = z.object({
       provider: z.enum(["ESEWA", "KHALTI", "CASH", "CARD", "MOCK_QR"]).optional(),
       status: z.string().optional(),
       store_id: z.string().uuid().optional(),
+      search: z.string().trim().max(100).optional(),
+      date_from: z.coerce.date().optional(),
+      date_to: z.coerce.date().optional(),
       limit: z.coerce.number().min(1).max(200).default(50),
     });
     const filters = schema.parse(request.query);
@@ -61,10 +72,25 @@ export async function paymentRoutes(fastify: FastifyInstance) {
         conditions.push(`${key} = $${params.length}`);
       }
     }
+    if (filters.search) {
+      params.push(`%${filters.search}%`);
+      conditions.push(`(intent_number ILIKE $${params.length} OR order_reference ILIKE $${params.length} OR provider_transaction_id ILIKE $${params.length})`);
+    }
+    if (filters.date_from) {
+      params.push(filters.date_from);
+      conditions.push(`created_at >= $${params.length}`);
+    }
+    if (filters.date_to) {
+      params.push(filters.date_to);
+      conditions.push(`created_at < $${params.length}::date + INTERVAL '1 day'`);
+    }
     params.push(filters.limit);
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const result = await query(
-      `SELECT * FROM payment_intents ${where} ORDER BY created_at DESC LIMIT $${params.length}`,
+      `SELECT id, intent_number, provider, order_reference, store_id, customer_id,
+              amount_npr, currency, status, provider_transaction_id,
+              created_at, completed_at, refunded_at
+         FROM payment_intents ${where} ORDER BY created_at DESC LIMIT $${params.length}`,
       params,
     );
     return reply.send(result.rows);
@@ -184,8 +210,8 @@ export async function paymentRoutes(fastify: FastifyInstance) {
 
     const bodySchema = z.object({
       amount_npr: z.number().positive(),
-      reason: z.string(),
-      idempotency_key: z.string().optional(),
+      reason: z.string().trim().min(10).max(500),
+      idempotency_key: z.string().uuid(),
     });
 
     const { intentId } = paramsSchema.parse(request.params);
@@ -194,14 +220,14 @@ export async function paymentRoutes(fastify: FastifyInstance) {
     );
 
     try {
-      const refundNumber = await paymentService.refundPayment(
+      const refund = await paymentService.requestRefund(
         intentId,
         amount_npr,
         reason,
         idempotency_key,
         (request.user as { id: string }).id,
       );
-      return reply.send({ refund_number: refundNumber });
+      return reply.status(202).send(refund);
     } catch (error) {
       if (
         error instanceof Error &&
@@ -211,7 +237,9 @@ export async function paymentRoutes(fastify: FastifyInstance) {
       }
       if (
         error instanceof Error &&
-        error.message === "Payment must be completed before refund"
+        ["Payment must be completed before refund request",
+          "Only full refund requests are supported",
+          "A refund request already exists", "IDEMPOTENCY_CONFLICT"].includes(error.message)
       ) {
         return reply.status(400).send({ error: error.message });
       }
@@ -357,13 +385,15 @@ export async function paymentRoutes(fastify: FastifyInstance) {
       status: z
         .enum(["REQUESTED", "PROCESSING", "COMPLETED", "FAILED", "CANCELLED"])
         .optional(),
-      limit: z.coerce.number().optional(),
+      store_id: z.string().uuid().optional(),
+      limit: z.coerce.number().int().min(1).max(200).optional(),
     });
 
     const {
       payment_intent_id,
       provider,
       status,
+      store_id,
       limit = 50,
     } = schema.parse(request.query);
 
@@ -373,20 +403,26 @@ export async function paymentRoutes(fastify: FastifyInstance) {
       let paramIndex = 1;
 
       if (payment_intent_id) {
-        conditions.push(`payment_intent_id = $${paramIndex}`);
+        conditions.push(`pr.payment_intent_id = $${paramIndex}`);
         params.push(payment_intent_id);
         paramIndex++;
       }
 
       if (provider) {
-        conditions.push(`provider = $${paramIndex}`);
+        conditions.push(`pr.provider = $${paramIndex}`);
         params.push(provider);
         paramIndex++;
       }
 
       if (status) {
-        conditions.push(`status = $${paramIndex}`);
+        conditions.push(`pr.status = $${paramIndex}`);
         params.push(status);
+        paramIndex++;
+      }
+
+      if (store_id) {
+        conditions.push(`pi.store_id = $${paramIndex}`);
+        params.push(store_id);
         paramIndex++;
       }
 
@@ -394,7 +430,10 @@ export async function paymentRoutes(fastify: FastifyInstance) {
         conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
       const result = await query(
-        `SELECT * FROM payment_refunds ${whereClause} ORDER BY requested_at DESC LIMIT $${paramIndex}`,
+        `SELECT pr.id, pr.refund_number, pr.payment_intent_id, pr.provider,
+                pr.amount_npr, pr.currency, pr.reason, pr.status, pr.requested_at
+           FROM payment_refunds pr JOIN payment_intents pi ON pi.id = pr.payment_intent_id
+           ${whereClause} ORDER BY pr.requested_at DESC LIMIT $${paramIndex}`,
         [...params, limit],
       );
 

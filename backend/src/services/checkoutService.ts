@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { getPool } from "../database/connection.js";
 import { MARKET } from "../config/market.js";
+import { deferredFeatureEnabled } from "../config/releaseFeatures.js";
 import { DeliveryZoneService } from "./deliveryZoneService.js";
 import { loadCanonicalCartItems } from "./cartValidationService.js";
 import {
@@ -17,26 +18,39 @@ import {
 
 const deliveryZones = new DeliveryZoneService();
 
+export interface CheckoutOrderInput {
+  customerId: string;
+  storeId: string;
+  addressId?: string;
+  cartId: string;
+  idempotencyKey: string;
+  signedQuoteToken: string;
+  channel: "WEB" | "APP";
+  deliveryType: "DELIVERY" | "PICKUP";
+  shippingName: string;
+  shippingPhone: string;
+  shippingAddress?: string;
+  shippingMunicipalityId?: number;
+  shippingWardId?: number;
+  shippingPostalCode?: string;
+  shippingCountry?: string;
+  notes?: string;
+  actorId?: string;
+}
+
 export class CheckoutService {
-  async createCodOrder(input: {
-    customerId: string;
-    storeId: string;
-    addressId?: string;
-    cartId: string;
-    idempotencyKey: string;
-    signedQuoteToken: string;
-    channel: "WEB" | "APP";
-    deliveryType: "DELIVERY" | "PICKUP";
-    shippingName: string;
-    shippingPhone: string;
-    shippingAddress?: string;
-    shippingMunicipalityId?: number;
-    shippingWardId?: number;
-    shippingPostalCode?: string;
-    shippingCountry?: string;
-    notes?: string;
-    actorId?: string;
-  }) {
+  async createCodOrder(input: CheckoutOrderInput) {
+    return this.createOrder(input, "COD");
+  }
+
+  async createElectronicOrder(input: CheckoutOrderInput, provider: "ESEWA" | "KHALTI") {
+    if (!deferredFeatureEnabled("ENABLE_ELECTRONIC_PAYMENTS")) {
+      throw new Error("Electronic payments are disabled");
+    }
+    return this.createOrder(input, provider);
+  }
+
+  private async createOrder(input: CheckoutOrderInput, paymentMethod: "COD" | "ESEWA" | "KHALTI") {
     const pool = getPool();
     const client = await pool.connect();
     let requestFingerprint = "";
@@ -74,6 +88,7 @@ export class CheckoutService {
             shippingPostalCode: input.shippingPostalCode?.trim() || null,
             shippingCountry: input.shippingCountry || null,
             notes: input.notes?.trim() || null,
+            ...(paymentMethod === "COD" ? {} : { paymentMethod }),
           }),
         )
         .digest("hex");
@@ -430,6 +445,9 @@ export class CheckoutService {
 
       const tax = 0;
       const total = centsMoney(discountedSubtotalPaisa + shippingPaisa);
+      if (paymentMethod === "KHALTI" && discountedSubtotalPaisa + shippingPaisa < 1_000) {
+        throw new Error("Khalti requires a minimum payment of NPR 10");
+      }
 
       const order = await client.query(
         `INSERT INTO web_orders (
@@ -446,8 +464,8 @@ export class CheckoutService {
         )
         VALUES (
           'WO-' || TO_CHAR(NOW(), 'YYYYMMDDHH24MISS') || '-' || SUBSTRING($1, 1, 8),
-          $2, $3, $3, $4, $1, $5, 'RECEIVED', $6, $7, $8, $8, $9, $10,
-          '${MARKET.currencyCode}', 'COD', 'PENDING', $11, $12, $13, $14, $15,
+          $2, $3, $3, $4, $1, $5, $28, $6, $7, $8, $8, $9, $10,
+          '${MARKET.currencyCode}', $29, 'PENDING', $11, $12, $13, $14, $15,
           $16, $17, $18, $19, $20, $21, $22::jsonb, $23, $24, $25,
           $26::jsonb, $27
         )
@@ -480,6 +498,8 @@ export class CheckoutService {
           validatedQuote.pricingRuleVersion,
           JSON.stringify(validatedQuote),
           input.notes || null,
+          paymentMethod === "COD" ? "RECEIVED" : "PENDING_PAYMENT",
+          paymentMethod,
         ],
       );
 
@@ -534,7 +554,9 @@ export class CheckoutService {
           (reservation_id, order_id, product_id, store_id, quantity,
            reserved_at, expires_at, status)
          SELECT reservation.reservation_id, $1, reservation.product_id, $2,
-                reservation.quantity, NOW(), NOW() + INTERVAL '30 minutes',
+                reservation.quantity, NOW(), NOW() +
+                  CASE WHEN $6::boolean THEN INTERVAL '75 minutes'
+                       ELSE INTERVAL '30 minutes' END,
                 'ACTIVE'
            FROM unnest($3::text[], $4::uuid[], $5::integer[])
                 AS reservation(reservation_id, product_id, quantity)`,
@@ -544,6 +566,7 @@ export class CheckoutService {
           pricedItems.map(() => `RES-${randomUUID()}`),
           pricedItems.map((item) => item.product_id),
           pricedItems.map((item) => item.quantity),
+          paymentMethod !== "COD",
         ],
       );
 
@@ -558,7 +581,7 @@ export class CheckoutService {
         `INSERT INTO order_events
           (order_id, event_type, from_status, to_status, reason, metadata, created_by)
          VALUES (
-           $1, 'CREATED', NULL, 'RECEIVED', 'COD checkout submitted',
+           $1, 'CREATED', NULL, $4, $5,
            $2::jsonb, $3
          )`,
         [
@@ -570,6 +593,8 @@ export class CheckoutService {
             prices_tax_inclusive: true,
           }),
           input.actorId || input.customerId,
+          paymentMethod === "COD" ? "RECEIVED" : "PENDING_PAYMENT",
+          paymentMethod === "COD" ? "COD checkout submitted" : `${paymentMethod} payment pending`,
         ],
       );
 

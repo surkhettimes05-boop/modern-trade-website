@@ -39,6 +39,8 @@ export default function CheckoutPage() {
   const router = useRouter();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'ESEWA' | 'KHALTI'>('COD');
+  const [paymentOptions, setPaymentOptions] = useState<Array<'COD' | 'ESEWA' | 'KHALTI'>>(['COD']);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [deliveryType, setDeliveryType] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
   const [municipalities, setMunicipalities] = useState<Division[]>([]);
@@ -103,6 +105,21 @@ export default function CheckoutPage() {
       });
     return () => controller.abort();
   }, [authenticated, selectedStore]);
+
+  useEffect(() => {
+    if (!authenticated) return;
+    const controller = new AbortController();
+    resilientFetch('/api/checkout/payment-options', {
+      signal: controller.signal, credentials: 'include', cache: 'no-store',
+    }).then(async (response) => {
+      if (!response.ok) return;
+      const body = await response.json() as { methods?: string[] };
+      const methods = (body.methods || []).filter((method): method is 'COD' | 'ESEWA' | 'KHALTI' =>
+        ['COD', 'ESEWA', 'KHALTI'].includes(method));
+      if (!controller.signal.aborted && methods.includes('COD')) setPaymentOptions(methods);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [authenticated]);
 
   useEffect(() => {
     if (!quoteKey || !selectedStore) return;
@@ -198,6 +215,7 @@ export default function CheckoutPage() {
     const fingerprint = JSON.stringify({
       store: selectedStore.id,
       items: items.map((item) => [item.product.id, item.qty]).sort(),
+      paymentMethod,
     });
     const idempotencyStorageKey = `pasalho-checkout-idempotency:${fingerprint}`;
     let idempotencyKey = sessionStorage.getItem(idempotencyStorageKey);
@@ -282,7 +300,8 @@ export default function CheckoutPage() {
               signed_quote_token: acceptedPriceQuote.signedQuoteToken,
             };
 
-      let response = await resilientFetch('/api/checkout/cod', {
+      const checkoutPath = `/api/checkout/${paymentMethod.toLowerCase()}`;
+      let response = await resilientFetch(checkoutPath, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
@@ -304,7 +323,7 @@ export default function CheckoutPage() {
         if (!accepted) throw new Error('Review the updated price before placing your order.');
         confirmPricingQuote();
         payload = { ...payload, signed_quote_token: refreshedQuote.signedQuoteToken };
-        response = await resilientFetch('/api/checkout/cod', {
+        response = await resilientFetch(checkoutPath, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
@@ -314,9 +333,16 @@ export default function CheckoutPage() {
       }
       if (!response.ok) throw new Error(apiErrorMessage(result, 'Checkout failed'));
 
+      const order = paymentMethod === 'COD' ? result : result.order;
+      if (!order?.id) throw new Error('The order response was incomplete. Check order history before retrying.');
       sessionStorage.removeItem(idempotencyStorageKey);
       clear();
-      router.push(`/account/orders/${result.id}`);
+      if (paymentMethod !== 'COD') {
+        localStorage.setItem('pasalho-pending-payment-order', order.id);
+        router.push(`/account/orders/${order.id}/payment`);
+      } else {
+        router.push(`/account/orders/${order.id}`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout failed');
     } finally {
@@ -352,7 +378,7 @@ export default function CheckoutPage() {
     <div className="shell page">
       <h1>Checkout</h1>
       <p className="mt-2 text-slate-600">
-        Cash on delivery · {selectedStore?.name || 'Choose a store'} · Prices include applicable taxes.
+        {selectedStore?.name || 'Choose a store'} · Prices include applicable taxes.
       </p>
 
       <form onSubmit={submit} className="mt-8 grid max-w-2xl gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -463,6 +489,18 @@ export default function CheckoutPage() {
           {pricingError && <p role="alert" className="mt-2 text-red-700">{pricingError}</p>}
         </div>
 
+        <fieldset className="rounded-xl border border-slate-200 p-4">
+          <legend className="px-1 font-semibold">Payment method</legend>
+          <div className="grid gap-2">
+            {paymentOptions.map((method) => <label key={method} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
+              <input type="radio" name="payment_method" value={method}
+                checked={paymentMethod === method} onChange={() => setPaymentMethod(method)} disabled={busy} />
+              <span>{method === 'COD' ? 'Cash on delivery' : `${method === 'ESEWA' ? 'eSewa' : 'Khalti'} · sandbox hosted payment`}</span>
+            </label>)}
+          </div>
+          {paymentMethod !== 'COD' && <p className="mt-3 text-sm text-slate-600">Your order stays pending until PASALHO verifies the provider status. Do not pay again while a payment is processing.</p>}
+        </fieldset>
+
         {error ? <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{error}</p> : null}
         {!cartReady && <div role="status" className="rounded bg-amber-50 p-3 text-amber-900">{cartSyncError || 'Saving your cart before checkout…'}{cartSyncError && <button type="button" className="ml-2 underline" onClick={retryCartSync}>Retry cart sync</button>}</div>}
         <button
@@ -478,7 +516,7 @@ export default function CheckoutPage() {
           }
           className="primary-btn"
         >
-          {busy ? 'Placing order…' : 'Place COD order'}
+          {busy ? 'Placing order…' : paymentMethod === 'COD' ? 'Place COD order' : `Continue to ${paymentMethod === 'ESEWA' ? 'eSewa' : 'Khalti'}`}
         </button>
       </form>
     </div>

@@ -98,6 +98,12 @@ export function OperationsSidebar() {
       icon: <CreditCard className="h-5 w-5" />,
       capability: 'reconciliation.manage',
     },
+    ...(process.env.NEXT_PUBLIC_PAYMENT_ADMIN_PREVIEW === 'true' ? [{
+      title: 'Payments',
+      href: '/operations/payments',
+      icon: <CreditCard className="h-5 w-5" />,
+      capability: 'reconciliation.manage',
+    }] : []),
     {
       title: 'COD cash',
       href: '/operations/cod-cash',

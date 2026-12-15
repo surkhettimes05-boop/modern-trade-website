@@ -51,6 +51,7 @@ interface WebOrderItem {
 
 export class WebOrderService {
   private readonly validStatusTransitions: Record<string, string[]> = {
+    PENDING_PAYMENT: [],
     RECEIVED: ["CONFIRMED", "CANCELLED", "FAILED"],
     CONFIRMED: ["PROCESSING", "CANCELLED"],
     PROCESSING: ["READY", "CANCELLED", "FAILED"],
@@ -707,6 +708,9 @@ export class WebOrderService {
       );
       const order = current.rows[0];
       if (!order) throw new Error("Order not found");
+      if (paymentStatus === "PAID" && order.payment_method !== "COD") {
+        throw new Error("Electronic payments require provider verification");
+      }
       if (
         !this.validPaymentTransitions[order.payment_status]?.includes(
           paymentStatus,

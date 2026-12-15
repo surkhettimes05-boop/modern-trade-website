@@ -5,6 +5,7 @@ import { useStaffSession } from '@/components/StaffSessionProvider';
 import { resilientFetch } from '@/lib/resilientFetch';
 import { LiveOrderConsole } from '@/components/operations/LiveOrderConsole';
 import { CodReconciliationConsole } from '@/components/operations/CodReconciliationConsole';
+import { PaymentConsole } from '@/components/operations/PaymentConsole';
 import { CashDesk, CashShifts } from '@/components/operations/CashDesk';
 
 type Row = Record<string, unknown>;
@@ -22,6 +23,7 @@ const modules: Record<string, Module> = {
   shifts: { title: 'Shifts', capability: 'shifts.manage', description: 'Open, monitor, close, and reconcile cash shifts.', endpoint: '/api/shifts', create: { endpoint: '/api/shifts', label: 'Open shift', fields: [{ name: 'opening_cash', label: 'Opening cash', type: 'number', defaultValue: '5000' }] } },
   reconciliation: { title: 'Tender reconciliation', capability: 'reconciliation.manage', description: 'Review tender reconciliation records and variances.', endpoint: '/api/tender-reconciliations' },
   'cod-cash': { title: 'COD cash reconciliation', capability: 'reconciliation.manage', description: 'Count collected COD cash and record variances.' },
+  payments: { title: 'Payments and reconciliation', capability: 'reconciliation.manage', description: 'Review electronic attempts and settlement status.' },
   devices: { title: 'Devices and sync', capability: 'devices.manage', description: 'Monitor POS device registration and offline-sync health.', endpoint: '/api/pos-devices/offline' },
 };
 
@@ -61,6 +63,7 @@ export function OperationsWorkbench({ route }: { route: string }) {
   if (!hasCapability(moduleConfig.capability)) return <section className="rounded-2xl bg-white p-8 shadow-sm"><h1 className="text-2xl font-bold text-slate-950">Access unavailable</h1><p className="mt-2 text-slate-600">This staff account does not have <code>{moduleConfig.capability}</code>.</p></section>;
   if (route === 'orders') return <LiveOrderConsole />;
   if (route === 'cod-cash') return <CodReconciliationConsole />;
+  if (route === 'payments' && process.env.NEXT_PUBLIC_PAYMENT_ADMIN_PREVIEW === 'true') return <PaymentConsole />;
   if (route === 'pos') return <CashDesk />;
   if (route === 'shifts') return <CashShifts />;
 

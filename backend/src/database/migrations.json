@@ -222,5 +222,9 @@
   [
     "053_pos_cash_tender",
     "../database/053_pos_cash_tender.sql"
+  ],
+  [
+    "054_payment_engine_schema_bridge",
+    "../database/054_payment_engine_schema_bridge.sql"
   ]
 ]
