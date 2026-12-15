@@ -73,6 +73,7 @@ export default function Footer({ browseOnly = false, webCheckoutEnabled = false,
   return <footer>
     <div className="footer-top shell">
       <Link href="/" className="brand-link" aria-label="Pasalho home"><BrandLogo light /></Link>
+      <p lang="ne">किनमेलको नयाँ सोच।</p>
       <p>{browseOnly ? <>Preparing to open in<br />Birendranagar, Surkhet.</> : <>Everyday value for Birendranagar.<br />Proudly serving Surkhet.</>}</p>
       <nav className="socials" aria-label="Pasalho links">
         {socials.map(({ label, href, icon: Icon }) => <Link href={href} key={label} aria-label={label} title={label}><Icon aria-hidden="true" /></Link>)}
