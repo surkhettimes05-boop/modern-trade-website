@@ -116,7 +116,7 @@ export default function Home() {
 
   return <>
     {browseOnly && (foundingSignupEnabled || process.env.NEXT_PUBLIC_VERCEL_ENV === "preview") && <FoundingInvitation />}
-    {browseOnly ? <PrelaunchBrandHome foundingSignupEnabled={foundingSignupEnabled} /> : <>
+    {browseOnly ? <PrelaunchBrandHome foundingSignupEnabled={foundingSignupEnabled} campaigns={campaigns} storeId={selectedStore?.id} /> : <>
     <section className="quick-hero shell">
       <Image className="quick-hero-image" src={heroImage} alt="Fresh vegetables and groceries at a local market" fill priority unoptimized sizes="100vw" />
       <div className="quick-hero-copy">

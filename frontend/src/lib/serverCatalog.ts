@@ -18,15 +18,17 @@ function apiBaseUrl() {
 }
 
 async function fetchPublic<T>(path: string): Promise<PublicRows<T>> {
-  const base = apiBaseUrl();
+  // Preview only the published campaign feed. Admin and commerce requests keep their own backend.
+  const isCampaignPreview = process.env.VERCEL_ENV === 'preview' && path === 'campaigns?channel=WEB';
+  const base = isCampaignPreview ? new URL('https://www.khaacho.com') : apiBaseUrl();
   if (!base) return { rows: [], available: false };
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await fetch(new URL(`/api/public/${path}`, base), {
         // Public listing prices are indicative. Checkout obtains a fresh server
         // quote, so short-lived caching avoids repeated catalogue reads. Store
-        // contact fields change with the checkout gate and must be read fresh.
-        ...(path === 'stores' ? { cache: 'no-store' as const } : { next: { revalidate: 120 } }),
+        // contact fields and scheduled campaigns must be read fresh.
+        ...((path === 'stores' || path.startsWith('campaigns?')) ? { cache: 'no-store' as const } : { next: { revalidate: 120 } }),
         headers: { accept: 'application/json' },
         signal: AbortSignal.timeout(5_000),
       });
