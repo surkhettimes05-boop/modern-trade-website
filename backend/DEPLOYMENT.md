@@ -228,3 +228,23 @@ The application includes:
 3. Run database migrations if needed
 4. Verify health checks
 5. Monitor logs for errors
+
+### Recover a blocked cash-tender deployment
+
+Keep the previous healthy image running. A 503 alone does not prove a missing
+migration. Run `node dist/database/verifyRelease.js` with the runtime role
+in an isolated job against the intended target. This probe only reads data.
+It exits nonzero on connectivity or permission errors, a missing migration
+marker, an incomplete cash schema or insufficient runtime grants. Investigate
+a missing column or constraint even when the marker exists. Never insert a
+migration marker by hand or point Render readiness at liveness.
+
+For a confirmed pending migration, first verify a recoverable backup and
+authorize the target and change window. Run a single separate migration job
+using the same image and the migration-only environment above. Verify the
+archive and migration result. Remove MIGRATION_DATABASE_URL and the legacy
+RUN_DEPLOY_MIGRATIONS_ON_START flag from the web service during the authorized
+cutover. Run the role and release probes with the runtime role before switching
+traffic. Require a 200 from /api/health/ready and smoke-test a test cash sale
+in staging. If a gate fails, retain the prior image, preserve data, and
+investigate the failing check. Do not roll back financial rows automatically.
