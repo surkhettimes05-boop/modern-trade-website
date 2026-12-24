@@ -219,3 +219,11 @@ test.describe('client catalogue recovery', () => {
     });
   }
 });
+
+test('prelaunch lock closes checkout and account routes', async ({ page }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRELAUNCH_LOCK !== 'true');
+  for (const path of ['/checkout', '/account']) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/launch-info\/?$/);
+  }
+});
