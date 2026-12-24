@@ -186,40 +186,142 @@ export function mapProduct(row: Record<string, unknown>): Product {
   const description = /^(?:test catalog\s*\/\s*stock import|test catalog|stock import)$/i.test(rawDescription)
     ? 'Detailed product information is being verified by PASALHO.'
     : rawDescription;
-  return { id: String(row.id), slug: slugify(name), sku: row.sku ? String(row.sku) : undefined, name, brand: String(row.brand || 'Brand not specified'), category: String(row.category_name || 'Everyday essentials'), categoryId: row.category_id ? String(row.category_id) : undefined, description, image, imageIllustrative: Boolean(illustrativeImage), price: Number(row.price || 0), originalPrice: row.original_price ? Number(row.original_price) : undefined, rating: Number(row.rating || 0), reviews: Number(row.review_count || 0), availability: String(row.availability_status || 'OUT_OF_STOCK').replaceAll('_', ' '), tags: row.is_featured ? ['Featured'] : [], unit: unit || undefined, specifications: { SKU: String(row.sku || '—'), Pack: String(row.pack_size || '—'), Department: String(row.category_name || 'Everyday essentials') }, createdAt: row.created_at ? String(row.created_at) : undefined, featured: row.is_featured === true };
+  return { id: String(row.id), slug: slugify(name) || 'item-' + slugify(String(row.id)), sku: row.sku ? String(row.sku) : undefined, name, brand: String(row.brand || 'Brand not specified'), category: String(row.category_name || 'Everyday essentials'), categoryId: row.category_id ? String(row.category_id) : undefined, description, image, imageIllustrative: Boolean(illustrativeImage), price: Number(row.price || 0), originalPrice: row.original_price ? Number(row.original_price) : undefined, rating: Number(row.rating || 0), reviews: Number(row.review_count || 0), availability: String(row.availability_status || 'OUT_OF_STOCK').replaceAll('_', ' '), tags: row.is_featured ? ['Featured'] : [], unit: unit || undefined, specifications: { SKU: String(row.sku || '—'), Pack: String(row.pack_size || '—'), Department: String(row.category_name || 'Everyday essentials') }, createdAt: row.created_at ? String(row.created_at) : undefined, featured: row.is_featured === true };
 }
 
 
+// Generated name slugs use single hyphens. A double hyphen separates
+// variants from the original name without depending on catalogue sort order.
+function variantSlug(product: Product) {
+  const id = /^[a-zA-Z0-9-]+$/.test(product.id) ? product.id
+    : '_' + Array.from(new TextEncoder().encode(product.id), byte => byte.toString(16).padStart(2, '0')).join('');
+  return product.slug + '--' + id;
+}
+
+export function publishedProducts(rows: Record<string, unknown>[]): Product[] {
+  const products = rows.map(mapProduct).filter(product => product.price > 0);
+  const counts = new Map<string, number>();
+  for (const { slug } of products) counts.set(slug, (counts.get(slug) || 0) + 1);
+  return products.map(product => (counts.get(product.slug) || 0) > 1
+    ? { ...product, slug: variantSlug(product) } : product);
+}
+
+export function choicesForSlug(products: Product[], slug: string) {
+  if (slug.includes('--')) return [];
+  return products.filter(product => product.slug.startsWith(slug + '--'));
+}
+
+export function productForSlug(products: Product[], slug: string) {
+  const exact = products.find(product => product.slug === slug);
+  if (exact || !slug.includes('--')) return exact;
+  // A saved variant link must still work if its sibling was withdrawn.
+  return products.find(product => !product.slug.includes('--') && variantSlug(product) === slug);
+}
+
+// Keep Devanagari vowel marks. Only translate whole words so e.g. "oil"
+// cannot match "toilet" and "rice" cannot match "price".
+const groceryTerms = [
+  ['rice', 'चामल', 'chamal', 'chaamal'], ['basmati', 'बासमती', 'बासमति'],
+  ['jeera', 'jira', 'जिरा', 'जीरा'], ['masino', 'मसिनो'],
+  ['dal', 'दाल', 'daal', 'lentil', 'lentils'], ['masoor', 'मसुरो', 'मसूर', 'मुसुरो', 'masur'],
+  ['chana', 'चना', 'chickpeas', 'chickpea'], ['moong', 'मुङ', 'मुग', 'मूँग', 'mung'],
+  ['soybean', 'भटमास', 'bhatmas', 'soyabean'], ['oil', 'तेल', 'tel'],
+  ['mustard', 'तोरी', 'तोरीको', 'tori'], ['sunflower', 'सूर्यमुखी', 'सूर्यमुखीको'], ['salt', 'नुन', 'नून', 'nun', 'noon'],
+  ['milk', 'दूध', 'दुध', 'dudh'], ['sugar', 'चिनी', 'chini'], ['tea', 'चिया', 'chiya'],
+  ['flour', 'आटा', 'पिठो', 'पीठो', 'atta'], ['soap', 'साबुन', 'sabun'],
+  ['noodles', 'चाउचाउ', 'chauchau'], ['biscuits', 'बिस्कुट', 'biscuit'],
+  ['kg', 'केजी', 'किलो', 'किलोग्राम', 'kilo', 'kilos', 'kilogram', 'kilograms', 'kgs'],
+  ['g', 'ग्राम', 'gram', 'grams', 'gm', 'gms'], ['l', 'लिटर', 'लीटर', 'litre', 'liter', 'ltr'],
+  ['ml', 'मिलिलिटर', 'मिलि', 'millilitre', 'milliliter'],
+];
+const measureUnits = new Set(['kg', 'g', 'ml', 'l']);
+const aliases = new Map(groceryTerms.flatMap(group => group.map(word => [word, group[0]] as const)));
+
 function normalizedSearch(value: string) {
-  return value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9\s-]+/g, " ")
-    .replace(/\s+/g, " ")
+  return value.toLowerCase().normalize('NFKD')
+    .replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x0966))
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .replace(/[\u200c\u200d]/g, '')
+    .normalize('NFC')
+    .replace(/(\d)(?=[\p{L}])/gu, '$1 ')
+    .replace(/[^\p{L}\p{M}\p{N}.-]+/gu, ' ')
+    .replace(/\.(?!\d)/g, ' ')
     .trim();
 }
 
+function literalWords(value: string) {
+  return value.split(/[\s-]+/).filter(Boolean);
+}
+
+function words(value: string) {
+  return literalWords(value).map(word => aliases.get(word) ?? word);
+}
+
+function indexProduct(product: Product) {
+  const name = normalizedSearch(product.name);
+  const sku = normalizedSearch(product.sku || '');
+  const category = normalizedSearch(product.category);
+  const brand = normalizedSearch(product.brand);
+  const description = normalizedSearch(product.description);
+  const unit = normalizedSearch(product.unit || '');
+  const fields = [name, category, brand, description, unit];
+  const nameWords = words(name);
+  return {
+    name, sku, nameWords, literalName: literalWords(name),
+    category: words(category), brand: words(brand), description: words(description),
+    tokens: new Set(words([...fields, sku].join(' '))),
+    haystack: [...fields, sku].join(' '),
+    sizes: ' ' + [...nameWords, ...words(unit)].join(' ') + ' ',
+  };
+}
+
+// Products are replaced on catalogue refresh. Reuse the index between
+// keystrokes and let stale entries go when the products are released.
+const index = new WeakMap<Product, ReturnType<typeof indexProduct>>();
+
 export function searchProducts(products: Product[], query: string): Product[] {
+  if (!query.trim()) return products;
   const normalized = normalizedSearch(query);
-  if (!normalized) return products;
-  const terms = normalized.split(" ").filter(Boolean);
+  const literal = literalWords(normalized);
+  const terms = words(normalized);
+  if (!terms.length) return [];
+  // A requested size is a filter, not a relevance signal. An identical
+  // pack may be recorded in the name or in a separate pack_size field.
+  const sizes: string[] = [];
+  const keywords: number[] = [];
+  for (let i = 0; i < terms.length; i++) {
+    if (/^\d+(?:\.\d+)?$/.test(terms[i]) && measureUnits.has(terms[i + 1])) {
+      sizes.push(' ' + terms[i] + ' ' + terms[i + 1] + ' ');
+      i++;
+    } else {
+      keywords.push(i);
+    }
+  }
+
   return products
-    .map((product) => {
-      const name = normalizedSearch(product.name);
-      const sku = normalizedSearch(product.sku || "");
-      const category = normalizedSearch(product.category);
-      const brand = normalizedSearch(product.brand);
-      const description = normalizedSearch(product.description);
-      const unit = normalizedSearch(product.unit || "");
-      const haystack = [name, sku, category, brand, description, unit].join(" ");
-      if (!terms.every((term) => haystack.includes(term))) return null;
+    .map(product => {
+      let entry = index.get(product);
+      if (!entry) {
+        entry = indexProduct(product);
+        index.set(product, entry);
+      }
+      const { name, sku, nameWords, literalName, category, brand, description, tokens, haystack, sizes: packs } = entry;
+      if (sku !== normalized && name !== normalized) {
+        if (!sizes.every(size => packs.includes(size))) return null;
+        if (!terms.every(term => tokens.has(term) || ((term.length === 1 || !aliases.has(term)) && haystack.includes(term)))) return null;
+      }
       let score = 0;
       if (name === normalized) score += 160;
       if (sku === normalized) score += 150;
       if (name.startsWith(normalized)) score += 110;
       if (sku.startsWith(normalized)) score += 100;
-      for (const term of terms) {
-        if (name.split(" ").some((token) => token.startsWith(term))) score += 35;
+      // Rank equivalent names alike, then prefer the shopper's spelling.
+      // Keep a match in a product name ahead of incidental description hits.
+      for (const i of keywords) {
+        const term = terms[i];
+        if (nameWords.includes(term)) score += 45;
+        else if (nameWords.some(token => token.startsWith(term))) score += 25;
+        if (literalName.includes(literal[i])) score += 15;
         if (category.includes(term)) score += 18;
         if (brand.includes(term)) score += 16;
         if (description.includes(term)) score += 5;

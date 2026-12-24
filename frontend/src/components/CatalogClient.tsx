@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Filter, Search, X } from 'lucide-react';
 import { Product, searchProducts } from '@/lib/catalog';
+import { SuggestProductLink } from './SuggestionDraft';
 import { ProductCard, useShop } from './CommerceClient';
 
 export function CatalogGrid({ initial }: { initial?: Product[] }) {
@@ -36,7 +37,7 @@ export function CatalogGrid({ initial }: { initial?: Product[] }) {
     else if (sort === 'new') {
       sorted.sort((a, b) => Date.parse(b.createdAt || '1970-01-01') - Date.parse(a.createdAt || '1970-01-01'));
     } else if (sort === 'name') sorted.sort((a, b) => a.name.localeCompare(b.name));
-    else {
+    else if (!query.trim()) {
       sorted.sort((a, b) =>
         Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
         Number(Boolean(b.originalPrice)) - Number(Boolean(a.originalPrice)) ||
@@ -62,7 +63,7 @@ export function CatalogGrid({ initial }: { initial?: Product[] }) {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Name, SKU or category"
+              placeholder="Name, SKU or category" maxLength={120} aria-label="Filter by product, SKU or category"
               className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"
             />
           </label>
@@ -115,7 +116,15 @@ export function CatalogGrid({ initial }: { initial?: Product[] }) {
             {shown.map((product) => <ProductCard key={product.id} product={product} />)}
           </div>
         ) : (
-          <p className="empty-page">No products match these filters.</p>
+          <div className="empty-page">
+            <p role="status">No products match these filters.</p>
+            <button className="mt-4 min-h-11 px-4 font-bold underline" onClick={() => {
+              setQuery('');
+              setCategory('all');
+              setAvailability('all');
+            }}>Clear filters</button>
+            {browseOnly && <SuggestProductLink query={query} />}
+          </div>
         )}
       </div>
     </div>
@@ -127,10 +136,10 @@ function FilterGroup({ title, children }: { title: string; children: React.React
 }
 
 export function CategoryFallback({ slug }: { slug: string }) {
-  const { categories, products, loading, catalogAvailable } = useShop();
+  const { categories, products, loading, catalogAvailable, categoryStatus } = useShop();
   const category = categories.find((item) => item.slug === slug);
-  if (loading) return <div className="shell page"><p>Loading category…</p></div>;
-  if (!category) return <div className="shell page"><h1>{catalogAvailable ? 'Category not found' : 'Catalogue temporarily unavailable'}</h1><p>Please return to the catalogue and try again.</p><Link href="/shop">Browse products</Link></div>;
+  if (loading || categoryStatus === 'loading') return <div className="shell page"><p role="status">Loading category…</p></div>;
+  if (!category || !catalogAvailable) return <div className="shell page"><h1>{categoryStatus === 'ready' && !category ? 'Category not found' : 'Catalogue temporarily unavailable'}</h1><p>Please return to the catalogue and try again.</p><Link href="/shop">Browse products</Link></div>;
   const list = products.filter((product) => product.categoryId === category.id || product.category.toLowerCase() === category.name.toLowerCase());
   return <div className="shell page"><nav className="breadcrumbs" aria-label="Breadcrumb"><Link href="/">Home</Link><span>›</span><Link href="/shop">Shop</Link><span>›</span><span aria-current="page">{category.name}</span></nav><div className="page-head"><div><p className="eyebrow">SHOP THE RANGE</p><h1>{category.name}</h1><p>{category.description || 'Browse published PASALHO products.'}</p></div></div>{list.length ? <CatalogGrid initial={list} /> : <p>No published products are available in this category right now.</p>}</div>;
 }

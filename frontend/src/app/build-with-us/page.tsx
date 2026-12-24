@@ -1,7 +1,12 @@
+import { buildMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { buildWhatsAppUrl } from '@/lib/whatsappOrder';
 
-export const metadata = { title: 'Build PASALHO with us', description: 'Suggest products, brands and shopping improvements for PASALHO in Birendranagar.' };
+export const metadata = buildMetadata({
+  title: 'Build PASALHO with us',
+  path: '/build-with-us',
+  description: 'Suggest products, brands and shopping improvements for PASALHO in Birendranagar, Surkhet.',
+});
 
 const topics = [
   { title: 'Products and brands', description: 'Which groceries, pack sizes or brands should we stock?', message: 'PASALHO product suggestion:\nProduct or brand:\nPreferred pack size:\n' },

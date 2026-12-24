@@ -1,11 +1,13 @@
+import { buildMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { isCreatorPortalEnabled } from '@/lib/publicLaunch';
 import { getWebCheckoutEnabled } from '@/lib/webCheckoutStatus';
 
-export const metadata = {
-  title: 'PASALHO catalogue preview',
-  description: 'Browse the PASALHO catalogue while customer registration and ordering are prepared.',
-};
+export const metadata = buildMetadata({
+  title: 'PASALHO launch updates',
+  path: '/launch-info',
+  description: 'Get updates about the first PASALHO grocery store in Birendranagar, Surkhet, and learn how catalogue requests work.',
+});
 
 export default async function LaunchInfo() {
   const webCheckoutEnabled = await getWebCheckoutEnabled();
@@ -18,7 +20,7 @@ export default async function LaunchInfo() {
       <h1 className="mt-5 text-4xl font-black tracking-tight text-slate-950">Welcome to PASALHO</h1>
       <p className="mt-5 text-lg leading-8 text-slate-700">
         We are preparing our grocery shopping service in Birendranagar, Surkhet.
-        You can browse the published product catalogue and view the published Birendranagar store listing now. Opening hours, delivery coverage, and final launch details will be announced when confirmed. {webCheckoutEnabled
+        Browse the catalogue now. We’ll post the confirmed location, opening hours and delivery coverage on the <Link className="font-semibold underline" href="/stores">store updates page</Link>. {webCheckoutEnabled
           ? `Website cash-on-delivery checkout is open.${creatorEnabled ? ' Approved active creators can sign in to their portal with Google; creator applications are handled by Pasalho.' : ''}`
           : 'Online checkout is not open. You can prepare a manual WhatsApp request from the cart; the store must confirm it before it becomes an order.'}
       </p>

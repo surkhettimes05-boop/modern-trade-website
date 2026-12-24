@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import JsonLd from '@/components/JsonLd';
 import { ProductCard } from '@/components/CommerceClient';
 import { BuyBox, ProductDetailFallback, ProductGallery } from '@/components/ProductDetailClient';
-import { formatPrice } from '@/lib/catalog';
+import { ProductChoices } from '@/components/ProductChoices';
+import { choicesForSlug, formatPrice } from '@/lib/catalog';
 import { isBrowseOnly } from '@/lib/publicLaunch';
 import { getWebCheckoutEnabled } from '@/lib/webCheckoutStatus';
 import { absoluteUrl, breadcrumbSchema, buildMetadata, SITE } from '@/lib/seo';
@@ -17,7 +18,14 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
-  if (!product) return buildMetadata({ title: 'Product not found', description: 'The requested product could not be found.', path: `/product/${slug}`, noIndex: true });
+  if (!product) {
+    const choices = choicesForSlug((await getCatalog()).products, slug);
+    return buildMetadata({
+      title: choices.length ? 'Choose a product or pack size' : 'Product not found',
+      description: choices.length ? 'Choose the listing that matches your shopping list.' : 'The requested product could not be found.',
+      path: `/product/${slug}`, noIndex: true,
+    });
+  }
   const description = product.description.trim();
   const metaDescription = isBrowseOnly()
     ? await getWebCheckoutEnabled()
@@ -31,7 +39,9 @@ export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product) {
-    const { productsAvailable } = await getCatalog();
+    const { productsAvailable, products } = await getCatalog();
+    const choices = choicesForSlug(products, slug);
+    if (choices.length) return <ProductChoices products={choices} />;
     return productsAvailable ? notFound() : <ProductDetailFallback slug={slug} />;
   }
   const browseOnly = isBrowseOnly();

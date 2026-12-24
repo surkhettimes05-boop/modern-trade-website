@@ -1,6 +1,11 @@
+import { buildMetadata } from '@/lib/seo';
 import { buildWhatsAppUrl } from '@/lib/whatsappOrder';
 
-export const metadata = { title: 'Supply PASALHO', description: 'Supplier enquiries for PASALHO in Birendranagar, Surkhet.' };
+export const metadata = buildMetadata({
+  title: 'Supply PASALHO',
+  path: '/suppliers',
+  description: 'Share wholesale prices, pack sizes and delivery terms with PASALHO in Birendranagar, Surkhet.',
+});
 
 const quotation = 'PASALHO supplier enquiry:\nBusiness or farm name:\nProduct categories and brands:\nWholesale prices and pack sizes:\nMinimum order quantity:\nDelivery to Birendranagar:\nLead time:\nPayment terms:\n';
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { SuggestionProvider } from "./SuggestionDraft";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SkipLink from "@/components/SkipLink";
@@ -25,7 +26,7 @@ export default function RouteChrome({
   if (isStaffWorkspace) return children;
 
   return (
-    <>
+    <SuggestionProvider>
       <SkipLink />
       <Header
         browseOnly={browseOnly}
@@ -47,6 +48,6 @@ export default function RouteChrome({
       />
       <WhatsAppOrderShortcut />
       <MobileNav />
-    </>
+    </SuggestionProvider>
   );
 }

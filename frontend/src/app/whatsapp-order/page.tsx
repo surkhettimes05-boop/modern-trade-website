@@ -575,7 +575,7 @@ export default function WhatsAppOrderPage() {
                 key={item.product.id}
               >
                 <span>
-                  {item.qty} × {item.product.name}
+                  {item.qty} × {item.product.name}{item.product.unit && ' · ' + item.product.unit}
                 </span>
                 <strong>{formatPrice(item.product.price * item.qty)}</strong>
               </div>

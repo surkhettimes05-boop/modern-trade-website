@@ -3,6 +3,7 @@ import { isBrowseOnly } from './publicLaunch';
 // The backend admin flag is the authority in preview and production. A failed
 // status request keeps checkout closed, including during a backend outage.
 export async function getWebCheckoutEnabled(env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  if (process.env.NEXT_PUBLIC_PRELAUNCH_LOCK === 'true') return false;
   if (!isBrowseOnly(env)) return true;
   const rawBase = env.API_URL || env.NEXT_PUBLIC_API_URL;
   if (!rawBase) return false;

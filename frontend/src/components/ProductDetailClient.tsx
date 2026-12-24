@@ -4,7 +4,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Heart, Minus, Plus, ShoppingBag, Truck } from 'lucide-react';
-import { formatPrice, isUnavailable, Product } from '@/lib/catalog';
+import { ProductChoices } from './ProductChoices';
+import { choicesForSlug, formatPrice, isUnavailable, productForSlug, Product } from '@/lib/catalog';
 import { useShop } from './CommerceClient';
 
 export function ProductGallery({ product }: { product: Product }) {
@@ -69,8 +70,12 @@ export function BuyBox({ product }: { product: Product }) {
 // product links usable when the server-rendered catalogue missed that request.
 export function ProductDetailFallback({ slug }: { slug: string }) {
   const { products, loading, catalogAvailable } = useShop();
-  const product = products.find((item) => item.slug === slug);
+  const product = productForSlug(products, slug);
   if (loading) return <div className="shell page"><p>Loading product details…</p></div>;
+  if (!product) {
+    const choices = choicesForSlug(products, slug);
+    if (choices.length) return <ProductChoices products={choices} />;
+  }
   if (!product) return <div className="shell page"><h1>{catalogAvailable ? 'Product not found' : 'Catalogue temporarily unavailable'}</h1><p>Please return to the catalogue and try again.</p><Link href="/shop">Browse products</Link></div>;
   return <div className="shell page">
     <nav className="breadcrumbs" aria-label="Breadcrumb"><Link href="/">Home</Link><span>›</span><Link href="/shop">Shop</Link><span>›</span><span aria-current="page">{product.name}</span></nav>

@@ -17,7 +17,7 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
   const [locationQuery, setLocationQuery] = useState("");
   const locationTriggerRef = useRef<HTMLButtonElement>(null);
   const locationDialogRef = useRef<HTMLElement>(null);
-  const { selectedStore, stores, setSelectedStore, loading } = useShop();
+  const { selectedStore, stores, setSelectedStore, storeStatus } = useShop();
   const filteredStores = useMemo(() => {
     const query = locationQuery.trim().toLowerCase();
     return stores.filter((store) => !query || `${store.name} ${store.address || ""}`.toLowerCase().includes(query));
@@ -94,7 +94,7 @@ export default function Header({ browseOnly = false, webCheckoutEnabled = false,
           {filteredStores.map((store) => <button className="store-dialog-option" key={store.id} type="button" onClick={() => chooseStore(store)} disabled={store.is_temporarily_closed}>
             <span className="store-dialog-pin"><MapPin size={18} /></span><span><b>{store.name}</b><small>{store.address || "Birendranagar, Surkhet"}{store.is_temporarily_closed ? " · Temporarily closed" : ""}</small></span>{selectedStore?.id === store.id ? <Check className="store-dialog-check" size={18} /> : <ChevronDown size={16} />}
           </button>)}
-          {!stores.length && <p className="store-dialog-empty">{loading ? 'Loading nearby PASALHO stores…' : 'No store locations are currently available.'}</p>}
+          {!stores.length && <p className="store-dialog-empty">{storeStatus === 'loading' ? 'Loading nearby PASALHO stores…' : storeStatus === 'unavailable' ? 'Store details temporarily unavailable.' : 'No store locations are currently available.'}</p>}
           {stores.length > 0 && filteredStores.length === 0 && <p className="store-dialog-empty">No stores match that search. Try another name.</p>}
         </div>
         <button className="store-dialog-later" type="button" onClick={dismissLocation}>Browse without choosing a store</button>

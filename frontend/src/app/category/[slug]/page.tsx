@@ -21,7 +21,8 @@ export default async function CategoryPage({ params }: Props) {
   const { slug } = await params;
   const category = await getCategoryBySlug(slug);
   if (!category) return <CategoryFallback slug={slug} />;
-  const { products } = await getCatalog();
+  const { products, productsAvailable } = await getCatalog();
+  if (!productsAvailable) return <CategoryFallback slug={slug} />;
   const list = products.filter((product) => product.categoryId === category.id || product.category.toLowerCase() === category.name.toLowerCase());
   const url = absoluteUrl(`/category/${category.slug}`);
   const collectionSchema = {
