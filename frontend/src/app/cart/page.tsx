@@ -72,7 +72,7 @@ export default function CartPage() {
               <Lock size={18} /> Continue to COD checkout <ArrowRight />
             </Link>}
             <Link className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-800 px-5 py-3 font-bold text-emerald-800" href="/whatsapp-order">
-              <MessageCircle /> Order through WhatsApp
+              <MessageCircle /> Prepare WhatsApp request
             </Link>
             <small>{browseOnly && !webCheckoutEnabled ? 'This is only a request. The store confirms stock, final price, delivery fee, and acceptance by phone or WhatsApp.' : 'Checkout requires a fresh server-issued price quote. Stock and delivery are checked before the order is placed. WhatsApp requests remain manual.'}</small>
           </aside>

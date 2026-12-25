@@ -21,7 +21,12 @@ const imageCdnPath = imageCdn
   ? `${imageCdn.pathname.replace(/\/$/, "") || ""}/**`
   : undefined;
 
+const hostedUrl = process.env.VERCEL_URL || process.env.CF_PAGES_URL || process.env.RENDER_EXTERNAL_URL;
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL ||
+      (hostedUrl ? (hostedUrl.startsWith('https://') ? hostedUrl : 'https://' + hostedUrl) : 'http://localhost:3000'),
+  },
   // Vercel uses the regular Next.js output. Container builds opt into standalone
   // explicitly through NEXT_STANDALONE=1.
   output: process.env.NEXT_STANDALONE === "1" ? "standalone" : undefined,

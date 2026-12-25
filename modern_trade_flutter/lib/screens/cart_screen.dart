@@ -5,6 +5,7 @@ import '../main.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
 import 'checkout_screen.dart';
+import 'request_screen.dart';
 import 'login_screen.dart';
 
 class CartScreen extends StatelessWidget {
@@ -51,7 +52,7 @@ class CartScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Expanded(child: Text('Subtotal')),
+                    const Expanded(child: Text('Estimated subtotal')),
                     Text(
                       pricingQuote == null && state.customer != null
                           ? state.pricingBusy
@@ -70,7 +71,7 @@ class CartScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Delivery charges are confirmed at checkout',
+                        'Confirm stock, prices and delivery with PASALHO.',
                         style: TextStyle(color: AppColors.muted, fontSize: 11),
                       ),
                     ),
@@ -80,39 +81,59 @@ class CartScreen extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () async {
-                      if (!state.isSignedIn) {
-                        final signedIn = await Navigator.push<bool>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const LoginScreen(),
-                          ),
-                        );
-                        if (signedIn != true || !context.mounted) return;
-                      }
-                      if (state.currentPricingQuote == null) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              state.pricingError ??
-                                  'Waiting for an authoritative price quote.',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-                      await Navigator.push<void>(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const CheckoutScreen(),
-                        ),
-                      );
-                    },
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.arrow_forward),
-                    label: const Text('Continue to checkout'),
+                    icon: const Icon(Icons.chat_outlined),
+                    label: const Text('Review WhatsApp request'),
+                    onPressed: state.usingFallbackCatalog ||
+                            !state.cart
+                                .every((line) => line.product.isAvailable)
+                        ? null
+                        : () => Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) =>
+                                    RequestScreen(lines: state.cart))),
                   ),
                 ),
+                if (state.usingFallbackCatalog)
+                  const Text(
+                      'Reconnect to the live catalogue before sending a request.'),
+                if (state.appCheckoutEnabled && !state.usingFallbackCatalog)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () async {
+                        if (!state.isSignedIn) {
+                          final signedIn = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const LoginScreen(),
+                            ),
+                          );
+                          if (signedIn != true || !context.mounted) return;
+                        }
+                        if (state.currentPricingQuote == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                state.pricingError ??
+                                    'Waiting for an authoritative price quote.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        await Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CheckoutScreen(),
+                          ),
+                        );
+                      },
+                      iconAlignment: IconAlignment.end,
+                      icon: const Icon(Icons.arrow_forward),
+                      label: const Text('Continue to checkout'),
+                    ),
+                  ),
               ],
             ),
           ),

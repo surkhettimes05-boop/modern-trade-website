@@ -1,4 +1,6 @@
 'use client';
+import { WHATSAPP_ENQUIRY_URL } from '@/lib/whatsappOrder';
+import { MessageCircle as ChatIcon } from 'lucide-react';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image'; import Link from 'next/link';
@@ -580,6 +582,7 @@ export function MobileNav() {
   return <nav className="mobile-nav" aria-label="Mobile bottom navigation">
     <Link href="/" aria-current={pathname === '/' ? 'page' : undefined}><BrandLogo size={24} wordmark={false} /><span>Home</span></Link>
     <Link href="/shop" aria-current={browsing ? 'page' : undefined}><Menu aria-hidden="true" /><span>Browse</span></Link>
+    {pathname !== '/cart' && pathname !== '/whatsapp-order' && <a href={WHATSAPP_ENQUIRY_URL} className="mobile-chat" target="_blank" rel="noopener noreferrer" aria-label="Chat with PASALHO"><ChatIcon aria-hidden="true" /><span>Chat</span></a>}
     <Link href="/stores" aria-current={pathname === '/stores' ? 'page' : undefined}><MapPin aria-hidden="true" /><span>Stores</span></Link>
     <Link href="/cart" aria-current={pathname === '/cart' ? 'page' : undefined} aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}><ShoppingCart aria-hidden="true" /><span>Cart{count ? ` (${count})` : ''}</span></Link>
   </nav>;

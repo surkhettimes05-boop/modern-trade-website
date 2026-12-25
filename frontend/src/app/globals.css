@@ -110,7 +110,9 @@
   .mobile-nav a,.mobile-nav button{min-height:44px;gap:3px;font-size:14px;font-weight:700}
   .mobile-nav a[aria-current="page"]{background:#eef7e7;color:#075d43}
   .mobile-nav span{font-size:11px}
-  .whatsapp-enquiry{right:14px;bottom:calc(78px + env(safe-area-inset-bottom));width:52px;height:52px}
+  .whatsapp-enquiry{display:none}
+  .mobile-nav:has(.mobile-chat){grid-template-columns:repeat(5,minmax(0,1fr))}
+  .mobile-nav .mobile-chat{color:#075d43}
   .cart-line{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:20px 0}
   .cart-line>strong{grid-column:2;grid-row:1;align-self:start}
   .cart-line h2{overflow-wrap:anywhere}

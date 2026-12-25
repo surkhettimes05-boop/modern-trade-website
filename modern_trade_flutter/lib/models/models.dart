@@ -219,7 +219,11 @@ class Product {
       rating: _number(json['rating']),
       reviewCount: int.tryParse(_text(json['review_count'], '0')) ?? 0,
       availability: _text(json['availability_status'], 'OUT_OF_STOCK'),
-      unit: json['unit']?.toString() ?? json['pack_size']?.toString(),
+      unit: [json['pack_size'], json['unit']]
+          .whereType<String>()
+          .where((part) => part.trim().isNotEmpty)
+          .toSet()
+          .join(' '),
     );
   }
 }
