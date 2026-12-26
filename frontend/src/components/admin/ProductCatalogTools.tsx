@@ -659,6 +659,7 @@ export function ProductEditButton({
     const payload: Record<string, unknown> = {
       sku: String(form.get("sku") || "").trim(),
       name_en: String(form.get("name_en") || "").trim(),
+      name_ne: String(form.get("name_ne") || "").trim() || null,
       description_en: String(form.get("description_en") || "").trim() || null,
       category_id: String(form.get("category_id") || "").trim() || null,
       pack_size_en: String(form.get("pack_size_en") || "").trim() || null,
@@ -753,6 +754,15 @@ export function ProductEditButton({
                   name="name_en"
                   required
                   defaultValue={asText(record.name_en, "")}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="block text-sm font-medium text-slate-800">
+                Nepali name
+                <input
+                  name="name_ne"
+                  maxLength={255}
+                  defaultValue={asText(record.name_ne, "")}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
                 />
               </label>

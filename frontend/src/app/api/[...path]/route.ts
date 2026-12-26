@@ -17,6 +17,12 @@ function unavailableResponse() {
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path: pathParts } = await context.params;
   const path = pathParts.map(encodeURIComponent).join("/");
+  if (process.env.NEXT_PUBLIC_PRELAUNCH_LOCK === "true" &&
+      path.replace(/\/+$/, "").toLowerCase() === "admin/checkout-control" &&
+      !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    return NextResponse.json({ error: "Checkout is locked for pre-launch." },
+      { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   let target: URL;
   try {
     target = new URL(`/api/${path}`, requireServerApiUrl());

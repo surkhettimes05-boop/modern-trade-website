@@ -321,7 +321,7 @@ test.describe("admin workspace", () => {
     await expect(page.getByText("CANCELLED", { exact: true }).first()).toBeVisible();
   });
 
-  test("requires the typed checkout action before changing the website switch", async ({ page }) => {
+  test("enforces the checkout lock or requires a typed action outside pre-launch", async ({ page }) => {
     await mockAdmin(page, {
       ...session,
       role: { key: "platform_admin", name: "Platform administrator", level: 9 },
@@ -337,6 +337,12 @@ test.describe("admin workspace", () => {
       return route.fulfill({ json: { enabled: false, readiness } });
     });
     await page.goto("/admin/settings");
+    if (process.env.NEXT_PUBLIC_PRELAUNCH_LOCK === "true") {
+      await expect(page.getByText(/Closed for pre-launch/)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Open website checkout" })).toHaveCount(0);
+      expect(change).toBeUndefined();
+      return;
+    }
     await page.getByRole("button", { name: "Open website checkout" }).click();
     const dialog = page.getByRole("dialog", { name: "Open website checkout" });
     await expect(dialog.getByRole("button", { name: "Open checkout" })).toBeDisabled();
@@ -570,3 +576,105 @@ test.describe("admin workspace", () => {
     });
   });
 });
+
+test("reviews website packs, store prices, suggestions, delivery and WhatsApp item lines", async ({ page }) => {
+  await mockAdmin(page);
+  const item = { id: "dal-5", sku: "DAL-5", name: "Masoor Dal", pack_size: "500 g", unit: "pack", price: 180, availability_status: "AVAILABLE" };
+  await page.route("**/api/public/products?limit=2500", r => r.fulfill({ json: [item, { ...item, id: "dal-1", sku: "DAL-1", pack_size: "1 kg", price: 340 }] }));
+  await page.route("**/api/public/delivery-areas?store_id=" + session.storeAssignment.id, r => r.fulfill({ json: [{ ward_id: 1, ward_number: 5, municipality: "Birendranagar", delivery_fee: 50, minimum_order_value: 100, free_delivery_threshold: 500 }] }));
+  await page.route("**/api/admin/products?**", r => r.fulfill({ json: {items: [{ ...item, stock: 8, price: 190, status: "PUBLISHED" }]}}));
+  await page.goto("/admin/dashboard");
+  const open = page.getByRole("button", {name:"Review website catalogue"});
+  await open.click();
+  const input = page.getByLabel("Find a product or check a suggestion");
+  await input.fill("मसुरो 500 g");
+  await expect(page.getByRole("link", {name:"Review product"})).toHaveAttribute("href", "/admin/catalog/products/dal-5");
+  await expect(page.getByRole("link", {name:/Masoor Dal/})).toHaveAttribute("href", "/product/masoor-dal--dal-5");
+  await input.fill("unlisted grocery");
+  await expect(page.getByText(/No published match/)).toBeVisible();
+  await page.getByText("Check a WhatsApp request", {exact:true}).click();
+  const lines = page.getByLabel("WhatsApp item lines");
+  await lines.fill("2 x Masoor Dal (500 g pack) - Rs. 350 [SKU:DAL-5]");
+  await expect(page.getByText(/Price changed/)).toBeVisible();
+  await expect(page.getByText(/Current subtotal NPR\s+360/)).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(lines).toHaveValue(/DAL-5/);
+  await lines.fill("2 x Unknown - Rs. 350 [SKU:?]");
+  await expect(page.getByText(/ambiguous SKU/)).toBeVisible();
+  await expect(page.getByText(/Current subtotal/)).toHaveCount(0);
+  await page.getByLabel("Store scope").selectOption(session.storeAssignment.id);
+  await open.click();
+  await page.getByText("Delivery estimates by ward").click();
+  await expect(page.getByText(/Free from NPR\s+500/)).toBeVisible();
+  await page.getByLabel("Find a product or check a suggestion").fill("DAL-5");
+  await page.getByRole("button",{name:"Compare stock and price"}).first().click();
+  await expect(page.getByText(/Store stock 8 .* differs from website/)).toBeVisible();
+});
+
+test("limits catalogue review and insights to authorized staff", async ({ page }) => {
+  await mockAdmin(page, { ...session, capabilities: ["dashboard.read"] });
+  await page.goto("/admin/dashboard");
+  await expect(page.getByRole("heading", {name:"Dashboard"})).toBeVisible();
+  await expect(page.getByText("Review website catalogue")).toHaveCount(0);
+  await expect(page.getByText("Buyer feedback")).toHaveCount(0);
+});
+
+test("shows buyer feedback and profit for a global administrator", async ({ page }) => {
+  await mockAdmin(page, { ...session, scope: {...session.scope, type:"GLOBAL"}, capabilities: ["system.manage"] });
+  await page.route("**/api/admin/storefront-insights**", r => r.fulfill({json:{months:[],feedback:[{submitted_at:"2026-01-02",motivation:"Clear packs",hesitation:"Delivery"}],more:false}}));
+  await page.goto("/admin/dashboard");
+  await expect(page.getByText("Profit per visitor", {exact:true})).toBeVisible();
+  await expect(page.getByText(/Clear packs/)).toBeVisible();
+});
+
+test("sends Nepali name and pack fields with a new product draft", async ({ page }) => {
+  await mockAdmin(page);
+  await page.goto("/admin/catalog/products?create=1");
+  await page.getByLabel("SKU").fill("DAL-5");
+  await page.getByLabel("Product name").fill("Masoor Dal");
+  await page.getByLabel("Nepali name").fill("मसुरो");
+  await page.getByLabel("Pack size").fill("500 g");
+  await page.getByLabel("Selling unit").fill("pack");
+  const sent = page.waitForRequest(r => r.method() === "POST" && r.url().endsWith("/api/admin/products"));
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ name_ne:"मसुरो", pack_size_en:"500 g", unit_en:"pack" });
+});
+
+const adminScreens = {
+  "commerce/support": "Support tickets",
+  "content/pages": "Content pages",
+  "content/offers": "Promotions",
+  "catalog/products": "Products",
+  "catalog/categories": "Categories",
+  "commerce/orders": "Orders",
+  "customers": "Customers",
+  "stores": "Stores",
+  "inventory": "Inventory",
+  "inventory/batches": "Inventory batches",
+  "inventory/adjustments": "Inventory adjustments",
+  "procurement/suppliers": "Suppliers",
+  "procurement/purchase-orders": "Purchase orders",
+  "procurement/receiving": "Receiving",
+  "organization/staff": "Staff",
+  "organization/roles": "Roles and permissions",
+  "audit": "Audit log",
+  "dashboard": "Dashboard",
+  "content/campaigns": "Campaigns",
+  "marketing/creators": "Creator Programme",
+  "settings": "Settings"
+};
+
+for (const [path, heading] of Object.entries(adminScreens)) {
+  test("staff screen renders " + path, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.route("**/api/admin/**", r => r.fulfill({json:{items:[], total:0, months:[], feedback:[]}}));
+    await page.route("**/api/creators**", r => r.fulfill({json:{items:[]}}));
+    await page.route("**/api/creator-payouts**", r => r.fulfill({json:{eligible:[], settlements:[]}}));
+    await mockAdmin(page, { ...session, role: { ...session.role, key: "platform_admin" }, scope:{...session.scope, type:"GLOBAL"} });
+    await page.goto("/admin/" + path);
+    await expect(page.getByRole("heading", {level:1, name: heading, exact:true})).toBeVisible();
+    await expect(page.getByText(/The catalogue is taking longer/)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}

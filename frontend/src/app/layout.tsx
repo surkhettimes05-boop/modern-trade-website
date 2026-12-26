@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import "./purchase.css";
-import { CommerceProvider } from "@/components/CommerceClient";
 import JsonLd from "@/components/JsonLd";
 import { getCatalog } from "@/lib/serverCatalog";
 import { absoluteUrl, SITE } from "@/lib/seo";
@@ -94,23 +93,18 @@ export default async function RootLayout({
       <body className={`${inter.variable} min-h-screen flex flex-col`}>
         <JsonLd data={[organization, website]} />
         <WebVitals />
-        <CommerceProvider
+        <RouteChrome
           browseOnly={browseOnly}
           webCheckoutEnabled={webCheckoutEnabled}
+          creatorPortalEnabled={creatorPortalEnabled}
           initialProducts={products}
           initialCategories={categories}
           initialStores={stores}
           initialOffers={offers}
           initialCampaigns={campaigns}
         >
-          <RouteChrome
-            browseOnly={browseOnly}
-            webCheckoutEnabled={webCheckoutEnabled}
-            creatorPortalEnabled={creatorPortalEnabled}
-          >
-            {children}
-          </RouteChrome>
-        </CommerceProvider>
+          {children}
+        </RouteChrome>
       </body>
     </html>
   );

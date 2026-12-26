@@ -5,10 +5,24 @@ import { SuggestionProvider } from "./SuggestionDraft";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SkipLink from "@/components/SkipLink";
-import { MobileNav, useShop } from "@/components/CommerceClient";
+import { CommerceProvider, MobileNav, useShop } from "@/components/CommerceClient";
 import WhatsAppOrderShortcut from "@/components/WhatsAppOrderShortcut";
 
+import { isStaffManagementRoute } from "@/lib/publicLaunch";
+
 export default function RouteChrome({
+  creatorPortalEnabled, children, ...shop
+}: React.ComponentProps<typeof CommerceProvider> & { creatorPortalEnabled?: boolean }) {
+  const pathname = usePathname();
+  if (isStaffManagementRoute(pathname)) return <>{children}</>;
+  return <CommerceProvider {...shop}>
+    <CustomerChrome browseOnly={shop.browseOnly} creatorPortalEnabled={creatorPortalEnabled}>
+      {children}
+    </CustomerChrome>
+  </CommerceProvider>;
+}
+
+function CustomerChrome({
   children,
   browseOnly = false,
   creatorPortalEnabled = false,
@@ -20,10 +34,6 @@ export default function RouteChrome({
 }) {
   const pathname = usePathname();
   const { webCheckoutEnabled } = useShop();
-  const isStaffWorkspace =
-    pathname.startsWith("/admin") || pathname.startsWith("/operations");
-
-  if (isStaffWorkspace) return children;
 
   return (
     <SuggestionProvider>

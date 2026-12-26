@@ -13,6 +13,16 @@ function csrfToken() {
 }
 
 export function CheckoutControlPanel() {
+  if (process.env.NEXT_PUBLIC_PRELAUNCH_LOCK === "true") {
+    return <section className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+      <h2 className="font-semibold">Website checkout</h2>
+      <p>Closed for pre-launch. This website accepts manual WhatsApp requests only. Checkout cannot be opened from this deployment.</p>
+    </section>;
+  }
+  return <CheckoutSwitch />;
+}
+
+function CheckoutSwitch() {
   const { session } = useStaffSession();
   const canChange = session?.scope?.type === "GLOBAL" && (
     session?.role?.key === "platform_admin" || session?.capabilities?.includes("system.manage")

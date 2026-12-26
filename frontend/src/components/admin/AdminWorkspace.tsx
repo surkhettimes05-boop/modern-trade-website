@@ -48,6 +48,7 @@ import {
 import { CategoryEditButton } from "@/components/admin/CategoryCatalogTools";
 import { StoreDetailsEditor } from "@/components/admin/StoreDetailsEditor";
 import { OpeningStockButton } from "@/components/admin/OpeningStockTools";
+import { StorefrontReview } from "./StorefrontReview";
 import { StorefrontInsights } from "@/components/admin/StorefrontInsights";
 import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
 import { StaffMfaSetup } from "@/components/admin/StaffMfaSetup";
@@ -249,6 +250,9 @@ const resources: Record<string, ResourceConfig> = {
     fields: [
       { name: "sku", label: "SKU", required: true },
       { name: "name_en", label: "Product name", required: true },
+      { name: "name_ne", label: "Nepali name" },
+      { name: "pack_size_en", label: "Pack size (e.g. 500 g)" },
+      { name: "unit_en", label: "Selling unit (e.g. pack)" },
       { name: "description_en", label: "Description", type: "textarea" },
       { name: "image_url", label: "Image URL", type: "url" },
       { name: "price", label: "Selling price (NPR)", type: "number" },
@@ -296,7 +300,9 @@ const resources: Record<string, ResourceConfig> = {
                 {asText(row.name_en).slice(0, 1)}
               </span>
             )}
-            <span>{asText(row.name_en)}</span>
+            <span>{asText(row.name_en)}
+              <small className="block text-slate-600">{[row.pack_size_en, row.unit_en].filter(Boolean).join(" ")}</small>
+            </span>
           </div>
         ),
       },
@@ -1169,6 +1175,7 @@ function ResourcePage({ config }: { config: ResourceConfig }) {
 }
 
 function Dashboard() {
+  const { hasCapability } = useStaffSession();
   const { selectedStoreId } = useAdminShell();
   const [period, setPeriod] = useState("7d");
   const [data, setData] = useState<AdminRecord | null>(null);
@@ -1280,6 +1287,7 @@ function Dashboard() {
           </div>
         }
       />
+      {hasCapability("catalog.read") && <StorefrontReview key={selectedStoreId} />}
       {loading ? (
         <LoadingSkeleton rows={8} />
       ) : error ? (

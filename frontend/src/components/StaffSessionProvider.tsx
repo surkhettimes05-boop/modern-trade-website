@@ -117,7 +117,7 @@ export function StaffSessionProvider({
     }),
     [session, loading, refresh],
   );
-  if (loading || !session)
+  if (!session)
     return (
       <div
         className="flex min-h-screen items-center justify-center bg-slate-50"
@@ -137,7 +137,13 @@ export function StaffSessionProvider({
       <UnauthorizedState message="Your staff account does not have administration dashboard access." />
     );
   return (
-    <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={value}>
+      {loading && <p role="status">Checking staff session…</p>}
+      <div hidden={loading} inert={loading} className={loading ? "hidden" : "contents"}
+        key={JSON.stringify([session.user?.id, session.role?.key, session.scope, session.capabilities, session.storeAssignment?.id, session.mfa])}>
+        {children}
+      </div>
+    </SessionContext.Provider>
   );
 }
 
