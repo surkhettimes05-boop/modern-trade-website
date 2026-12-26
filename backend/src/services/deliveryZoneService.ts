@@ -191,6 +191,80 @@ export class DeliveryZoneService {
     // Find matching zone
     const zones = await this.getStoreDeliveryZones(addressData.store_id, true);
 
+    return this.quoteFromZones(zones, addressData);
+  }
+
+  async getServiceAreas(storeId: string) {
+    const result = await query(
+      `WITH active_zones AS (
+         SELECT included_municipalities, included_wards
+           FROM delivery_zones
+          WHERE store_id = $1
+            AND EXISTS (SELECT 1 FROM stores WHERE id = $1 AND status = 'PUBLISHED'
+                        AND is_temporarily_closed IS NOT TRUE)
+            AND is_active = TRUE
+            AND (effective_date IS NULL OR effective_date <= NOW())
+            AND (expiry_date IS NULL OR expiry_date >= NOW())
+       )
+       SELECT m.id,
+              m.name_en,
+              COALESCE(
+                json_agg(
+                  DISTINCT jsonb_build_object(
+                    'id', w.id,
+                    'ward_number', w.ward_number,
+                    'name_en', w.name_en
+                  )
+                ) FILTER (WHERE w.id IS NOT NULL),
+                '[]'::json
+              ) AS wards
+         FROM nepal_municipalities m
+         JOIN nepal_wards w ON w.municipality_id = m.id
+        WHERE EXISTS (
+          SELECT 1
+            FROM active_zones z
+           WHERE (
+             m.id = ANY(COALESCE(z.included_municipalities, ARRAY[]::integer[]))
+             OR w.id = ANY(COALESCE(z.included_wards, ARRAY[]::integer[]))
+           )
+             AND (
+               COALESCE(cardinality(z.included_wards), 0) = 0
+               OR w.id = ANY(z.included_wards)
+             )
+        )
+        GROUP BY m.id, m.name_en
+        ORDER BY m.name_en`,
+      [storeId],
+    );
+    return result.rows;
+  }
+
+  async getDeliveryEstimates(storeId: string) {
+    const areas = await this.getServiceAreas(storeId);
+    if (!areas.length) return [];
+    const zones = await this.getStoreDeliveryZones(storeId);
+    return areas.flatMap((area) =>
+      area.wards.flatMap((ward: { id: number; ward_number: number }) => {
+        const quote = this.quoteFromZones(zones, { municipality_id: area.id, ward_id: ward.id });
+        if (!quote.serviceable) return [];
+        return [{
+          municipality_id: area.id,
+          municipality: area.name_en,
+          ward_id: ward.id,
+          ward_number: ward.ward_number,
+          delivery_fee: quote.delivery_fee,
+          free_delivery_threshold: quote.free_delivery_threshold,
+          minimum_order_value: quote.minimum_order_value,
+          estimated_delivery_hours: quote.estimated_delivery_hours,
+        }];
+      }),
+    );
+  }
+
+  private quoteFromZones(
+    zones: DeliveryZone[],
+    addressData: { municipality_id?: number; ward_id?: number; order_value?: number },
+  ) {
     let matchedZone: DeliveryZone | null = null;
 
     for (const zone of zones) {

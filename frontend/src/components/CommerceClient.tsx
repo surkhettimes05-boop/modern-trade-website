@@ -1,10 +1,14 @@
 'use client';
+import { WHATSAPP_ENQUIRY_URL } from '@/lib/whatsappOrder';
+import { MessageCircle as ChatIcon } from 'lucide-react';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image'; import Link from 'next/link';
 import { ChevronDown, Heart, MapPin, Menu, MessageCircle, Minus, Plus, Search, ShoppingCart, Star, X } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Campaign, formatPrice, isUnavailable, isVariableWeight, mapCategory, publishedProducts, Offer, Product, searchProducts, StorefrontCategory, Store, slugify } from '@/lib/catalog';
+import { DeliveryEstimate } from './DeliveryEstimate';
+import { BasketSuggestions } from './BasketSuggestions';
 import { resilientFetch } from '@/lib/resilientFetch';
 import { SuggestProductLink } from './SuggestionDraft';
 import BrandLogo from '@/components/BrandLogo';
@@ -30,7 +34,7 @@ type DisplayPrice = { sku: string; regularUnitPrice: string; appliedUnitPrice: s
 type PricingQuoteItem = Omit<DisplayPrice, 'savingPerUnit'> & { quantity: string; lineDiscount: string; lineTotal: string };
 type PricingQuote = { quoteId: string; channel: 'WEB'; items: PricingQuoteItem[]; subtotal: string; discountTotal: string; finalTotal: string; campaignPromotion: { id: string; name: string; promotionType: 'PERCENTAGE'; discountValue: string } | null; currency: 'NPR'; issuedAt: string; expiresAt: string; signedQuoteToken: string };
 type RequestState = 'loading' | 'ready' | 'unavailable';
-type ShopContext = { categoryStatus: RequestState; storeStatus: RequestState; browseOnly: boolean; webCheckoutEnabled: boolean; items: CartItem[]; products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[]; selectedStore: Store | null; setSelectedStore: (store: Store) => void; add: (product: Product, openDrawer?: boolean) => void; change: (id: string, delta: number) => void; clear: () => void; drawer: boolean; setDrawer: (value: boolean) => void; loading: boolean; catalogAvailable: boolean; authenticated: boolean | null; cartReady: boolean; cartSyncError: string; retryCartSync: () => void; pricingQuote: PricingQuote | null; pricingQuoteNeedsConfirmation: boolean; requirePricingQuoteConfirmation: () => void; confirmPricingQuote: () => void; pricingBusy: boolean; pricingError: string; refreshPricingQuote: () => Promise<PricingQuote>; };
+type ShopContext = { categoryStatus: RequestState; storeStatus: RequestState; browseOnly: boolean; webCheckoutEnabled: boolean; items: CartItem[]; products: Product[]; categories: StorefrontCategory[]; stores: Store[]; offers: Offer[]; campaigns: Campaign[]; selectedStore: Store | null; setSelectedStore: (store: Store) => void; deliveryWard: string; selectWard: (id: string) => void; add: (product: Product, openDrawer?: boolean, quantity?: number) => void; change: (id: string, delta: number) => void; clear: () => void; drawer: boolean; setDrawer: (value: boolean) => void; loading: boolean; catalogAvailable: boolean; authenticated: boolean | null; cartReady: boolean; cartSyncError: string; retryCartSync: () => void; pricingQuote: PricingQuote | null; pricingQuoteNeedsConfirmation: boolean; requirePricingQuoteConfirmation: () => void; confirmPricingQuote: () => void; pricingBusy: boolean; pricingError: string; refreshPricingQuote: () => Promise<PricingQuote>; };
 const Ctx = createContext<ShopContext | null>(null);
 
 export function CommerceProvider({ children, browseOnly = false, webCheckoutEnabled: initialWebCheckoutEnabled = false, initialProducts = [], initialCategories = [], initialStores = [], initialOffers = [], initialCampaigns = [] }: { children: React.ReactNode; browseOnly?: boolean; webCheckoutEnabled?: boolean; initialProducts?: Product[]; initialCategories?: StorefrontCategory[]; initialStores?: Store[]; initialOffers?: Offer[]; initialCampaigns?: Campaign[] }) {
@@ -98,6 +102,14 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
       });
     return () => controller.abort();
   }, [browseOnly, webCheckoutEnabled, initialStores.length]);
+  const [ward, setWard] = useState({ storeId: '', id: '' });
+  const deliveryWard = ward.storeId === selectedStore?.id ? ward.id : '';
+  const selectWard = (id: string) => {
+    if (!selectedStore) return;
+    const next = { storeId: selectedStore.id, id };
+    setWard(next);
+    try { sessionStorage.setItem('pasalho-delivery-ward', JSON.stringify(next)); } catch { /* Optional storage */ }
+  };
   const [pricingQuote, setPricingQuote] = useState<PricingQuote | null>(null);
   const [pricingQuoteNeedsConfirmation, setPricingQuoteNeedsConfirmation] = useState(false);
   const [pricingBusy, setPricingBusy] = useState(false);
@@ -213,7 +225,9 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
     }, Math.max(0, delay));
     return () => window.clearTimeout(timer);
   }, [pricingQuote, refreshPricingQuote]);
-  useEffect(() => { const timer = window.setTimeout(() => { try { const saved = localStorage.getItem('pasalho-cart-v1'); if (saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) { setItems(parsed); if (parsed.length && !localStorage.getItem('pasalho-cart-owner') && !localStorage.getItem('pasalho-cart-source')) localStorage.setItem('pasalho-cart-source', crypto.randomUUID()); } } const storeId = localStorage.getItem('pasalho-store'); if (storeId) setSelectedStoreState({ id: storeId, name: 'Selected store' }); } catch { /* ignore malformed browser state */ } finally { setHydrated(true); } }, 0); return () => window.clearTimeout(timer); }, []);
+  useEffect(() => { const timer = window.setTimeout(() => { try { const saved = localStorage.getItem('pasalho-cart-v1'); if (saved) { const parsed = JSON.parse(saved); if (Array.isArray(parsed)) { setItems(parsed); if (parsed.length && !localStorage.getItem('pasalho-cart-owner') && !localStorage.getItem('pasalho-cart-source')) localStorage.setItem('pasalho-cart-source', crypto.randomUUID()); } } const storeId = localStorage.getItem('pasalho-store'); if (storeId) setSelectedStoreState(current => current?.id === storeId ? current : { id: storeId, name: 'Selected store' });
+    const area = JSON.parse(sessionStorage.getItem('pasalho-delivery-ward') || 'null');
+    if (area?.storeId && typeof area.id === 'string') setWard(area); } catch { /* ignore malformed browser state */ } finally { setHydrated(true); } }, 0); return () => window.clearTimeout(timer); }, []);
   useEffect(() => { if (hydrated) localStorage.setItem('pasalho-cart-v1', JSON.stringify(items)); }, [hydrated, items]);
   useEffect(() => { if (!hydrated || !products.length) return; const timer = window.setTimeout(() => { const productsById = new Map(products.map((product) => [product.id, product])); setItems((current) => current.map((item) => { const product = productsById.get(item.product.id); return product ? { ...item, product } : item; })); }, 0); return () => window.clearTimeout(timer); }, [hydrated, products]);
   useEffect(() => {
@@ -353,14 +367,14 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
   }, [initialCategories.length, initialProducts.length, initialStores.length, initialCampaigns.length]);
   const selected = (store: Store) => { setSelectedStoreState(store); localStorage.setItem('pasalho-store', store.id); };
   const noteCartMutation = () => { cartMutationVersion.current += 1; if (localStorage.getItem('pasalho-cart-owner')) localStorage.setItem('pasalho-cart-dirty', '1'); };
-  const add = (product: Product, openDrawer = true) => {
+  const add = (product: Product, openDrawer = true, quantity = 1) => {
     if (!cartSync && !localStorage.getItem('pasalho-cart-owner') && !localStorage.getItem('pasalho-cart-source')) {
       localStorage.setItem('pasalho-cart-source', crypto.randomUUID());
     }
     noteCartMutation();
     setItems((current) => current.some(item => item.product.id === product.id)
-      ? current.map(item => item.product.id === product.id ? { ...item, qty: Math.min(999, item.qty + 1) } : item)
-      : [...current, { product, qty: 1 }]);
+      ? current.map(item => item.product.id === product.id ? { ...item, qty: Math.min(999, item.qty + quantity) } : item)
+      : [...current, { product, qty: Math.min(quantity, 999) }]);
     if (openDrawer) setDrawer(true);
   };
   const change = (id: string, delta: number) => { noteCartMutation(); setItems((current) => current.map((item) => item.product.id === id ? { ...item, qty: Math.min(999, item.qty + delta) } : item).filter((item) => item.qty > 0)); };
@@ -368,7 +382,7 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
   const requirePricingQuoteConfirmation = () => setPricingQuoteNeedsConfirmation(true);
   const confirmPricingQuote = () => setPricingQuoteNeedsConfirmation(false);
   const cartReady = Boolean(authenticated && customerId && selectedStore && cartSync?.key === `${customerId}:${selectedStore.id}` && cartSync.snapshot === cartSnapshot(items) && !cartSyncError);
-  return <Ctx.Provider value={{ categoryStatus, storeStatus, browseOnly, webCheckoutEnabled, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, cartReady, cartSyncError, retryCartSync: () => setCartRetryEpoch((value) => value + 1), pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote }}>{children}<BasketShortcut /><CartDrawer /></Ctx.Provider>;
+  return <Ctx.Provider value={{ categoryStatus, storeStatus, browseOnly, webCheckoutEnabled, deliveryWard, selectWard, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, cartReady, cartSyncError, retryCartSync: () => setCartRetryEpoch((value) => value + 1), pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote }}>{children}<BasketShortcut /><CartDrawer /></Ctx.Provider>;
 }
 export const useShop = () => { const value = useContext(Ctx); if (!value) throw new Error('shop provider missing'); return value; };
 
@@ -570,7 +584,11 @@ function CartDrawer() {
   }, [drawer, setDrawer]);
 
   if (!drawer) return null;
-    return <><button className="drawer-backdrop" onClick={() => setDrawer(false)} aria-label="Close cart" /><aside className="cart-drawer open" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" ref={dialogRef}><header><div><p className="eyebrow">Your basket</p><h2 id="cart-drawer-title">Cart ({items.length})</h2></div><button onClick={() => setDrawer(false)} aria-label="Close" ref={closeRef}><X /></button></header>{cartSyncError && <div className="px-4 py-2 text-sm text-red-700"><p role="alert">{cartSyncError}</p><button type="button" className="underline" onClick={retryCartSync}>Retry cart sync</button></div>}{items.length ? <><div className="drawer-items">{items.map((item) => { const line = item.product.sku ? quoteLines.get(item.product.sku) : undefined; return <div className="drawer-item" key={item.product.id}><Image src={item.product.image} width={80} height={80} alt="" /><div><b>{item.product.name}</b>{item.product.unit && <small className="block">{item.product.unit}</small>}<strong>{line ? formatPrice(Number(line.lineTotal)) : authenticated === false ? formatPrice(item.product.price * item.qty) : pricingBusy ? 'Updating price…' : 'Price unavailable'}</strong>{line && <small className="block text-slate-500">Regular {formatPrice(Number(line.regularUnitPrice))} · Applied {formatPrice(Number(line.appliedUnitPrice))}</small>}<Quantity id={item.product.id} qty={item.qty} /></div></div>; })}</div><div className="drawer-summary"><p><span>{browseOnly && !webCheckoutEnabled ? 'Estimated subtotal' : 'Payable'}</span><strong>{pricingBusy ? 'Updating price…' : pricingQuote || authenticated === false ? formatPrice(subtotal) : 'Price unavailable'}</strong></p>{pricingQuote && Number(pricingQuote.discountTotal) > 0 && <p className="text-sm text-emerald-800">Savings{pricingQuote.campaignPromotion ? ` · ${pricingQuote.campaignPromotion.name}` : ''} {formatPrice(Number(pricingQuote.discountTotal))}</p>}{pricingError && <p role="alert" className="text-sm text-red-700">{pricingError}</p>}<Link href="/cart" onClick={() => setDrawer(false)} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#168b52] px-5 py-3 font-bold text-white"><ShoppingCart size={19} /> {browseOnly && !webCheckoutEnabled ? 'Review request' : 'Review cart & checkout'}</Link><Link href="/whatsapp-order" onClick={() => setDrawer(false)} className="mt-3 flex items-center justify-center gap-2 text-center text-sm font-bold text-emerald-800"><MessageCircle size={17} /> {browseOnly && !webCheckoutEnabled ? 'Prepare WhatsApp request' : 'Order through WhatsApp'}</Link>{browseOnly && !webCheckoutEnabled && <small className="mt-2 block text-slate-600">The store confirms stock, price, and delivery before accepting.</small>}</div></> : <div className="empty-cart"><ShoppingCart size={48} /><h3>Your cart is ready for good things</h3><button className="primary-btn" onClick={() => setDrawer(false)}>Start shopping</button></div>}</aside></>;
+    return <><button className="drawer-backdrop" onClick={() => setDrawer(false)} aria-label="Close cart" /><aside className="cart-drawer open" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" ref={dialogRef}><header><div><p className="eyebrow">Your basket</p><h2 id="cart-drawer-title">Cart ({items.length})</h2></div><button onClick={() => setDrawer(false)} aria-label="Close" ref={closeRef}><X /></button></header>{cartSyncError && <div className="px-4 py-2 text-sm text-red-700"><p role="alert">{cartSyncError}</p><button type="button" className="underline" onClick={retryCartSync}>Retry cart sync</button></div>}{items.length ? <><div className="drawer-items">
+    <DeliveryEstimate cart subtotal={pricingQuote || authenticated === false ? subtotal : null} />
+    {items.map((item) => { const line = item.product.sku ? quoteLines.get(item.product.sku) : undefined; return <div className="drawer-item" key={item.product.id}><Image src={item.product.image} width={80} height={80} alt="" /><div><b>{item.product.name}</b><small className="block">{item.product.unit}</small><strong>{line ? formatPrice(Number(line.lineTotal)) : authenticated === false ? formatPrice(item.product.price * item.qty) : pricingBusy ? 'Updating price…' : 'Price unavailable'}</strong>{line && <small className="block text-slate-500">Regular {formatPrice(Number(line.regularUnitPrice))} · Applied {formatPrice(Number(line.appliedUnitPrice))}</small>}<Quantity id={item.product.id} qty={item.qty} /></div></div>; })}
+    <BasketSuggestions />
+    </div><div className="drawer-summary"><p><span>{browseOnly && !webCheckoutEnabled ? 'Estimated subtotal' : 'Subtotal'}</span><strong>{pricingBusy ? 'Updating price…' : pricingQuote || authenticated === false ? formatPrice(subtotal) : 'Price unavailable'}</strong></p>{pricingQuote && Number(pricingQuote.discountTotal) > 0 && <p className="text-sm text-emerald-800">Savings{pricingQuote.campaignPromotion ? ` · ${pricingQuote.campaignPromotion.name}` : ''} {formatPrice(Number(pricingQuote.discountTotal))}</p>}{pricingError && <p role="alert" className="text-sm text-red-700">{pricingError}</p>}<Link href="/cart" onClick={() => setDrawer(false)} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#168b52] px-5 py-3 font-bold text-white"><ShoppingCart size={19} /> {browseOnly && !webCheckoutEnabled ? 'Review request' : 'Review cart & checkout'}</Link><Link href="/whatsapp-order" onClick={() => setDrawer(false)} className="mt-3 flex items-center justify-center gap-2 text-center text-sm font-bold text-emerald-800"><MessageCircle size={17} /> {browseOnly && !webCheckoutEnabled ? 'Prepare WhatsApp request' : 'Order through WhatsApp'}</Link>{browseOnly && !webCheckoutEnabled && <small className="mt-2 block text-slate-600">The store confirms stock, price, and delivery before accepting.</small>}</div></> : <div className="empty-cart"><ShoppingCart size={48} /><h3>Your cart is ready for good things</h3><button className="primary-btn" onClick={() => setDrawer(false)}>Start shopping</button></div>}</aside></>;
 }
 export function MobileNav() {
   const { items } = useShop();
@@ -580,6 +598,7 @@ export function MobileNav() {
   return <nav className="mobile-nav" aria-label="Mobile bottom navigation">
     <Link href="/" aria-current={pathname === '/' ? 'page' : undefined}><BrandLogo size={24} wordmark={false} /><span>Home</span></Link>
     <Link href="/shop" aria-current={browsing ? 'page' : undefined}><Menu aria-hidden="true" /><span>Browse</span></Link>
+    {pathname !== '/cart' && pathname !== '/whatsapp-order' && <a href={WHATSAPP_ENQUIRY_URL} className="mobile-chat" target="_blank" rel="noopener noreferrer" aria-label="Chat with PASALHO"><ChatIcon aria-hidden="true" /><span>Chat</span></a>}
     <Link href="/stores" aria-current={pathname === '/stores' ? 'page' : undefined}><MapPin aria-hidden="true" /><span>Stores</span></Link>
     <Link href="/cart" aria-current={pathname === '/cart' ? 'page' : undefined} aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}><ShoppingCart aria-hidden="true" /><span>Cart{count ? ` (${count})` : ''}</span></Link>
   </nav>;

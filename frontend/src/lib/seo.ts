@@ -8,7 +8,7 @@ export const SITE = {
   language: 'en-NP',
   country: 'NP',
   currency: 'NPR',
-  url: (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.khaacho.com').replace(/\/$/, ''),
+  url: (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, ''),
 } as const;
 
 export function absoluteUrl(path = '/') {

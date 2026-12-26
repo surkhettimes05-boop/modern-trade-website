@@ -6,6 +6,8 @@
     "node": "22.x"
   },
   "scripts": {
+    "cf:build": "node scripts/cloudflare-prelaunch.mjs build",
+    "cf:deploy": "node scripts/cloudflare-prelaunch.mjs deploy",
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "node scripts/start-standalone.mjs",

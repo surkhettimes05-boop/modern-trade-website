@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { ArrowRight, Lock, MessageCircle, ShoppingCart } from 'lucide-react';
+import { BasketSuggestions } from '@/components/BasketSuggestions';
+import { DeliveryEstimate } from '@/components/DeliveryEstimate';
 import { Quantity, useShop } from '@/components/CommerceClient';
 import { formatPrice } from '@/lib/catalog';
 
@@ -22,7 +24,7 @@ export default function CartPage() {
       {items.length ? (
         <div className="cart-layout">
           <div>
-            <div className="delivery-note">{browseOnly && !webCheckoutEnabled ? 'This is a request only. The store will confirm stock, final price, delivery availability, and any delivery fee.' : 'Delivery availability and fee are calculated from your Pasalho store and service area at checkout.'}</div>
+            <DeliveryEstimate cart subtotal={subtotal} />
             {items.map((item) => {
               const line = item.product.sku ? quotedLines.get(item.product.sku) : undefined;
               return (
@@ -47,6 +49,7 @@ export default function CartPage() {
                 </article>
               );
             })}
+            <BasketSuggestions />
           </div>
           <aside className="order-summary">
             <h2>Order summary</h2>
@@ -65,16 +68,16 @@ export default function CartPage() {
             {pricingError && <p role="alert" className="text-red-700">{pricingError}</p>}
             {(!browseOnly || webCheckoutEnabled) && <p><span>Delivery</span><b>Confirmed at checkout</b></p>}
             <div className="total">
-              <span>{browseOnly && !webCheckoutEnabled ? 'Estimated subtotal' : 'Payable'}</span>
+              <span>{browseOnly && !webCheckoutEnabled ? 'Estimated subtotal' : 'Items total'}</span>
               <strong>{subtotal === null ? 'Price unavailable' : formatPrice(subtotal)}</strong>
             </div>
             {browseOnly && !webCheckoutEnabled ? <p className="mt-4 rounded-lg bg-slate-100 px-5 py-3 text-center text-sm font-semibold text-slate-700">Online COD checkout is not open yet.</p> : <Link className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#168b52] px-5 py-3 font-bold text-white" href="/checkout">
               <Lock size={18} /> Continue to COD checkout <ArrowRight />
             </Link>}
             <Link className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-800 px-5 py-3 font-bold text-emerald-800" href="/whatsapp-order">
-              <MessageCircle /> Order through WhatsApp
+              <MessageCircle /> Prepare WhatsApp request
             </Link>
-            <small>{browseOnly && !webCheckoutEnabled ? 'This is only a request. The store confirms stock, final price, delivery fee, and acceptance by phone or WhatsApp.' : 'Checkout requires a fresh server-issued price quote. Stock and delivery are checked before the order is placed. WhatsApp requests remain manual.'}</small>
+            <small>{browseOnly && !webCheckoutEnabled ? 'This is only a request. The store confirms stock, final price, delivery fee, and acceptance by phone or WhatsApp.' : 'Review the final price, stock and delivery fee before placing your order.'}</small>
           </aside>
         </div>
       ) : (

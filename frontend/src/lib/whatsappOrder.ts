@@ -1,7 +1,7 @@
 import type { Product } from "@/lib/catalog";
 
 export const WHATSAPP_ORDER_NUMBER = "9779713256553";
-export const WHATSAPP_ORDER_DISPLAY_NUMBER = "+977 971-3256553";
+export const WHATSAPP_ORDER_DISPLAY_NUMBER = "+977 9713256553";
 export const WHATSAPP_ENQUIRY_URL = `https://wa.me/${WHATSAPP_ORDER_NUMBER}`;
 
 export type WhatsAppOrderItem = {
@@ -22,6 +22,7 @@ export type WhatsAppOrderDetails = {
 
 export type RememberedWhatsAppDetails = {
   version: 1;
+  expiresAt: number;
   customerName: string;
   phone: string;
   address: string;
@@ -54,24 +55,48 @@ export function createWhatsAppReference(now = new Date()) {
   return `WA-${date}-${suffix}`;
 }
 
+const draftKey = 'pasalho-request-v1';
+let currentDraft: { hash: string; reference: string; until: number } | undefined;
+
+// Persist only a fingerprint and a reference. Delivery information stays out of this cache.
+export async function requestReference(message: string) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(message));
+  const hash = Array.from(new Uint8Array(bytes)).join('.');
+  let previous = currentDraft;
+  try { previous = JSON.parse(sessionStorage.getItem(draftKey) || 'null') ?? currentDraft; } catch { /* private browsing */ }
+  if (previous?.hash === hash && previous.until > Date.now() &&
+      /^WA-\d{6}-[A-F0-9]{16}$/.test(previous.reference)) return previous.reference;
+  currentDraft = { hash, reference: createWhatsAppReference(), until: Date.now() + 86400000 };
+  try { sessionStorage.setItem(draftKey, JSON.stringify(currentDraft)); } catch { /* memory fallback */ }
+  return currentDraft.reference;
+}
+
+export function forgetRememberedDetails() {
+  try { localStorage.removeItem(REMEMBERED_DETAILS_KEY); } catch { /* storage disabled */ }
+}
+
+function singleLine(value: string) { return value.replace(/\s+/g, " ").trim(); }
+
 function money(value: number) {
-  return `Rs. ${Math.round(value).toLocaleString("en-NP")}`;
+  return `Rs. ${value.toLocaleString("en-NP", { maximumFractionDigits: 2 })}`;
 }
 
 export function buildWhatsAppMessage(details: WhatsAppOrderDetails) {
   const itemLines = details.items.map((item) => {
     const unit = item.product.unit ? ` (${item.product.unit})` : "";
-    return `${item.qty} x ${item.product.name}${unit} - ${money(item.product.price * item.qty)}`;
+    const sku = item.product.sku?.trim();
+    const code = sku && /^[A-Za-z0-9_.-]{1,80}$/.test(sku) ? sku : "?";
+    return `${item.qty} x ${singleLine(item.product.name + unit)} - ${money(item.product.price * item.qty)} [SKU:${code}]`;
   });
   const optionalLines = [
-    details.mapUrl ? `Map: ${details.mapUrl}` : "",
-    details.notes ? `Notes: ${details.notes}` : "",
+    details.mapUrl ? `Map: ${singleLine(details.mapUrl)}` : "",
+    details.notes ? `Notes: ${singleLine(details.notes)}` : "",
   ].filter(Boolean);
 
   return [
     `New order request #${details.reference}`,
     "",
-    `Name: ${details.customerName}`,
+    `Name: ${singleLine(details.customerName)}`,
     `Phone: ${normalizeNepaliPhone(details.phone)}`,
     "",
     "Items:",
@@ -81,7 +106,7 @@ export function buildWhatsAppMessage(details: WhatsAppOrderDetails) {
     "Delivery charge: To be confirmed",
     "Final total: To be confirmed",
     "",
-    `Address: ${details.address}`,
+    `Address: ${singleLine(details.address)}`,
     ...optionalLines,
     "",
     "Please confirm stock, final price, delivery charge, payment method, and delivery time.",
@@ -97,7 +122,10 @@ export function loadRememberedDetails(): RememberedWhatsAppDetails | null {
     const raw = localStorage.getItem(REMEMBERED_DETAILS_KEY);
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<RememberedWhatsAppDetails>;
-    if (value.version !== 1) return null;
+    if (value.version !== 1 || typeof value.expiresAt !== "number" || value.expiresAt <= Date.now()) {
+      forgetRememberedDetails();
+      return null;
+    }
     if (
       ![value.customerName, value.phone, value.address, value.mapUrl].every(
         (field) => typeof field === "string",
@@ -111,12 +139,12 @@ export function loadRememberedDetails(): RememberedWhatsAppDetails | null {
 }
 
 export function saveRememberedDetails(
-  details: Omit<RememberedWhatsAppDetails, "version">,
+  details: Omit<RememberedWhatsAppDetails, "version" | "expiresAt">,
 ) {
   try {
     localStorage.setItem(
       REMEMBERED_DETAILS_KEY,
-      JSON.stringify({ version: 1, ...details }),
+      JSON.stringify({ version: 1, expiresAt: Date.now() + 30 * 86400000, ...details }),
     );
   } catch {
     // Ordering still works when browser storage is disabled or full.

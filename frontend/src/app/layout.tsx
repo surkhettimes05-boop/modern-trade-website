@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import "./purchase.css";
 import { CommerceProvider } from "@/components/CommerceClient";
 import JsonLd from "@/components/JsonLd";
 import { getCatalog } from "@/lib/serverCatalog";

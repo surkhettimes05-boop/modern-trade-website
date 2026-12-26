@@ -25,7 +25,9 @@ import {
 import {
   buildWhatsAppMessage,
   buildWhatsAppUrl,
-  createWhatsAppReference,
+  requestReference,
+  forgetRememberedDetails,
+  WHATSAPP_ENQUIRY_URL,
   isValidNepaliMobile,
   loadRememberedDetails,
   saveRememberedDetails,
@@ -62,6 +64,7 @@ export default function WhatsAppOrderPage() {
   const [rememberOnDevice, setRememberOnDevice] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
   const [opened, setOpened] = useState(false);
   const [error, setError] = useState("");
   const [prepared, setPrepared] = useState<PreparedOrder | null>(null);
@@ -70,6 +73,7 @@ export default function WhatsAppOrderPage() {
     const rememberedTimer = window.setTimeout(() => {
       const remembered = loadRememberedDetails();
       if (remembered) {
+        setRememberOnDevice(true);
         setName(remembered.customerName);
         setPhone(remembered.phone);
         setAddress(remembered.address);
@@ -162,6 +166,7 @@ export default function WhatsAppOrderPage() {
     event.preventDefault();
     setError("");
     setOpened(false);
+    setCopyStatus("");
     if (!items.length) {
       setError(
         "Your cart is empty. Add products before preparing an order request.",
@@ -171,6 +176,10 @@ export default function WhatsAppOrderPage() {
     const unavailableItem = items.find((item) => isUnavailable(item.product));
     if (unavailableItem) {
       setError(`${unavailableItem.product.name} is currently unavailable. Remove it from your cart before preparing a request.`);
+      return;
+    }
+    if (!name.trim() || address.trim().length < 3) {
+      setError("Enter your name and complete delivery address.");
       return;
     }
     if (!isValidNepaliMobile(phone)) {
@@ -207,7 +216,7 @@ export default function WhatsAppOrderPage() {
       }
 
       const details: WhatsAppOrderDetails = {
-        reference: createWhatsAppReference(),
+        reference: "",
         customerName: name.trim(),
         phone: phone.trim(),
         address: address.trim(),
@@ -216,12 +225,9 @@ export default function WhatsAppOrderPage() {
         items,
         subtotal,
       };
+      details.reference = await requestReference(buildWhatsAppMessage(details));
       const message = buildWhatsAppMessage(details);
       const url = buildWhatsAppUrl(message);
-      if (url.length > 7_500)
-        throw new Error(
-          "This cart is too large for one WhatsApp message. Remove a few items or call the store.",
-        );
       setPrepared({ details, message, url });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (caught) {
@@ -280,7 +286,7 @@ export default function WhatsAppOrderPage() {
                 <div className="flex gap-3">
                   <CheckCircle2 className="shrink-0" />
                   <div>
-                    <h2 className="font-bold">WhatsApp was opened</h2>
+                    <h2 className="font-bold">Finish sending in WhatsApp</h2>
                     <p className="mt-1 text-sm">
                       Return to WhatsApp and press Send. Your order is still
                       unconfirmed until our team replies.
@@ -307,8 +313,16 @@ export default function WhatsAppOrderPage() {
                 </p>
               </div>
             </div>
+            <button type="button" className="mt-4 w-full rounded-lg border p-3 font-bold" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(prepared.message);
+                setCopyStatus("Copied. Paste the request into WhatsApp.");
+              } catch { setCopyStatus("Select the message and copy it manually."); }
+            }}>Copy request</button>
+            {prepared.url.length > 7500 && <p className="mt-3">This request is too long for a link. Copy it first, then paste it into the chat.</p>}
+            <p role="status">{copyStatus}</p>
             <a
-              href={prepared.url}
+              href={prepared.url.length > 7500 ? WHATSAPP_ENQUIRY_URL : prepared.url}
               target="_blank"
               rel="noreferrer"
               onClick={() => setOpened(true)}
@@ -400,6 +414,7 @@ export default function WhatsAppOrderPage() {
                 <CheckCircle2 size={15} /> Signed in · {customer.phone_masked}
               </p>
             ) : (
+              browseOnly && !webCheckoutEnabled ? <p className="mb-5 text-sm">Ordering as a guest.</p> :
               <p className="mb-5 text-sm text-slate-600">
                 Ordering as a guest.{" "}
                 <Link
@@ -541,7 +556,7 @@ export default function WhatsAppOrderPage() {
                   type="checkbox"
                   checked={rememberOnDevice}
                   onChange={(event) =>
-                    setRememberOnDevice(event.target.checked)
+                    { setRememberOnDevice(event.target.checked); if (!event.target.checked) forgetRememberedDetails(); }
                   }
                   className="mt-1 h-4 w-4 accent-emerald-700"
                 />
@@ -551,12 +566,16 @@ export default function WhatsAppOrderPage() {
                   </strong>
                   <span className="text-slate-600">
                     Stores your name, phone, address, and map link in this
-                    browser for your next visit.
+                    browser for up to 30 days. Avoid shared devices.
                   </span>
                 </span>
               </label>
             ) : null}
+            {!customer && rememberOnDevice && <button type="button" className="mt-3 underline" onClick={() => {
+              forgetRememberedDetails(); setRememberOnDevice(false); setName(""); setAddress(""); setMapUrl(""); setPhone(""); setNotes(""); setCoordinates(null);
+            }}>Forget saved details</button>}
           </fieldset>
+          <p className="text-sm">Opening WhatsApp shares the prepared message, including your address, with WhatsApp. Send it only after checking the details. <Link href="/privacy" className="underline">Privacy</Link> · <Link href="/terms" className="underline">Ordering conditions</Link></p>
           <button
             disabled={preparing}
             className="flex items-center justify-center gap-2 rounded-lg bg-[#168b52] px-6 py-4 text-lg font-bold text-white hover:bg-[#117344] disabled:opacity-60"

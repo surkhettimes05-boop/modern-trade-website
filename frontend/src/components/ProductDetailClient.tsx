@@ -3,9 +3,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Heart, Minus, Plus, ShoppingBag, Truck } from 'lucide-react';
 import { ProductChoices } from './ProductChoices';
 import { choicesForSlug, formatPrice, isUnavailable, productForSlug, Product } from '@/lib/catalog';
+import { Banknote, Check, Minus, Plus, RotateCcw, Truck } from 'lucide-react';
+import { WHATSAPP_ENQUIRY_URL } from '@/lib/whatsappOrder';
+import { DeliveryEstimate } from './DeliveryEstimate';
 import { useShop } from './CommerceClient';
 
 export function ProductGallery({ product }: { product: Product }) {
@@ -36,33 +38,69 @@ export function ProductGallery({ product }: { product: Product }) {
   </div>;
 }
 
+function benefits(product: Product, manual: boolean) {
+  const department = product.category.toLowerCase();
+  const uses = [
+    [/rice|dal|pulses|flour|grains|spices|cooking oil/, 'Keep everyday staples on hand for family meals'],
+    [/tea|coffee|biscuits|breakfast/, 'Stock up for breakfast and tea breaks'],
+    [/cleaning|laundry|dishwashing|tissue/, 'Keep a spare ready for your next clean'],
+    [/noodles|snacks|chocolate|juice|drinks/, 'Pack extras for breaks or sharing'],
+    [/care|hygiene/, 'Keep a spare for your daily routine'],
+  ] as const;
+  return [
+    uses.find(([pattern]) => pattern.test(department))?.[1] || 'Restock without a separate shopping trip',
+    product.unit ? 'Buy only what you need · ' + product.unit : 'Choose a single item or stock up',
+    manual ? 'Review prices before you send' : 'Pay when your order arrives',
+    manual ? 'Arrange pickup or delivery by WhatsApp' : 'Choose delivery or store pickup',
+  ];
+}
+
 export function BuyBox({ product }: { product: Product }) {
   const { add, browseOnly, webCheckoutEnabled } = useShop();
   const [quantity, setQuantity] = useState(1);
-  const save = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
+  const manual = browseOnly && !webCheckoutEnabled;
+  const saving = manual ? 0 : Math.max(0, (product.originalPrice || product.price) - product.price);
   const unavailable = isUnavailable(product);
+  const total = Math.round(product.price * quantity * 100) / 100;
+
   return <div className="buy-box">
     {product.brand !== 'Brand not specified' && <span className="brand">{product.brand}</span>}<h1>{product.name}</h1>
     {product.imageIllustrative && <p className="text-sm text-slate-600">Illustrative ingredient photo. Actual brand and packaging may differ.</p>}
-    {!browseOnly && <div className="pdp-rating">★ {product.rating || '—'} <a href="#reviews">{product.reviews} reviews</a></div>}
-    <div className="pdp-price"><strong>{formatPrice(product.price)}</strong>{!browseOnly && product.originalPrice && <><del>{formatPrice(product.originalPrice)}</del><span>Save {save}%</span></>}</div>
-    <small>{browseOnly ? `Indicative price · ${product.unit || 'Pack information pending'}` : `Inclusive of all taxes · ${product.unit}`}</small>
-    <div className="availability"><b>{browseOnly ? 'Stock confirmation pending' : `● ${product.availability}`}</b><span>{browseOnly ? 'Displayed store stock has not been independently reconfirmed' : 'Based on your selected store'}</span></div>
-    {browseOnly && !webCheckoutEnabled ? <>
-      <div className="buy-actions">
-        <div className="quantity standalone">
-          <button aria-label="Decrease quantity" onClick={() => setQuantity(Math.max(1, quantity - 1))}><Minus /></button>
-          <span>{quantity}</span>
-          <button aria-label="Increase quantity" onClick={() => setQuantity(quantity + 1)}><Plus /></button>
-        </div>
-        <button className="primary-btn" disabled={unavailable} onClick={() => Array.from({ length: quantity }).forEach(() => add(product))}>{unavailable ? 'Currently unavailable' : 'Add to WhatsApp request'}</button>
+    {!browseOnly && product.reviews > 0 && <div className="pdp-rating">★ {product.rating} · {product.reviews} reviews</div>}
+    <div className="pdp-price">
+      <strong>{formatPrice(product.price)}</strong>
+      {saving > 0 && <del>{formatPrice(product.price + saving)}</del>}
+    </div>
+    <small>{browseOnly ? 'Indicative price' : 'Taxes included'} · {product.unit || 'Per item'} · {browseOnly ? 'Stock to be confirmed' : product.availability}</small>
+    <ul className="buy-benefits">
+      {benefits(product, manual).map(text => <li key={text}><Check size={15} aria-hidden />{text}</li>)}
+    </ul>
+    <fieldset className="pack-picker">
+      <legend>Choose a pack</legend>
+      <div>{[1, 2, 3].map(n => <button type="button" aria-pressed={quantity === n} key={n} onClick={() => setQuantity(n)}>
+        <b>{n === 1 ? 'Single' : 'Pack of ' + n}</b>
+        <span>{formatPrice(product.price * n)}</span>
+        <small>{saving > 0 ? 'Save ' + formatPrice(saving * n) : manual ? 'Estimate' : 'Standard price'}</small>
+      </button>)}</div>
+    </fieldset>
+    <DeliveryEstimate subtotal={total} />
+    <div className="buy-actions">
+      <div className="quantity standalone">
+        <button aria-label="Decrease quantity" disabled={quantity === 1} onClick={() => setQuantity(quantity - 1)}><Minus /></button>
+        <span>{quantity}</span>
+        <button aria-label="Increase quantity" onClick={() => setQuantity(Math.min(999, quantity + 1))}><Plus /></button>
       </div>
-      <p className="safe-copy">This prepares an unconfirmed WhatsApp request. The store must confirm stock, final price, and delivery or pickup before accepting it.</p>
-    </> : <>
-      <div className="fulfilment"><div><Truck /><span><b>Delivery</b><small>Eligibility shown at checkout</small></span><strong>CHECK</strong></div><div><ShoppingBag /><span><b>Store pickup</b><small>Ready time depends on store stock</small></span><strong>CHECK</strong></div></div>
-      <div className="buy-actions"><div className="quantity standalone"><button aria-label="Decrease quantity" onClick={() => setQuantity(Math.max(1, quantity - 1))}><Minus /></button><span>{quantity}</span><button aria-label="Increase quantity" onClick={() => setQuantity(quantity + 1)}><Plus /></button></div><button className="primary-btn" disabled={unavailable} onClick={() => Array.from({ length: quantity }).forEach(() => add(product))}>Add to cart</button></div>
-      <button className="wishlist-btn" aria-label="Save to wishlist"><Heart /> Save to wishlist</button><p className="safe-copy">COD checkout · Store-based fulfilment · Pasalho quality promise</p>
-    </>}
+      <button className="primary-btn" disabled={unavailable} onClick={() => add(product, true, quantity)}>
+        {unavailable ? 'Currently unavailable' : manual ? 'Add to WhatsApp request' : 'Add to cart'}
+      </button>
+    </div>
+    <div className="purchase-trust">
+      <span><Truck />Delivery<small>{manual ? 'Ask the store' : 'Fee by area'}</small></span>
+      <a href={WHATSAPP_ENQUIRY_URL} target="_blank" rel="noopener noreferrer"><RotateCcw />Returns<small>Ask on WhatsApp</small></a>
+      <span><Banknote />Payment<small>{manual ? 'Confirm with store' : 'Cash on delivery'}</small></span>
+    </div>
+    {quantity > 3 && <p className="text-center text-sm">Items total · {formatPrice(total)}</p>}
+    {manual && <p className="safe-copy">This prepares an unconfirmed WhatsApp request. The store must confirm stock, final price, and delivery or pickup before accepting it.</p>}
   </div>;
 }
 

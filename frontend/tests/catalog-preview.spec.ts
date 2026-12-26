@@ -248,6 +248,10 @@ test.describe('public catalogue preview', () => {
     expect(message).toContain('Ward 6, Birendranagar, Surkhet');
     expect(message).toContain('Please confirm stock, final price, delivery charge');
     await expect(page.getByText(/must press Send/i)).toBeVisible();
+    expect(message).toContain('[SKU:');
+    await page.getByRole('button', { name: 'Edit order details' }).click();
+    await page.getByRole('button', { name: 'Review WhatsApp message' }).click();
+    await expect(page.getByRole('link', { name: /Open WhatsApp/ })).toHaveAttribute('href', href!);
   });
 
   test('does not add an unavailable product to a WhatsApp request', async ({ page, request }) => {
@@ -270,12 +274,13 @@ test.describe('public catalogue preview', () => {
     await page.goto('/');
     await expect(page.getByRole('dialog', { name: /store/i })).toHaveCount(0);
     await expect(page.locator('.quick-hero').getByRole('link', { name: 'Browse products' })).toHaveAttribute('href', '/shop');
-    await expect(page.getByRole('link', { name: 'Ask PASALHO a question on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779713256553/);
+    await expect(page.getByRole('link', { name: isMobile ? 'Chat with PASALHO' : 'Ask PASALHO a question on WhatsApp' })).toHaveAttribute('href', /wa\.me\/9779713256553/);
     await expect(page.locator('.whatsapp-enquiry')).not.toContainText('2');
     if (isMobile) {
       const links = page.getByRole('navigation', { name: 'Mobile bottom navigation' }).locator('a');
-      await expect(links).toHaveCount(4);
-      await expect(links.nth(2)).toHaveAttribute('href', '/stores');
+      await expect(links).toHaveCount(5);
+      await expect(links.nth(2)).toHaveAttribute('href', 'https://wa.me/9779713256553');
+      await expect(links.nth(3)).toHaveAttribute('href', '/stores');
       const boxes = await links.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
       expect(Math.max(...boxes) - Math.min(...boxes)).toBeLessThan(2);
     }
