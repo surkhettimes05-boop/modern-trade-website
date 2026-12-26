@@ -49,6 +49,7 @@ import { CategoryEditButton } from "@/components/admin/CategoryCatalogTools";
 import { StoreDetailsEditor } from "@/components/admin/StoreDetailsEditor";
 import { OpeningStockButton } from "@/components/admin/OpeningStockTools";
 import { StorefrontReview } from "./StorefrontReview";
+import { WhatsAppInbox } from "./WhatsAppInbox";
 import { StorefrontInsights } from "@/components/admin/StorefrontInsights";
 import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
 import { StaffMfaSetup } from "@/components/admin/StaffMfaSetup";
@@ -1287,6 +1288,7 @@ function Dashboard() {
           </div>
         }
       />
+      {selectedStoreId === "all" && <WhatsAppInbox />}
       {hasCapability("catalog.read") && <StorefrontReview key={selectedStoreId} />}
       {loading ? (
         <LoadingSkeleton rows={8} />

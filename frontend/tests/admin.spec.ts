@@ -678,3 +678,35 @@ for (const [path, heading] of Object.entries(adminScreens)) {
     expect(errors).toEqual([]);
   });
 }
+
+test("WhatsApp requests and suggestions are separate and clear on access loss", async ({page}) => {
+  await mockAdmin(page, {...session, scope:{...session.scope,type:"GLOBAL"}, capabilities:["system.manage"]});
+  let denied = false;
+  await page.route("**/api/admin/storefront-insights**", r => r.fulfill({json:{months:[],feedback:[],more:false}}));
+  await page.route("**/api/admin/whatsapp-inbox", r => denied ? r.fulfill({status:403,json:{}}) : r.fulfill({json:{items:[
+    {kind:"order",reference:"WA-261226-0123456789ABCDEF",summary:"2 x Rice [SKU:RICE]",received_at:"2026-12-26T03:00:00Z"},
+    {kind:"suggestion",reference:null,summary:"मसुरो ५०० ग्राम",received_at:"2026-12-26T03:01:00Z"},
+  ]}}));
+  await page.goto("/admin/dashboard");
+  await expect(page.getByText(/WA-261226/)).toBeVisible();
+  await page.getByLabel("WhatsApp message type").selectOption("suggestion");
+  await expect(page.getByText("मसुरो ५०० ग्राम")).toBeVisible();
+  await expect(page.getByText(/WA-261226/)).toHaveCount(0);
+  denied = true;
+  await page.getByRole("button",{name:"Refresh inbox"}).click();
+  await expect(page.getByText(/Inbox unavailable/)).toBeVisible();
+  await expect(page.getByText("मसुरो ५०० ग्राम")).toHaveCount(0);
+  denied = false;
+  await page.getByRole("button",{name:"Refresh inbox"}).click();
+  await expect(page.getByText("मसुरो ५०० ग्राम")).toBeVisible();
+});
+
+test("store staff cannot load the global WhatsApp inbox",async ({page})=>{
+  await mockAdmin(page);
+  let requests = 0;
+  await page.route("**/api/admin/whatsapp-inbox", r => { requests++; return r.fulfill({json:{items:[]}}); });
+  await page.goto("/admin/dashboard");
+  await expect(page.getByText("Review website catalogue")).toBeVisible();
+  await expect(page.getByRole("heading",{name:"WhatsApp inbox"})).toHaveCount(0);
+  expect(requests).toBe(0);
+});
