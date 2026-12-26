@@ -663,6 +663,29 @@ test("customer → address → serviceability → assigned cart → COD recovery
       headers,
     });
     expect(detail.statusCode).toBe(200);
+    const areas = await app.inject({
+      method: "GET",
+      url: `/api/public/delivery-areas?store_id=${alternateArea.store_id}`,
+    });
+    expect(areas.statusCode).toBe(200);
+    expect(areas.json()).toEqual([expect.objectContaining({
+      ward_id: alternateArea.ward_id, delivery_fee: 75,
+    })]);
+    expect(areas.json()[0]).not.toHaveProperty("metadata");
+    expect(detail.json().feedback_submitted).toBe(false);
+    const feedback = {
+      method: "POST" as const,
+      url: `/api/customer/orders/${orderId}/feedback`,
+      headers,
+      payload: { motivation: " Quick ordering " },
+    };
+    expect((await app.inject({ ...feedback, headers: {} })).statusCode).toBe(401);
+    expect((await app.inject({ ...feedback, headers: { cookie: cookies } })).statusCode).toBe(403);
+    expect((await app.inject({ ...feedback, payload: { motivation: "   " } })).statusCode).toBe(400);
+    expect((await app.inject(feedback)).statusCode).toBe(200);
+    expect((await app.inject(feedback)).statusCode).toBe(409);
+    const saved = await query("SELECT motivation FROM web_order_feedback WHERE order_id = $1", [orderId]);
+    expect(saved.rows).toEqual([{ motivation: "Quick ordering" }]);
     const expectedItemCount = detail
       .json()
       .items.reduce(

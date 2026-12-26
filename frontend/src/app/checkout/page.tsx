@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { estimatedDate } from '@/components/DeliveryEstimate';
 import { useShop } from '@/components/CommerceClient';
 import { MARKET, formatPrice } from '@/lib/market';
 import { resilientFetch } from '@/lib/resilientFetch';
@@ -35,7 +36,7 @@ function quoteReason(reason: unknown): string {
 }
 
 export default function CheckoutPage() {
-  const { items, selectedStore, clear, cartReady, cartSyncError, retryCartSync, pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote } = useShop();
+  const { items, selectedStore, deliveryWard, clear, cartReady, cartSyncError, retryCartSync, pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote } = useShop();
   const router = useRouter();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -96,13 +97,18 @@ export default function CheckoutPage() {
       .then(async (response) => {
         if (!response.ok) throw new Error('Could not load delivery areas');
         const body: unknown = await response.json();
-        setMunicipalities(Array.isArray(body) ? (body as Division[]) : []);
+        if (controller.signal.aborted) return;
+        const areas = Array.isArray(body) ? (body as Division[]) : [];
+        setMunicipalities(areas);
+        const saved = areas.find(area => area.wards?.some(ward => String(ward.id) === deliveryWard));
+        setMunicipalityId(saved ? String(saved.id) : '');
+        setWardId(saved ? deliveryWard : '');
       })
       .catch(() => {
         if (!controller.signal.aborted) setMunicipalities([]);
       });
     return () => controller.abort();
-  }, [authenticated, selectedStore]);
+  }, [authenticated, selectedStore, deliveryWard]);
 
   useEffect(() => {
     if (!quoteKey || !selectedStore) return;
@@ -439,7 +445,7 @@ export default function CheckoutPage() {
                 {activeQuote === null
                   ? 'Checking delivery availability…'
                   : activeQuote.serviceable
-                    ? `${activeQuote.zone_name || 'Delivery area'} · Delivery ${formatPrice(Number(activeQuote.delivery_fee || 0))}${activeQuote.estimated_delivery_hours ? ` · about ${activeQuote.estimated_delivery_hours}h` : ''}`
+                    ? `${activeQuote.zone_name || 'Delivery area'} · Delivery ${formatPrice(Number(activeQuote.delivery_fee || 0))}${activeQuote.estimated_delivery_hours ? ` · Estimated by ${estimatedDate(activeQuote.estimated_delivery_hours)}` : ''}`
                     : quoteReason(activeQuote.reason)}
               </div>
             ) : null}

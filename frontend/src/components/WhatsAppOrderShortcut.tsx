@@ -6,7 +6,7 @@ import { WHATSAPP_ENQUIRY_URL } from "@/lib/whatsappOrder";
 
 export default function WhatsAppOrderShortcut() {
   const pathname = usePathname();
-  if (pathname === "/whatsapp-order" || pathname === "/cart") return null;
+  if (pathname === "/whatsapp-order" || pathname === "/cart" || pathname.startsWith("/product/")) return null;
 
   return (
     <a
