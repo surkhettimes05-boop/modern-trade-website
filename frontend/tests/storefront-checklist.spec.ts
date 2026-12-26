@@ -33,8 +33,11 @@ const server = createServer((req, res) => {
   res.end(JSON.stringify(data[path || ''] || []));
 });
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ request }) => {
   await new Promise<void>((resolve, reject) => server.once('error', reject).listen(4067, '127.0.0.1', resolve));
+  // Let a cold Next dev server compile the route before the UI's delivery timer starts.
+  const areas = await request.get('/api/public/delivery-areas?store_id=' + storeId);
+  expect(areas.ok()).toBe(true);
 });
 test.afterAll(async () => {
   server.closeAllConnections();
