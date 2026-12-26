@@ -222,5 +222,9 @@
   [
     "053_pos_cash_tender",
     "../database/053_pos_cash_tender.sql"
+  ],
+  [
+    "054_storefront_insights",
+    "../database/054_storefront_insights.sql"
   ]
 ]

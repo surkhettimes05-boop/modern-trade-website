@@ -48,6 +48,7 @@ import {
 import { CategoryEditButton } from "@/components/admin/CategoryCatalogTools";
 import { StoreDetailsEditor } from "@/components/admin/StoreDetailsEditor";
 import { OpeningStockButton } from "@/components/admin/OpeningStockTools";
+import { StorefrontInsights } from "@/components/admin/StorefrontInsights";
 import { CheckoutControlPanel } from "@/components/admin/CheckoutControlPanel";
 import { StaffMfaSetup } from "@/components/admin/StaffMfaSetup";
 import { AuditHistoryDrawer } from "@/components/admin/AuditHistoryDrawer";
@@ -1412,6 +1413,7 @@ function Dashboard() {
           </div>
         </>
       )}
+      {selectedStoreId === "all" && <StorefrontInsights />}
     </section>
   );
 }

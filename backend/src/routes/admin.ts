@@ -156,6 +156,46 @@ export async function adminRoutes(fastify: FastifyInstance) {
     }
   });
 
+  fastify.get("/storefront-insights", async (request, reply) => {
+    const user = actor(request);
+    if (!isPrivileged(user) || user.scopeType !== "GLOBAL") {
+      return reply.status(403).send({ error: "Global system administrator required" });
+    }
+    reply.header("cache-control", "private, no-store");
+    const { offset } = z.object({
+      offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+    }).strict().parse(request.query);
+    const [months, feedback] = await Promise.all([
+      query(`SELECT to_char(month, 'YYYY-MM') AS month, profit_npr, visitors
+               FROM storefront_monthly_profit ORDER BY month DESC`),
+      query(`SELECT motivation, hesitation, submitted_at
+               FROM web_order_feedback ORDER BY submitted_at DESC, order_id
+               LIMIT 11 OFFSET $1`, [offset]),
+    ]);
+    return { months: months.rows, feedback: feedback.rows.slice(0, 10), more: feedback.rows.length > 10 };
+  });
+
+  fastify.put("/storefront-insights", async (request, reply) => {
+    const user = actor(request);
+    if (!isPrivileged(user) || user.scopeType !== "GLOBAL") {
+      return reply.status(403).send({ error: "Global system administrator required" });
+    }
+    const body = z.object({
+      month: z.string().regex(/^20[0-9]{2}-(0[1-9]|1[0-2])$/),
+      profit_npr: z.string().regex(/^-?[0-9]{1,14}(\.[0-9]{1,2})?$/),
+      visitors: z.number().int().positive().max(2_147_483_647),
+    }).strict().parse(request.body);
+    const result = await query(
+      `INSERT INTO storefront_monthly_profit (month, profit_npr, visitors)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (month) DO UPDATE
+       SET profit_npr = EXCLUDED.profit_npr, visitors = EXCLUDED.visitors, updated_at = NOW()
+       RETURNING to_char(month, 'YYYY-MM') AS month, profit_npr, visitors`,
+      [body.month + "-01", body.profit_npr, body.visitors],
+    );
+    return result.rows[0];
+  });
+
   fastify.get("/checkout-control", async () => ({
     enabled: await webCheckoutOpen(),
     readiness: await webCheckoutReadiness(),

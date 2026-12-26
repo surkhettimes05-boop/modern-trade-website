@@ -100,6 +100,12 @@ export async function publicRoutes(fastify: FastifyInstance) {
     }
   });
 
+  fastify.get("/delivery-areas", async (request, reply) => {
+    const { store_id } = z.object({ store_id: z.string().uuid() }).strict().parse(request.query);
+    reply.header("cache-control", "no-store");
+    return deliveryZones.getDeliveryEstimates(store_id);
+  });
+
   // Get published content page
   fastify.get("/pages/:slug", async (request, reply) => {
     const { slug } = request.params as { slug: string };

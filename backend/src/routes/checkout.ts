@@ -77,7 +77,8 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
       .parse(request.params);
     const db = await import("../database/connection.js");
     const order = await db.query(
-      "SELECT * FROM web_orders WHERE id = $1 AND customer_id = $2",
+      `SELECT wo.*, EXISTS(SELECT 1 FROM web_order_feedback WHERE order_id = wo.id) AS feedback_submitted
+       FROM web_orders wo WHERE wo.id = $1 AND wo.customer_id = $2`,
       [orderId, customerId(request)],
     );
     if (!order.rows[0])
@@ -91,6 +92,25 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
       [orderId],
     );
     return { ...order.rows[0], items: items.rows, events: events.rows };
+  });
+  fastify.post("/customer/orders/:orderId/feedback", async (request, reply) => {
+    const { orderId } = z.object({ orderId: z.string().uuid() }).parse(request.params);
+    const answer = z.string().trim().max(500).default("");
+    const { motivation, hesitation } = z.object({
+      motivation: answer,
+      hesitation: answer,
+    }).strict().refine((data) => data.motivation || data.hesitation).parse(request.body);
+    const db = await import("../database/connection.js");
+    const result = await db.query(
+      `INSERT INTO web_order_feedback (order_id, motivation, hesitation)
+       SELECT id, $3, $4 FROM web_orders
+       WHERE id = $1 AND customer_id = $2 AND status NOT IN ('CANCELLED','FAILED','REFUNDED')
+         AND payment_status NOT IN ('REFUNDED','FAILED')
+       ON CONFLICT (order_id) DO NOTHING RETURNING order_id`,
+      [orderId, customerId(request), motivation, hesitation],
+    );
+    if (!result.rowCount) return reply.status(409).send({ error: "Feedback is closed or already submitted." });
+    return { submitted: true };
   });
   fastify.post("/customer/orders/:orderId/cancel", async (request, reply) => {
     const { orderId } = z
@@ -179,47 +199,7 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
       .object({ store_id: z.string().uuid() })
       .strict()
       .parse(request.query);
-    const db = await import("../database/connection.js");
-    const result = await db.query(
-      `WITH active_zones AS (
-         SELECT included_municipalities, included_wards
-           FROM delivery_zones
-          WHERE store_id = $1
-            AND is_active = TRUE
-            AND (effective_date IS NULL OR effective_date <= CURRENT_DATE)
-            AND (expiry_date IS NULL OR expiry_date >= CURRENT_DATE)
-       )
-       SELECT m.id,
-              m.name_en,
-              COALESCE(
-                json_agg(
-                  DISTINCT jsonb_build_object(
-                    'id', w.id,
-                    'ward_number', w.ward_number,
-                    'name_en', w.name_en
-                  )
-                ) FILTER (WHERE w.id IS NOT NULL),
-                '[]'::json
-              ) AS wards
-         FROM nepal_municipalities m
-         JOIN nepal_wards w ON w.municipality_id = m.id
-        WHERE EXISTS (
-          SELECT 1
-            FROM active_zones z
-           WHERE (
-             m.id = ANY(COALESCE(z.included_municipalities, ARRAY[]::integer[]))
-             OR w.id = ANY(COALESCE(z.included_wards, ARRAY[]::integer[]))
-           )
-             AND (
-               COALESCE(cardinality(z.included_wards), 0) = 0
-               OR w.id = ANY(z.included_wards)
-             )
-        )
-        GROUP BY m.id, m.name_en
-        ORDER BY m.name_en`,
-      [store_id],
-    );
-    return result.rows;
+    return deliveryZones.getServiceAreas(store_id);
   });
 
   fastify.post("/checkout/delivery-quote", async (request, reply) => {
