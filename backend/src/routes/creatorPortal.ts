@@ -20,6 +20,40 @@ const CSRF_COOKIE = "pasalho_creator_csrf";
 const SESSION_DAYS = 7;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
+const liteCommissionSchema = z.object({
+  code: z.string(),
+  balance_npr: z.string(),
+  pending_npr: z.string(),
+  available_npr: z.string(),
+  recent: z.array(z.object({
+    event_type: z.string(), source_type: z.string(), eligible_spend_npr: z.string(),
+    amount_npr: z.string(), created_at: z.string(), available_at: z.string(),
+  })),
+});
+
+async function liteCommissionForCreator(code: string) {
+  const endpoint = process.env.PASALHO_LITE_CREATOR_LEDGER_URL;
+  const token = process.env.PASALHO_LITE_CREATOR_LEDGER_TOKEN;
+  if (!endpoint || !token) return null;
+  try {
+    const url = new URL(endpoint);
+    if (process.env.NODE_ENV === "production" && url.protocol !== "https:") return null;
+    const normalizedCode = code.toUpperCase();
+    url.searchParams.set("code", normalizedCode);
+    const response = await fetch(url, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const parsed = liteCommissionSchema.safeParse(await response.json());
+    if (!parsed.success || parsed.data.code !== normalizedCode) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
 function csrfMatches(request: FastifyRequest) {
   const cookie = (request as any).cookies?.[CSRF_COOKIE];
   const header = request.headers["x-csrf-token"];
@@ -128,7 +162,7 @@ export async function creatorPortalRoutes(fastify: FastifyInstance) {
   fastify.get("/overview", async (request, reply) => {
     const creator = await currentCreator(request);
     if (!creator) return reply.status(401).send({ error: "Creator login required." });
-    const [summary, purchases, ledger] = await Promise.all([
+    const [summary, purchases, ledger, liteCommission] = await Promise.all([
       query(
         `SELECT
           (SELECT COUNT(*)::int FROM creator_referral_visits WHERE creator_id = $1) AS clicks,
@@ -157,8 +191,9 @@ export async function creatorPortalRoutes(fastify: FastifyInstance) {
           COALESCE(SUM(CASE WHEN entry_type = 'REVERSAL' THEN ABS(amount_npr) ELSE 0 END), 0)::text AS reversed_npr,
           COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' THEN ABS(amount_npr) ELSE 0 END), 0)::text AS paid_npr
          FROM creator_reward_ledger WHERE creator_id = $1`, [creator.id]),
+      liteCommissionForCreator(String(creator.creator_code)),
     ]);
-    return { summary: summary.rows[0], purchases: purchases.rows, ledger: ledger.rows[0], profitability_status: "NOT_AVAILABLE_COGS_AND_REFUND_RECONCILIATION_PENDING" };
+    return { summary: summary.rows[0], purchases: purchases.rows, ledger: ledger.rows[0], lite_commission: liteCommission, profitability_status: "NOT_AVAILABLE_COGS_AND_REFUND_RECONCILIATION_PENDING" };
   });
 
   fastify.post("/logout", async (request, reply) => {
