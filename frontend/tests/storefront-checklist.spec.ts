@@ -70,9 +70,17 @@ test('packs, location, delivery threshold and complementary add-ons', async ({ p
   await page.locator('.cart-line').first().getByLabel('Decrease quantity').click();
   await expect(page.locator('.cart-page .delivery-check')).toContainText('125 more for free delivery');
   await page.route('**/api/auth/session/validate', route => route.fulfill({ json: { authenticated: true, customer: { id: 'test-customer' } } }));
-  await page.route('**/api/shopping-cart/merge-browser', route => route.fulfill({
-    json: { cart_id: 'fixture-cart', items: route.request().postDataJSON().items },
-  }));
+  // Preserve the merged basket when the client subsequently refreshes the signed-in cart.
+  let saved: { product_id: string; quantity: number }[] = [];
+  await page.route('**/api/shopping-cart/merge-browser', route => {
+    saved = route.request().postDataJSON().items;
+    return route.fulfill({json:{cart_id:'fixture-cart',items:saved}});
+  });
+  await page.route('**/api/shopping-cart', route => route.fulfill({json:{id:'fixture-cart'}}));
+  await page.route('**/api/shopping-cart/fixture-cart/items', route => {
+    if (route.request().method() === 'PUT') saved = route.request().postDataJSON().items;
+    return route.fulfill({json:saved});
+  });
   await page.route('**/api/customer-pricing/web/quotes', route => route.fulfill({ json: { quote: {
     quoteId: 'fixture', finalTotal: '375', subtotal: '375', discountTotal: '0', items: [],
     expiresAt: new Date(Date.now() + 60000).toISOString(),
