@@ -1,0 +1,67 @@
+[
+  {
+    "id": "0b00b23f-1db5-46c1-bc9e-bf10cf2e740d",
+    "sku": "PUL-019",
+    "name": "Chana Dal 500 g",
+    "description": "Chana Dal 500 g \u00b7 500 g pack. Ask us on WhatsApp for product details.",
+    "category_id": "39f5e380-51a2-40c6-adcb-24680659c0ea",
+    "category_name": "Pulses",
+    "pack_size": "500 g",
+    "unit": "pack",
+    "price": "200.00",
+    "currency_code": "NPR",
+    "availability_status": "AVAILABLE"
+  },
+  {
+    "id": "efbb1f9c-27c4-4d86-9e14-ed0dfedcc32b",
+    "sku": "PUL-018",
+    "name": "Masoor Dal 500 g",
+    "description": "Masoor Dal 500 g \u00b7 500 g pack. Ask us on WhatsApp for product details.",
+    "category_id": "39f5e380-51a2-40c6-adcb-24680659c0ea",
+    "category_name": "Pulses",
+    "pack_size": "500 g",
+    "unit": "pack",
+    "price": "180.00",
+    "currency_code": "NPR",
+    "availability_status": "AVAILABLE"
+  },
+  {
+    "id": "49b0a2c8-1eb9-4f8c-97bd-1eb0f081aecc",
+    "sku": "PUL-020",
+    "name": "Moong Dal Split 500 g",
+    "description": "Moong Dal Split 500 g \u00b7 500 g pack. Ask us on WhatsApp for product details.",
+    "category_id": "39f5e380-51a2-40c6-adcb-24680659c0ea",
+    "category_name": "Pulses",
+    "pack_size": "500 g",
+    "unit": "pack",
+    "price": "150.00",
+    "currency_code": "NPR",
+    "availability_status": "AVAILABLE"
+  },
+  {
+    "id": "3d6cfbda-468e-4ac6-9ed7-d8b8e12031e4",
+    "sku": "PUL-015",
+    "name": "Soybean",
+    "description": "Soybean \u00b7 1 kg pack. Ask us on WhatsApp for product details.",
+    "category_id": "39f5e380-51a2-40c6-adcb-24680659c0ea",
+    "category_name": "Pulses",
+    "pack_size": "1 kg",
+    "unit": "pack",
+    "price": "60.00",
+    "currency_code": "NPR",
+    "availability_status": "AVAILABLE"
+  },
+  {
+    "id": "4f3b502f-a27f-4ad5-8231-b9cdeaed1af5",
+    "sku": "SUGAR001",
+    "name": "Sugar 1 kg",
+    "description": "White granulated sugar, 1 kg pack",
+    "category_id": "pantry",
+    "category_name": "Pantry",
+    "pack_size": "1 kg",
+    "unit": "pack",
+    "price": "120.00",
+    "currency_code": "NPR",
+    "availability_status": "AVAILABLE"
+  }
+]

@@ -1,3 +1,4 @@
+import { realCustomerOrdersEnabled } from "../config/releaseFeatures.js";
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -91,6 +92,11 @@ export function publicStoreDetails(store: Record<string, unknown>, checkoutOpen:
 export async function publicRoutes(fastify: FastifyInstance) {
   // The layout checks this on every public page. It returns only a release
   // boolean; global IP limits would otherwise block catalogue browsing.
+  fastify.get("/app-checkout-status", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    return { enabled: realCustomerOrdersEnabled() };
+  });
+
   fastify.get("/checkout-status", { config: { rateLimit: false } }, async (_request, reply) => {
     reply.header("cache-control", "no-store");
     try {

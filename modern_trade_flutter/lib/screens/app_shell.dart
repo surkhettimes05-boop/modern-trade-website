@@ -61,7 +61,7 @@ class _AppShellState extends State<AppShell> {
                     width: double.infinity,
                     child: Center(
                       child: Text(
-                        'Offline preview · connect the StoreSync API for live stock',
+                        'WhatsApp requests · Confirm stock and prices',
                         style: TextStyle(
                             fontSize: 11, fontWeight: FontWeight.w700),
                       ),

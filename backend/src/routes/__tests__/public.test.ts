@@ -47,7 +47,11 @@ describe("Public API Endpoints", () => {
     });
 
     it("does not publish store contact details while checkout is closed", async () => {
-      const status = await app.inject({ method: "GET", url: "/api/public/checkout-status" });
+      const appStatus = await app.inject({ method: "GET", url: "/api/public/app-checkout-status" });
+    expect(appStatus.statusCode).toBe(200);
+    expect(appStatus.headers["cache-control"]).toBe("no-store");
+    expect(appStatus.json()).toEqual({enabled: true}); // the test environment allows app orders
+    const status = await app.inject({ method: "GET", url: "/api/public/checkout-status" });
       expect(status.statusCode).toBe(200);
       if (status.json().enabled) throw new Error("Test database unexpectedly has public checkout open");
       const list = await app.inject({ method: "GET", url: "/api/public/stores" });
