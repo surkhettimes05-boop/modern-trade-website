@@ -9,6 +9,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Campaign, formatPrice, isUnavailable, isVariableWeight, mapCategory, publishedProducts, Offer, Product, searchProducts, StorefrontCategory, Store, slugify } from '@/lib/catalog';
 import { DeliveryEstimate } from './DeliveryEstimate';
 import { BasketSuggestions } from './BasketSuggestions';
+import { loadPreviewRows } from '@/lib/loadPreviewRows';
 import { resilientFetch } from '@/lib/resilientFetch';
 import { SuggestProductLink } from './SuggestionDraft';
 import BrandLogo from '@/components/BrandLogo';
@@ -41,6 +42,8 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
   const [webCheckoutEnabled, setWebCheckoutEnabled] = useState(initialWebCheckoutEnabled);
   const [categoryStatus, setCategoryStatus] = useState<RequestState>(initialCategories.length ? 'ready' : 'loading');
   const [storeStatus, setStoreStatus] = useState<RequestState>(initialStores.length ? 'ready' : 'loading');
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [waking, setWaking] = useState(false);
   const [products, setProducts] = useState<Product[]>(initialProducts); const [categories, setCategories] = useState<StorefrontCategory[]>(initialCategories); const [stores, setStores] = useState<Store[]>(initialStores); const [offers, setOffers] = useState<Offer[]>(initialOffers); const [campaigns, setCampaigns] = useState<Campaign[]>(initialCampaigns); const [loading, setLoading] = useState(!initialProducts.length); const [catalogAvailable, setCatalogAvailable] = useState(Boolean(initialProducts.length)); const [items, setItems] = useState<CartItem[]>([]); const [drawer, setDrawer] = useState(false); const [selectedStore, setSelectedStoreState] = useState<Store | null>(initialStores.find((store) => !store.is_temporarily_closed) || null); const [hydrated, setHydrated] = useState(false);
   const [authenticated, setAuthenticated] = useState<boolean | null>(browseOnly && !webCheckoutEnabled ? false : null);
   const [customerId, setCustomerId] = useState<string | null>(null);
@@ -342,15 +345,21 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
     // Preserve server-rendered data on transport errors, but respect a valid
     // empty array (e.g. after the last product has been unpublished).
     type Row = Record<string, unknown>;
-    void fetchArray<Row>('/api/public/products?limit=2500')
+    const preview = browseOnly && !webCheckoutEnabled;
+    const productUrl = '/api/public/products?limit=2500';
+    void (preview && !initialProducts.length
+      ? loadPreviewRows<Row>(productUrl, signal, resilientFetch, () => setWaking(true))
+      : fetchArray<Row>(productUrl))
       .then(rows => {
         if (signal.aborted) return;
         setProducts(publishedProducts(rows));
         setCatalogAvailable(true);
       })
       .catch(() => { if (!signal.aborted) setCatalogAvailable(initialProducts.length > 0); })
-      .finally(() => { if (!signal.aborted) setLoading(false); });
-    void fetchArray<Row>('/api/public/categories')
+      .finally(() => { if (!signal.aborted) { setLoading(false); setWaking(false); } });
+    void (preview && !initialCategories.length
+      ? loadPreviewRows<Row>('/api/public/categories', signal, resilientFetch, () => {})
+      : fetchArray<Row>('/api/public/categories'))
       .then(rows => {
         if (signal.aborted) return;
         setCategories(rows.map(mapCategory));
@@ -364,7 +373,7 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
       .then(rows => { if (!signal.aborted) setCampaigns(rows); })
       .catch(() => { if (!signal.aborted) setCampaigns([]); });
     return () => controller.abort();
-  }, [initialCategories.length, initialProducts.length, initialStores.length, initialCampaigns.length]);
+  }, [initialCategories.length, initialProducts.length, initialStores.length, initialCampaigns.length, browseOnly, webCheckoutEnabled, catalogAttempt]);
   const selected = (store: Store) => { setSelectedStoreState(store); localStorage.setItem('pasalho-store', store.id); };
   const noteCartMutation = () => { cartMutationVersion.current += 1; if (localStorage.getItem('pasalho-cart-owner')) localStorage.setItem('pasalho-cart-dirty', '1'); };
   const add = (product: Product, openDrawer = true, quantity = 1) => {
@@ -382,7 +391,14 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
   const requirePricingQuoteConfirmation = () => setPricingQuoteNeedsConfirmation(true);
   const confirmPricingQuote = () => setPricingQuoteNeedsConfirmation(false);
   const cartReady = Boolean(authenticated && customerId && selectedStore && cartSync?.key === `${customerId}:${selectedStore.id}` && cartSync.snapshot === cartSnapshot(items) && !cartSyncError);
-  return <Ctx.Provider value={{ categoryStatus, storeStatus, browseOnly, webCheckoutEnabled, deliveryWard, selectWard, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, cartReady, cartSyncError, retryCartSync: () => setCartRetryEpoch((value) => value + 1), pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote }}>{children}<BasketShortcut /><CartDrawer /></Ctx.Provider>;
+  return <Ctx.Provider value={{ categoryStatus, storeStatus, browseOnly, webCheckoutEnabled, deliveryWard, selectWard, items, products, categories, stores, offers, campaigns, selectedStore, setSelectedStore: selected, add, change, clear, drawer, setDrawer, loading, catalogAvailable, authenticated, cartReady, cartSyncError, retryCartSync: () => setCartRetryEpoch((value) => value + 1), pricingQuote, pricingQuoteNeedsConfirmation, requirePricingQuoteConfirmation, confirmPricingQuote, pricingBusy, pricingError, refreshPricingQuote }}>
+    {browseOnly && !webCheckoutEnabled && !catalogAvailable && (waking || !loading) && (
+      <div className="shell" role="status" style={{ paddingBlock: 12 }}>
+        {loading ? 'The catalogue is taking longer to load. Retrying automatically…' :
+          <button type="button" onClick={() => { setLoading(true); setCatalogAttempt(n => n + 1); }}>Retry loading products</button>}
+      </div>
+    )}
+    {children}<BasketShortcut /><CartDrawer /></Ctx.Provider>;
 }
 export const useShop = () => { const value = useContext(Ctx); if (!value) throw new Error('shop provider missing'); return value; };
 
