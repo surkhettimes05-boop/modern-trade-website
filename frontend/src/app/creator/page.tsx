@@ -12,6 +12,7 @@ type Dashboard = {
   summary: { clicks: number; registrations: number; purchases: number; purchasing_customers: number; attributed_sales_npr: string; gross_rewards_npr: string; verified_cogs_npr: string; purchases_missing_cogs: number; contribution_after_cogs_and_rewards_npr: string | null };
   ledger: { balance_npr: string; earned_npr: string; reversed_npr: string; paid_npr: string };
   purchases: Purchase[];
+  lite_commission: { code: string; balance_npr: string; pending_npr: string; available_npr: string; recent: Array<{ event_type: string; source_type: string; eligible_spend_npr: string; amount_npr: string; created_at: string; available_at: string }> } | null;
   profitability_status: string;
 };
 const money = (v: string | number) => new Intl.NumberFormat("en-NP", { style: "currency", currency: "NPR", maximumFractionDigits: 2 }).format(Number(v || 0));
@@ -87,8 +88,17 @@ export default function CreatorPortalPage() {
         ].map(([label, value]) => <article key={String(label)} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-2xl font-bold">{value}</p></article>)}
       </section>
       <section className="mt-6 grid gap-4 sm:grid-cols-2">
-        <article className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">Net rewards ledger (includes pending)</p><p className="mt-2 text-3xl font-bold">{money(data.ledger.balance_npr)}</p><p className="mt-2 text-xs text-slate-500">Earned {money(data.ledger.earned_npr)} · Reversed {money(data.ledger.reversed_npr)} · Paid {money(data.ledger.paid_npr)} · Cash-out settlement is not enabled yet</p></article>
+        <article className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">Website and legacy rewards ledger (includes pending)</p><p className="mt-2 text-3xl font-bold">{money(data.ledger.balance_npr)}</p><p className="mt-2 text-xs text-slate-500">Earned {money(data.ledger.earned_npr)} · Reversed {money(data.ledger.reversed_npr)} · Paid {money(data.ledger.paid_npr)} · Cash-out settlement is not enabled yet</p></article>
         <article className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">Contribution after verified COGS and creator rewards</p><p className="mt-2 text-3xl font-bold">{data.summary.contribution_after_cogs_and_rewards_npr === null ? "Not yet measurable" : money(data.summary.contribution_after_cogs_and_rewards_npr)}</p><p className="mt-2 text-xs text-slate-500">{data.summary.purchases_missing_cogs > 0 ? `${data.summary.purchases_missing_cogs} attributed purchases are missing cost evidence.` : "Based on verified POS cost snapshots only. This is before delivery, staff, rent, tax and other operating expenses; it is not net profit or ROI."}</p></article>
+      </section>
+      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="font-bold">Pasalho Lite commission</h2>
+        {data.lite_commission ? <>
+          <p className="mt-2 text-3xl font-bold">{money(data.lite_commission.balance_npr)}</p>
+          <p className="mt-2 text-sm text-slate-600">Pending {money(data.lite_commission.pending_npr)} · Available {money(data.lite_commission.available_npr)}</p>
+          <p className="mt-2 text-xs text-slate-500">Calculated and held in Pasalho Lite after eligible POS sales or paid COD deliveries. Returns reverse the corresponding commission.</p>
+          {data.lite_commission.recent.length > 0 && <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-2">Date</th><th className="p-2">Event</th><th className="p-2">Channel</th><th className="p-2">Eligible spend</th><th className="p-2">Commission</th></tr></thead><tbody>{data.lite_commission.recent.map((entry, i) => <tr key={`${entry.created_at}-${i}`} className="border-t border-slate-100"><td className="p-2">{new Date(entry.created_at).toLocaleDateString("en-NP")}</td><td className="p-2">{entry.event_type}</td><td className="p-2">{entry.source_type === "SALE" ? "POS" : "COD"}</td><td className="p-2">{money(entry.eligible_spend_npr)}</td><td className="p-2">{money(entry.amount_npr)}</td></tr>)}</tbody></table></div>}
+        </> : <p className="mt-2 text-sm text-amber-700">Lite commission data is temporarily unavailable. No commission balance is estimated here.</p>}
       </section>
       <section className="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 p-5"><h2 className="font-bold">Recent attributed purchases</h2></div>
