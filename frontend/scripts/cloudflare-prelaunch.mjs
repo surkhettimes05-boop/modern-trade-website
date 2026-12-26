@@ -20,9 +20,11 @@ function signature() {
 const stamp = '.next/pasalho-prelaunch-verified';
 switch (process.argv[2]) {
   case 'build':
+    if (env.WORKERS_CI && !/^[a-f0-9]{40}$/.test(env.WORKERS_CI_COMMIT_SHA || '')) throw new Error('Cloudflare revision missing');
     if (/^[a-f0-9]{40}$/.test(env.WORKERS_CI_COMMIT_SHA || '')) {
       writeFileSync('public/pasalho-release.json', JSON.stringify({channel: 'prelaunch', revision: env.WORKERS_CI_COMMIT_SHA}) + '\n');
     }
+    run('node', ['--experimental-strip-types', 'scripts/test-catalogue-recovery.mjs']);
     run('npx', ['--no-install','playwright','test','storefront-discovery.spec.ts','--project=chromium-desktop','--grep','search respects|variant links|native names','--reporter=list']);
     run('npm', ['run','build']);
     writeFileSync(stamp, signature());
