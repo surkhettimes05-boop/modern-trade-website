@@ -14,7 +14,7 @@ const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const backupPath = `${backupDir}/storesync-${stamp}-${randomUUID()}.dump`;
 
 // A pooled endpoint and its direct endpoint can have different hostnames.
-// Verify both roles actually see the same database before a startup migration.
+// Verify the runtime and backup connections see the same database as the migrator.
 async function checkStartupTarget() {
   const { DATABASE_URL, DATABASE_MIGRATION_ROLE, DATABASE_RUNTIME_ROLE } =
     process.env;
@@ -38,6 +38,7 @@ async function checkStartupTarget() {
   };
   const migration = new pg.Client({ ...options, connectionString });
   const runtime = new pg.Client({ ...options, connectionString: DATABASE_URL });
+  let backup: pg.Client | undefined;
   const key = randomBytes(8).readBigInt64BE().toString();
   const query =
     "SELECT current_user AS role, pg_try_advisory_xact_lock($1::bigint) AS acquired";
@@ -55,6 +56,16 @@ async function checkStartupTarget() {
     ) {
       throw new Error("Database target or role mismatch");
     }
+    if (process.env.DATABASE_BACKUP_URL) {
+      backup = new pg.Client({
+        ...options,
+        connectionString: process.env.DATABASE_BACKUP_URL,
+      });
+      await backup.connect();
+      if ((await backup.query(query, [key])).rows[0].acquired) {
+        throw new Error("Backup target mismatch");
+      }
+    }
     const history = await migration.query(
       "SELECT migration_id FROM public.schema_migrations ORDER BY applied_at DESC LIMIT 1",
     );
@@ -62,6 +73,7 @@ async function checkStartupTarget() {
     console.log(
       JSON.stringify({
         event: "migration_target_verified",
+        dedicatedBackup: Boolean(backup),
         previous: history.rows[0].migration_id,
       }),
     );
@@ -70,11 +82,12 @@ async function checkStartupTarget() {
       "Could not verify the runtime database, migration ledger and roles. No changes applied.",
     );
   } finally {
-    await Promise.allSettled([migration.end(), runtime.end()]);
+    await Promise.allSettled([migration.end(), runtime.end(), backup?.end()]);
   }
 }
 
-if (process.env.RUN_DEPLOY_MIGRATIONS_ON_START === "true") {
+const startup = process.env.RUN_DEPLOY_MIGRATIONS_ON_START === "true";
+if (startup) {
   await checkStartupTarget();
 }
 
@@ -82,7 +95,9 @@ process.umask(0o077);
 await mkdir(backupDir, { recursive: true, mode: 0o700 });
 try {
   // Keep the password out of the command line and child-process error logs.
-  const target = new URL(connectionString);
+  const target = new URL(
+    (startup && process.env.DATABASE_BACKUP_URL) || connectionString,
+  );
   if (
     target.searchParams.has("password") ||
     target.searchParams.has("sslpassword")
@@ -91,20 +106,53 @@ try {
   }
   const password = decodeURIComponent(target.password);
   target.password = "";
-  await execFileAsync(
-    process.env.PG_DUMP_BIN || "pg_dump",
-    [
-      "--no-password",
-      "--format=custom",
-      "--file",
-      backupPath,
-      "--dbname",
-      target.href,
-    ],
-    { env: { ...process.env, PGPASSWORD: password }, maxBuffer: 1024 * 1024 },
-  );
+  const dumpDatabase = (scope: string[]) =>
+    execFileAsync(
+      process.env.PG_DUMP_BIN || "pg_dump",
+      [
+        ...scope,
+        "--no-password",
+        "--format=custom",
+        "--file",
+        backupPath,
+        "--dbname",
+        target.href,
+      ],
+      { env: { ...process.env, PGPASSWORD: password }, maxBuffer: 1024 * 1024 },
+    );
+  try {
+    await dumpDatabase([]);
+  } catch (error) {
+    // Managed PostgreSQL can reserve internal schemas for the provider.
+    // StoreSync's tables, sequences and functions all live in public.
+    const stderr = (error as { stderr?: string }).stderr ?? "";
+    if (!startup || !/permission denied/i.test(stderr)) throw error;
+    await dumpDatabase(["--schema=public"]);
+    console.log(
+      JSON.stringify({ event: "database_backup_scope", schema: "public" }),
+    );
+  }
   const dump = await stat(backupPath);
   if (!dump.isFile() || !dump.size) throw new Error("Empty dump");
+  if (startup) {
+    const { stdout } = await execFileAsync(
+      "pg_restore",
+      ["--list", backupPath],
+      { maxBuffer: 8 * 1024 * 1024 },
+    );
+    for (const table of [
+      "schema_migrations",
+      "web_orders",
+      "customers",
+      "shopping_carts",
+      "sales",
+      "shifts",
+      "tenders",
+    ]) {
+      if (!stdout.includes("TABLE DATA public " + table + " "))
+        throw new Error("Missing backup data");
+    }
+  }
   console.log(
     JSON.stringify({ event: "database_backup_complete", bytes: dump.size }),
   );
