@@ -20,9 +20,10 @@ test('community and supplier enquiries prepare drafts without submissions', asyn
 });
 
 test('founding page respects existing signup gate', async ({ page }) => {
+  await page.route('**/api/founders/me', route => route.fulfill({ status: 401, json: {} }));
   const response = await page.goto('/founding-1000');
   if (process.env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED === 'true') {
-    await expect(page.getByRole('link', { name: 'Join Founding 1000 — FREE' })).toHaveAttribute('href', 'https://tally.so/r/larWB6');
+    await expect(page.getByRole('link', { name: 'Sign in to join or view your pass' })).toHaveAttribute('href', '/account?next=/founding-1000');
     await expect(page.getByRole('link', { name: 'Read our registration privacy notice.' })).toHaveAttribute('href', '/privacy');
   } else {
     expect(response?.status()).toBe(404);

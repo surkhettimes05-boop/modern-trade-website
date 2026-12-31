@@ -115,7 +115,7 @@ export async function creatorPortalRoutes(fastify: FastifyInstance) {
   fastify.get("/me", async (request, reply) => {
     const creator = await currentCreator(request);
     if (!creator) return reply.status(401).send({ error: "Creator login required." });
-    const referralPath = "/r/" + encodeURIComponent(creator.referral_slug);
+    const referralPath = "/r/" + encodeURIComponent(creator.referral_slug) + "?next=/founding-1000";
     const websiteBase = process.env.CUSTOMER_WEB_URL || process.env.CORS_ORIGIN || "";
     return { creator: {
       id: creator.id, code: creator.creator_code, name: creator.display_name,

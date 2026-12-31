@@ -226,5 +226,9 @@
   [
     "054_storefront_insights",
     "../database/054_storefront_insights.sql"
+  ],
+  [
+    "055_founding_creator",
+    "../database/055_founding_creator.sql"
   ]
 ]

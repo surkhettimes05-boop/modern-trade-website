@@ -78,7 +78,7 @@ export async function creatorAttributionRoutes(fastify: FastifyInstance) {
           [existingHash],
         );
         if (existingVisit.rowCount) {
-          const nextPath = existingVisit.rows[0].landing_path || requestedNext;
+          const nextPath = requestedNext === "/founding-1000" ? requestedNext : existingVisit.rows[0].landing_path || requestedNext;
           const destination = webBase === "/" ? nextPath : new URL(nextPath, webBase).toString();
           reply.header("cache-control", "no-store");
           return reply.redirect(destination);
@@ -180,11 +180,10 @@ export async function creatorAttributionRoutes(fastify: FastifyInstance) {
       }
 
       const attribution = await client.query(
-        `SELECT a.creator_id
-           FROM creator_customer_attributions a
-           JOIN creators c ON c.id = a.creator_id AND c.status = 'ACTIVE'
-          WHERE a.customer_id = $1`,
-        [customer.rows[0].id],
+        `SELECT referral_creator AS creator_id FROM founding_members
+          WHERE customer_id=$1 AND campaign_key='FOUNDING_1000' AND referral_creator IS NOT NULL
+            AND founder_eligible(joined_at,$2::timestamptz) AND $2::timestamptz <= NOW()`,
+        [customer.rows[0].id,event.completedAt],
       );
       if (!attribution.rowCount) {
         await client.query(
@@ -198,11 +197,11 @@ export async function creatorAttributionRoutes(fastify: FastifyInstance) {
       }
 
       const settings = await client.query(
-        "SELECT default_rate_percent, hold_days FROM creator_reward_settings WHERE id = 1",
+        "SELECT hold_days FROM creator_reward_settings WHERE id = 1",
       );
-      const rate = settings.rows[0]?.default_rate_percent ?? "1.00";
+      const rate = "1.00";
       const holdDays = Number(settings.rows[0]?.hold_days ?? 14);
-      const availableAt = new Date(Date.parse(event.completedAt) + holdDays * 86400000);
+
 
       const purchase = await client.query(
         `INSERT INTO creator_purchase_events (
@@ -214,10 +213,10 @@ export async function creatorAttributionRoutes(fastify: FastifyInstance) {
          VALUES (
            $1, $2, 'POS', $3, $4, 'NPR', $5::numeric, $6::numeric,
            ROUND($5::numeric * $6::numeric / 100, 2), 'PENDING',
-           $7::timestamptz, $8::timestamptz, $9, $10::numeric, $11
+           $7::timestamptz, creator_settlement($7::timestamptz,$8::integer), $9, $10::numeric, $11
          )
          ON CONFLICT (source_system, source_transaction_id) DO NOTHING
-         RETURNING id, reward_amount_npr`,
+         RETURNING id, reward_amount_npr, available_at`,
         [
           attribution.rows[0].creator_id,
           customer.rows[0].id,
@@ -226,7 +225,7 @@ export async function creatorAttributionRoutes(fastify: FastifyInstance) {
           event.eligibleSpendNpr,
           rate,
           event.completedAt,
-          availableAt.toISOString(),
+          holdDays,
           payloadHash,
           event.cogsNpr ?? null,
           event.costStatus ?? (event.cogsNpr ? "VERIFIED" : "UNKNOWN"),
@@ -261,7 +260,7 @@ export async function creatorAttributionRoutes(fastify: FastifyInstance) {
         attributed: true,
         rewardStatus: "PENDING",
         rewardAmountNpr: String(purchase.rows[0].reward_amount_npr),
-        availableAt: availableAt.toISOString(),
+        availableAt: new Date(purchase.rows[0].available_at).toISOString(),
       };
     } catch (error) {
       await client.query("ROLLBACK");

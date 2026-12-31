@@ -1,0 +1,155 @@
+"use client";
+import { useEffect, useState, type FormEvent } from "react";
+
+type Member = {
+  founder_number: number;
+  pass: string | null;
+  acquisition_source: string;
+};
+export default function FounderForm() {
+  const [member, setMember] = useState<Member | null>(null);
+  const [state, change] = useState<
+    "loading" | "login" | "ready" | "saving" | "failed"
+  >("loading");
+  const [notice, display] = useState("");
+  useEffect(() => {
+    let live = true;
+    fetch("/api/founders/me", { cache: "no-store" })
+      .then(async (r) => {
+        const data = await r.json();
+        if (!live) return;
+        if (r.ok && data.member) setMember(data.member);
+        else
+          change(
+            r.status === 401 ? "login" : r.status === 404 ? "ready" : "failed",
+          );
+      })
+      .catch(() => {
+        if (live) change("failed");
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  async function join(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (state !== "ready") return;
+    const body = Object.fromEntries(new FormData(e.currentTarget));
+    change("saving");
+    display("");
+    try {
+      const csrf = decodeURIComponent(
+        document.cookie.match(/(?:^|; )customer_csrf=([^;]+)/)?.[1] || "",
+      );
+      const r = await fetch("/api/founders/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": csrf },
+        body: JSON.stringify(body),
+      });
+      const data = await r.json();
+      if (r.ok && data.member) setMember(data.member);
+      else {
+        change(r.status === 401 ? "login" : "ready");
+        display(
+          typeof data.error === "string" ? data.error : "Please try again.",
+        );
+      }
+    } catch {
+      change("ready");
+      display("Connection interrupted. Retry to retrieve your membership.");
+    }
+  }
+  if (member)
+    return (
+      <div className="mt-5 space-y-3">
+        <h2 className="font-bold">Founding member #{member.founder_number}</h2>
+        {member.pass ? (
+          <>
+            <p>
+              Show this private pass and verify your mobile with the store owner
+              before your first purchase.
+            </p>
+            <textarea
+              className="w-full rounded p-3 text-black"
+              aria-label="Membership pass"
+              readOnly
+              value={member.pass}
+              onFocus={(e) => e.target.select()}
+            />
+            <button
+              className="underline"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(member.pass!);
+                  display("Copied");
+                } catch {
+                  display("Select and copy the pass above.");
+                }
+              }}
+            >
+              Copy pass
+            </button>
+          </>
+        ) : (
+          <p>Contact the store about your existing membership.</p>
+        )}
+        <p role="status">{notice}</p>
+      </div>
+    );
+  if (state === "loading") return <p role="status">Checking membership…</p>;
+  if (state === "failed")
+    return <p role="alert">Membership is unavailable. Please reload later.</p>;
+  if (state === "login")
+    return (
+      <a
+        className="mt-6 inline-block rounded-xl bg-amber-300 px-6 py-3 font-bold text-black"
+        href="/account?next=/founding-1000"
+      >
+        Sign in to join or view your pass
+      </a>
+    );
+  return (
+    <form onSubmit={join} className="mt-5 grid gap-4">
+      <label>
+        Name
+        <input
+          className="block w-full rounded p-2 text-black"
+          required
+          minLength={2}
+          maxLength={120}
+          name="display_name"
+        />
+      </label>
+      <label>
+        Ward
+        <input
+          className="block w-full rounded p-2 text-black"
+          required
+          maxLength={80}
+          name="ward"
+        />
+      </label>
+      <label>
+        Nepal mobile (10 digits)
+        <input
+          className="block w-full rounded p-2 text-black"
+          required
+          name="mobile"
+          inputMode="tel"
+          pattern="9[6-9][0-9]{8}"
+        />
+      </label>
+      <p>
+        We use your number to prevent duplicate membership and match your
+        in-store account. Confirm it carefully before joining.
+      </p>
+      <button
+        className="rounded-xl bg-amber-300 py-3 font-bold text-black"
+        disabled={state === "saving"}
+      >
+        {state === "saving" ? "Joining…" : "Join Founding 1000 — FREE"}
+      </button>
+      <p role="status">{notice}</p>
+    </form>
+  );
+}

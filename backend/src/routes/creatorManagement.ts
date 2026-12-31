@@ -25,7 +25,7 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
 
   fastify.patch("/creator-reward-settings", async (request, reply) => {
     const input = z.object({
-      default_rate_percent: z.number().min(0).max(10),
+      default_rate_percent: z.literal(1),
       attribution_window_days: z.number().int().min(1).max(90),
       hold_days: z.number().int().min(0).max(90),
     }).parse(request.body);
@@ -209,7 +209,7 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
     const websiteBase = process.env.CUSTOMER_WEB_URL || process.env.CORS_ORIGIN || "";
     return {
       items: result.rows.map((row, index) => {
-        const referralPath = "/r/" + row.referral_slug;
+        const referralPath = "/r/" + row.referral_slug + "?next=/founding-1000";
         const purchasingCustomers = Number(row.purchasing_customers ?? 0);
         const creatorLevel =
           purchasingCustomers >= 150 ? "ELITE" :
@@ -243,7 +243,7 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
       [creatorCode, input.display_name, input.contact_phone ?? null, input.contact_email ?? null, referralSlug, actor],
     );
     const websiteBase = process.env.CUSTOMER_WEB_URL || process.env.CORS_ORIGIN || "";
-    const referralPath = `/r/${referralSlug}`;
+    const referralPath = `/r/${referralSlug}?next=/founding-1000`;
     const referralUrl = websiteBase ? new URL(referralPath, websiteBase).toString() : null;
     return reply.status(201).send({
       creator: created.rows[0],
@@ -312,13 +312,13 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
     const [balances, payouts] = await Promise.all([
       query(`
         SELECT c.id AS creator_id, c.display_name, c.creator_code,
-               COALESCE(SUM(p.reward_amount_npr), 0)::text AS approved_balance_npr,
+               founder_payable(c.id)::text AS approved_balance_npr,
                COUNT(p.id)::int AS approved_purchase_events
           FROM creators c
           LEFT JOIN creator_purchase_events p
             ON p.creator_id = c.id AND p.event_status = 'APPROVED'
          GROUP BY c.id, c.display_name, c.creator_code
-        HAVING COALESCE(SUM(p.reward_amount_npr), 0) > 0
+        HAVING founder_payable(c.id) > 0
          ORDER BY COALESCE(SUM(p.reward_amount_npr), 0) DESC
       `),
       query(`
@@ -373,7 +373,8 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
           FOR UPDATE`,
         [params.id],
       );
-      const amount = approved.rows.reduce((sum, row) => sum + Number(row.reward_amount_npr), 0);
+      const balance = await client.query("SELECT founder_payable($1)::text AS due", [params.id]);
+      const amount = balance.rows[0].due;
       if (!approved.rowCount || amount <= 0) {
         await client.query("ROLLBACK");
         return reply.status(409).send({ error: "No approved creator rewards are available for settlement" });
@@ -385,7 +386,7 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
          VALUES ($1, $2::numeric, $3, $4, $5, $6, $7)
          RETURNING id, creator_id, amount_npr::text, payment_method,
                    payment_reference, note, created_by, settled_at`,
-        [params.id, amount.toFixed(2), input.payment_method, input.payment_reference,
+        [params.id, amount, input.payment_method, input.payment_reference,
           input.note ?? null, input.idempotency_key, actor],
       );
       await client.query(
@@ -399,7 +400,7 @@ export async function creatorManagementRoutes(fastify: FastifyInstance) {
            (creator_id, purchase_event_id, entry_type, amount_npr,
             idempotency_key, note, actor)
          VALUES ($1, NULL, 'PAYOUT', $2::numeric, $3, $4, $5)`,
-        [params.id, (-amount).toFixed(2), `creator-payout:${input.idempotency_key}`,
+        [params.id, "-" + amount, `creator-payout:${input.idempotency_key}`,
           `Manual payout ${payout.rows[0].id}; ${input.payment_method}; ref ${input.payment_reference}`, actor],
       );
       await client.query("COMMIT");

@@ -43,6 +43,9 @@ export function shouldBlockBrowseOnlyMutation(
   env: NodeJS.ProcessEnv = process.env,
   webCheckoutEnabled = false,
 ): boolean {
+  if (pathname === '/api/founders/join' && method === 'POST') {
+    return !(webCheckoutEnabled && env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED === 'true');
+  }
   const webCheckoutApi = isWebCheckoutApi(pathname, method);
   const creatorPortalApi = isCreatorPortalEnabled(env) &&
     method === 'POST' &&
@@ -57,6 +60,7 @@ export function shouldBlockBrowseOnlyMutation(
 
 export function isWebCheckoutApi(pathname: string, method: string): boolean {
   return (
+    (method === 'POST' && pathname === '/api/founders/join') ||
     (method === 'POST' &&
       /^\/api\/(?:auth\/(?:google|logout)|customer-pricing\/web\/(?:prices|quotes)|checkout\/(?:cart\/validate|delivery-quote|cod)|shopping-cart(?:\/merge-browser)?|addresses|consent\/(?:grant|withdraw|data-request)|customer\/support\/tickets)$/.test(
         pathname,

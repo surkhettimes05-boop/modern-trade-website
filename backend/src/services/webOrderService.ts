@@ -603,14 +603,14 @@ export class WebOrderService {
              reward_rate_percent, reward_amount_npr, event_status, eligible_at,
              available_at, payload_hash, cogs_npr, cost_status
            )
-           SELECT a.creator_id, wo.customer_id, 'COMMERCE', wo.id::text,
+           SELECT f.referral_creator, wo.customer_id, 'COMMERCE', wo.id::text,
                   wo.order_number, 'NPR',
                   GREATEST(wo.subtotal - wo.discount_amount, 0)::numeric,
-                  settings.default_rate_percent,
+                  1.00,
                   ROUND(GREATEST(wo.subtotal - wo.discount_amount, 0)::numeric
-                        * settings.default_rate_percent / 100, 2),
+                        * 1.00 / 100, 2),
                   'PENDING', NOW(),
-                  NOW() + make_interval(days => settings.hold_days),
+                  creator_settlement(NOW(), settings.hold_days),
                   REPEAT(MD5(wo.id::text || wo.total_amount::text), 2),
                   CASE WHEN $2::boolean THEN $3::numeric ELSE NULL END,
                   CASE WHEN $2::boolean THEN 'VERIFIED' ELSE 'UNKNOWN' END
@@ -620,10 +620,9 @@ export class WebOrderService {
               AND customer.status = 'ACTIVE'
               AND customer.verification_status = 'VERIFIED'
               AND customer.deleted_at IS NULL
-             JOIN creator_customer_attributions a
-               ON a.customer_id = customer.id
-             JOIN creators creator
-               ON creator.id = a.creator_id AND creator.status = 'ACTIVE'
+             JOIN founding_members f ON f.customer_id=customer.id AND f.campaign_key='FOUNDING_1000'
+              AND f.referral_creator IS NOT NULL AND founder_eligible(f.joined_at,NOW())
+              AND wo.subtotal > wo.discount_amount
              CROSS JOIN creator_reward_settings settings
             WHERE wo.id = $1 AND wo.status = 'DELIVERED'
               AND wo.payment_status = 'PAID' AND settings.id = 1
