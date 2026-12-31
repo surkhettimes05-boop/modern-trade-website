@@ -1,3 +1,4 @@
+import { liteCreatorRoutes } from "./routes/liteCreators.js";
 import { rateLimitClientKey } from "./utils/proxyClientIdentity.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
@@ -211,6 +212,7 @@ export async function buildApp(
   await fastify.register(addressRoutes, { prefix: "/api" });
   await fastify.register(customerSupportRoutes, { prefix: "/api" });
   await fastify.register(loyaltyMvpRoutes, { prefix: "/api" });
+  await fastify.register(liteCreatorRoutes, { prefix: "/api" });
   await fastify.register(creatorAttributionRoutes, { prefix: "/api" });
   await fastify.register(creatorPortalRoutes, { prefix: "/api/creator-portal" });
 
