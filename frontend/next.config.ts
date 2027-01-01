@@ -16,6 +16,28 @@ function configuredImageCdn(): URL | null {
   return url;
 }
 
+// A public founder campaign needs a Google login before it can accept registrations.
+// Keep catalogue-only builds independent of Firebase and never log configuration values.
+if (process.env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED === "true" && process.env.NODE_ENV === "production") {
+  const required = [
+    "NEXT_PUBLIC_FIREBASE_WEB_API",
+    "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
+    "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
+    "NEXT_PUBLIC_FIREBASE_APP_ID",
+  ];
+  const missing = required.filter(name => !process.env[name]?.trim());
+  if (missing.length) throw new Error("Founder sign-in requires " + missing.join(", "));
+  const appId = process.env.NEXT_PUBLIC_FIREBASE_APP_ID!.trim();
+  const sender = process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim();
+  const project = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!.trim();
+  const domain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN!.trim();
+  const app = /^1:(\d+):web:[a-zA-Z0-9]+$/.exec(appId);
+  if (!app || (sender && sender !== app[1]) ||
+      (domain.endsWith(".firebaseapp.com") && domain !== project + ".firebaseapp.com")) {
+    throw new Error("Use the matching Firebase web app, sender, project and authentication domain.");
+  }
+}
+
 const imageCdn = configuredImageCdn();
 const imageCdnPath = imageCdn
   ? `${imageCdn.pathname.replace(/\/$/, "") || ""}/**`
