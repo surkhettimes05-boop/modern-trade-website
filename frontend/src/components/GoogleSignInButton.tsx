@@ -63,7 +63,9 @@ export function FirebaseGoogleSignInButton({
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
 
-  if (!config) return null;
+  const [scriptFailed, fail] = useState(false);
+  if (!config) return <p role="status">Google sign-in is currently unavailable. Please check again later.</p>;
+  if (scriptFailed) return <p role="alert">Google sign-in could not load. <button type="button" className="underline" onClick={() => window.location.reload()}>Reload this page</button></p>;
 
   const handleSignIn = async () => {
     const firebase = window.firebase;
@@ -83,7 +85,7 @@ export function FirebaseGoogleSignInButton({
       if (!result.user) throw new Error('Firebase did not return a signed-in user');
 
       const idToken = await result.user.getIdToken(true);
-      onCredential(idToken);
+      await onCredential(idToken);
     } catch (error) {
       const code =
         error && typeof error === 'object' && 'code' in error
@@ -108,13 +110,15 @@ export function FirebaseGoogleSignInButton({
       <Script
         src="https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js"
         strategy="afterInteractive"
-        onLoad={() => setAppReady(true)}
+        onError={() => fail(true)}
+        onReady={() => setAppReady(true)}
       />
       {appReady && (
         <Script
           src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"
           strategy="afterInteractive"
-          onLoad={() => setAuthReady(true)}
+          onError={() => fail(true)}
+          onReady={() => setAuthReady(true)}
         />
       )}
       <button

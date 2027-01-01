@@ -4,7 +4,7 @@ Pair the review/creator-management branches of Lite and modern-trade-website. Th
 
 ## Setup in staging
 
-1. Install the updated Lite lockfile. Check the website migrations through 055 and Lite through FounderLink. Keep the existing FOUNDER_PASS_SECRET identical on both servers. Verify website sign-in, referral routes and founding signup are enabled for the test campaign.
+1. Install the updated Lite lockfile. Check the website migrations through 056 and Lite through FounderLink. Keep the existing FOUNDER_PASS_SECRET identical on both servers. Verify website sign-in, referral routes and founding signup are enabled for the test campaign.
 2. Provision a separate random LITE_CREATOR_TOKEN (at least 32 characters) on both servers. Never put it in a browser variable. Limit POST /api/internal/lite-creators to the Lite backend at the network boundary where possible. It can create accounts and record settlements. The route is disabled without its secret.
 3. Configure Lite CREATOR_API_ORIGIN with the website backend HTTPS origin, excluding /api. Set CREATOR_SITE_ORIGIN to the matching public shop HTTPS origin. Keep staging and production separate. Rotate the service token on both sides together. Do not change the founder pass secret.
 4. Restart both services. Log in as owner and open Creator management. Confirm the generated link opens the intended shop and test it with a new verified shopper. Use synthetic data in staging.
@@ -29,3 +29,10 @@ Run npm run test:isolated and npm run test:e2e:member in a disposable test envir
 - Creators sign in at /creator with their registered Google email. Share the /r/ link with the founding destination. A creator sees reported visits, founder count, founders divided by recorded visits, six Nepal calendar months of commissions, anonymous purchases and recorded transfers. Visit counts are referral records, not unique people. Store and website figures stay separate.
 - Before public invitations, reconcile previous lists against the 1,000 capacity, check persistent backups and recovery, verify two real test Google accounts in staging, and test signing out, shared links, first referral, direct enrollment and a return. Disable the signup flag to stop promoting enrollment and deactivate the database campaign to stop new registrations. Preserve existing pass verification keys.
 - The separate Render practice store runs a loopback website fixture with owner-only previews. It uses fictional identities and loses all practice data at restart. Never distribute its QR codes to real shoppers.
+
+## Persistent launch checks
+
+- Use persistent PostgreSQL for the website and the till. The resettable Render demo cannot be promoted. Test restore with the same protected FOUNDER_PASS_SECRET on both sides. Reconcile imported membership numbers and allocated_count before inviting customers.
+- Migration 056 binds the key marker on the first registration. If an earlier release already issued signed passes, pause new enrollment during the upgrade. After the backend build, run node scripts/confirm-existing-founder-key.mjs from backend with the original server configuration and one previously issued pass supplied through protected standard input. This refuses a mismatching key or an existing marker. Never put a pass in command arguments, tickets or logs.
+- Set the frontend Firebase public web configuration at build time. Confirm the backend FIREBASE_PROJECT_ID matches, enable Google and authorize the shop domain. Test sign-out and re-entry with the same Google account. Verify that another account cannot reuse the same mobile and the original account retains its founder number after a restart.
+- Confirm the owner verifies the mobile and accepts the pass once. Select that member on every eligible sale. Verify a repeated checkout does not increase commission twice and a return reverses the original amount.

@@ -13,7 +13,29 @@ export default function FounderForm() {
     "loading" | "login" | "ready" | "saving" | "failed"
   >("loading");
   const [notice, display] = useState("");
+  const [leaving, setLeaving] = useState(false);
+  async function signOut() {
+    setLeaving(true);
+    display("");
+    try {
+      const csrf = decodeURIComponent(document.cookie.match(/(?:^|; )customer_csrf=([^;]+)/)?.[1] || "");
+      const response = await fetch("/api/auth/logout", {
+        method: "POST", credentials: "same-origin", headers: { "x-csrf-token": csrf },
+      });
+      if (!response.ok && response.status !== 401) throw Error();
+      setMember(null);
+      change("login");
+      window.location.reload();
+    } catch {
+      display("Could not confirm sign-out. Please try again before sharing this device.");
+      setLeaving(false);
+    }
+  }
+  const logout = <button type="button" disabled={leaving || (state === "saving" && !member)}
+    className="min-h-11 underline" onClick={signOut}>{leaving ? "Signing out…" : "Sign out"}</button>;
   useEffect(() => {
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) window.location.reload(); };
+    window.addEventListener("pageshow", restore);
     let live = true;
     fetch("/api/founders/me", { cache: "no-store" })
       .then(async (r) => {
@@ -29,12 +51,13 @@ export default function FounderForm() {
         if (live) change("failed");
       });
     return () => {
+      window.removeEventListener("pageshow", restore);
       live = false;
     };
   }, []);
   async function join(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (state !== "ready") return;
+    if (leaving || state !== "ready") return;
     const body = Object.fromEntries(new FormData(e.currentTarget));
     change("saving");
     display("");
@@ -48,7 +71,7 @@ export default function FounderForm() {
         body: JSON.stringify(body),
       });
       const data = await r.json();
-      if (r.ok && data.member) setMember(data.member);
+      if (r.ok && data.member) { setMember(data.member); change("ready"); }
       else {
         change(r.status === 401 ? "login" : "ready");
         display(
@@ -63,6 +86,7 @@ export default function FounderForm() {
   if (member)
     return (
       <div className="mt-5 space-y-3">
+        <p className="text-sm">Your membership is saved. Use the same Google account to return to your pass.</p>
         <h2 className="font-bold">Founding member #{member.founder_number}</h2>
         <p>{member.acquisition_source === "creator"
           ? "Creator referral linked. Joining is free. Commission applies only to eligible purchases."
@@ -97,6 +121,7 @@ export default function FounderForm() {
         ) : (
           <p>Contact the store about your existing membership.</p>
         )}
+        {logout}
         <p role="status">{notice}</p>
       </div>
     );
@@ -110,7 +135,7 @@ export default function FounderForm() {
         change("loading");
         try{
           const result=await fetch("/api/auth/google",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential})});
-          if(!result.ok)throw Error();
+          if(!result.ok || !(await result.json()).success)throw Error();
           window.location.reload();
         }catch{display("Sign-in unavailable. Please retry later.");change("login")}
       }}/>
@@ -142,6 +167,7 @@ export default function FounderForm() {
         <input
           className="block w-full rounded p-2 text-black"
           required
+          autoComplete="tel-national"
           name="mobile"
           inputMode="tel"
           pattern="9[6-9][0-9]{8}"
@@ -153,10 +179,11 @@ export default function FounderForm() {
       </p>
       <button
         className="rounded-xl bg-amber-300 py-3 font-bold text-black"
-        disabled={state === "saving"}
+        disabled={leaving || state === "saving"}
       >
         {state === "saving" ? "Joining…" : "Join Founding 1000 — FREE"}
       </button>
+      {logout}
       <p role="status">{notice}</p>
     </form>
   );
