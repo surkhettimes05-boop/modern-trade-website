@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import pg from "pg";
 
 export const LATEST_MIGRATION_ID =
-  "054_storefront_insights";
+  "057_founder_number_holds";
 
 // Databases created before schema_migrations was introduced already contain
 // this fixed baseline. Never derive the baseline from the current manifest:

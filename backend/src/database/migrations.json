@@ -234,5 +234,9 @@
   [
     "056_founder_registration_key",
     "../database/056_founder_registration_key.sql"
+  ],
+  [
+    "057_founder_number_holds",
+    "../database/057_founder_number_holds.sql"
   ]
 ]
