@@ -15,7 +15,9 @@ export async function GET(
   }
   try {
     const target = new URL(`/api/public/creators/${slug}/visit`, requireServerApiUrl());
-    target.search = request.nextUrl.search;
+    const founder = request.nextUrl.searchParams.get("next") === "/founding-1000";
+    // Drop marketing parameters and duplicate redirect targets for this campaign.
+    target.search = founder ? "?next=/founding-1000" : request.nextUrl.search;
     const headers = proxyRequestHeaders(request.headers);
     addProxyClientIdentity(request.headers, headers);
     const upstream = await fetch(target, {
@@ -32,6 +34,10 @@ export async function GET(
     // supplies an absolute redirect to its configured production URL.
     const upstreamDestination = new URL(location, target);
     const destination = new URL(`${upstreamDestination.pathname}${upstreamDestination.search}`, request.url);
+    if (destination.origin !== request.nextUrl.origin ||
+        (founder && (destination.pathname !== "/founding-1000" || destination.search))) {
+      return NextResponse.json({ error: "Unexpected referral destination" }, { status: 502 });
+    }
     const response = NextResponse.redirect(destination, 307);
     response.headers.set("cache-control", "no-store");
     for (const cookie of upstream.headers.getSetCookie()) {

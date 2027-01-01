@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { isBrowseOnly, isClosedCustomerRoute, isStaffManagementApi, isWebCheckoutApi, shouldBlockBrowseOnlyMutation } from './lib/publicLaunch';
+import { isFounderReferral, isBrowseOnly, isClosedCustomerRoute, isStaffManagementApi, isWebCheckoutApi, shouldBlockBrowseOnlyMutation } from './lib/publicLaunch';
 import { getWebCheckoutEnabled } from './lib/webCheckoutStatus';
 
 export async function proxy(request: NextRequest) {
@@ -9,6 +9,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/launch-info', request.url), 307);
   }
   if (!isBrowseOnly()) return NextResponse.next();
+
+  // Only the opted-in campaign link is public. Keep creator accounts and checkout closed.
+  if (request.method === 'GET' && isFounderReferral(pathname, request.nextUrl.searchParams)) {
+    return NextResponse.next();
+  }
 
   const needsCheckoutStatus = /^\/(?:checkout|account)(?:\/|$)/.test(pathname) ||
     (isWebCheckoutApi(pathname, request.method) && !isStaffManagementApi(pathname));

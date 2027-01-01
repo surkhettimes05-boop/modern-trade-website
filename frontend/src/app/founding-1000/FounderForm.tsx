@@ -64,6 +64,9 @@ export default function FounderForm() {
     return (
       <div className="mt-5 space-y-3">
         <h2 className="font-bold">Founding member #{member.founder_number}</h2>
+        <p>{member.acquisition_source === "creator"
+          ? "Creator referral linked. Joining is free. Commission applies only to eligible purchases."
+          : "No creator referral is linked to this membership."}</p>
         {member.pass ? (
           <>
             <p>

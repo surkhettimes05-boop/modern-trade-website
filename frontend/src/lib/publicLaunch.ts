@@ -8,6 +8,13 @@ export function isCreatorPortalEnabled(env: NodeJS.ProcessEnv = process.env): bo
   return env.NEXT_PUBLIC_ENABLE_CREATOR_PORTAL === 'true';
 }
 
+export function isFounderReferral(path: string, query: URLSearchParams, env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED === 'true' &&
+    env.PASALHO_PREOPEN_FOUNDERS === 'true' &&
+    /^\/r\/[a-z0-9][a-z0-9-]{1,47}\/?$/.test(path) &&
+    query.getAll('next').length === 1 && query.get('next') === '/founding-1000';
+}
+
 export function isClosedCustomerRoute(
   pathname: string,
   env: NodeJS.ProcessEnv = process.env,
