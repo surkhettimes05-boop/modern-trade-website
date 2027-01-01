@@ -1,3 +1,4 @@
+import { creatorStatement } from "../services/creatorStatement.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
@@ -115,6 +116,7 @@ export async function creatorPortalRoutes(fastify: FastifyInstance) {
   fastify.get("/me", async (request, reply) => {
     const creator = await currentCreator(request);
     if (!creator) return reply.status(401).send({ error: "Creator login required." });
+    reply.header("Cache-Control", "private, no-store");
     const referralPath = "/r/" + encodeURIComponent(creator.referral_slug) + "?next=/founding-1000";
     const websiteBase = process.env.CUSTOMER_WEB_URL || process.env.CORS_ORIGIN || "";
     return { creator: {
@@ -128,37 +130,8 @@ export async function creatorPortalRoutes(fastify: FastifyInstance) {
   fastify.get("/overview", async (request, reply) => {
     const creator = await currentCreator(request);
     if (!creator) return reply.status(401).send({ error: "Creator login required." });
-    const [summary, purchases, ledger] = await Promise.all([
-      query(
-        `SELECT
-          (SELECT COUNT(*)::int FROM creator_referral_visits WHERE creator_id = $1) AS clicks,
-          (SELECT COUNT(*)::int FROM creator_customer_attributions WHERE creator_id = $1) AS registrations,
-          COUNT(*) FILTER (WHERE p.event_status <> 'REVERSED')::int AS purchases,
-          COUNT(DISTINCT p.customer_id) FILTER (WHERE p.event_status <> 'REVERSED')::int AS purchasing_customers,
-          COALESCE(SUM(p.eligible_spend_npr) FILTER (WHERE p.event_status <> 'REVERSED'), 0)::text AS attributed_sales_npr,
-          COALESCE(SUM(p.reward_amount_npr) FILTER (WHERE p.event_status <> 'REVERSED'), 0)::text AS gross_rewards_npr,
-          COALESCE(SUM(p.cogs_npr) FILTER (WHERE p.event_status <> 'REVERSED' AND p.cost_status = 'VERIFIED'), 0)::text AS verified_cogs_npr,
-          COUNT(*) FILTER (WHERE p.event_status <> 'REVERSED' AND p.cost_status <> 'VERIFIED')::int AS purchases_missing_cogs,
-          CASE WHEN COUNT(*) FILTER (WHERE p.event_status <> 'REVERSED') > 0
-                    AND COUNT(*) FILTER (WHERE p.event_status <> 'REVERSED' AND p.cost_status <> 'VERIFIED') = 0
-               THEN COALESCE(SUM(p.eligible_spend_npr - COALESCE(p.cogs_npr, 0) - p.reward_amount_npr)
-                    FILTER (WHERE p.event_status <> 'REVERSED'), 0)::text
-               ELSE NULL END AS contribution_after_cogs_and_rewards_npr
-         FROM creator_purchase_events p WHERE p.creator_id = $1`, [creator.id]),
-      query(
-        `SELECT source_system, source_transaction_number, eligible_spend_npr::text,
-                reward_amount_npr::text, cogs_npr::text, cost_status, event_status, eligible_at, available_at
-           FROM creator_purchase_events WHERE creator_id = $1 ORDER BY eligible_at DESC LIMIT 25`, [creator.id]),
-      query(
-        `SELECT
-          COALESCE(SUM(CASE WHEN entry_type IN ('EARN','ADJUSTMENT') THEN amount_npr
-                            WHEN entry_type IN ('REVERSAL','PAYOUT') THEN -ABS(amount_npr) ELSE 0 END), 0)::text AS balance_npr,
-          COALESCE(SUM(CASE WHEN entry_type = 'EARN' THEN amount_npr ELSE 0 END), 0)::text AS earned_npr,
-          COALESCE(SUM(CASE WHEN entry_type = 'REVERSAL' THEN ABS(amount_npr) ELSE 0 END), 0)::text AS reversed_npr,
-          COALESCE(SUM(CASE WHEN entry_type = 'PAYOUT' THEN ABS(amount_npr) ELSE 0 END), 0)::text AS paid_npr
-         FROM creator_reward_ledger WHERE creator_id = $1`, [creator.id]),
-    ]);
-    return { summary: summary.rows[0], purchases: purchases.rows, ledger: ledger.rows[0], profitability_status: "NOT_AVAILABLE_COGS_AND_REFUND_RECONCILIATION_PENDING" };
+    reply.header("Cache-Control", "private, no-store");
+    return creatorStatement(creator.id, creator.creator_code, creator.contact_phone);
   });
 
   fastify.post("/logout", async (request, reply) => {

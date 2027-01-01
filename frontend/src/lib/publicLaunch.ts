@@ -43,6 +43,10 @@ export function shouldBlockBrowseOnlyMutation(
   env: NodeJS.ProcessEnv = process.env,
   webCheckoutEnabled = false,
 ): boolean {
+  // Explicit opt-in permits founder signup before online ordering opens.
+  if (method === 'POST' && env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED === 'true'
+    && env.PASALHO_PREOPEN_FOUNDERS === 'true'
+    && ['/api/auth/google','/api/auth/logout','/api/founders/join'].includes(pathname)) return false;
   if (pathname === '/api/founders/join' && method === 'POST') {
     return !(webCheckoutEnabled && env.NEXT_PUBLIC_FOUNDING_SIGNUP_ENABLED === 'true');
   }

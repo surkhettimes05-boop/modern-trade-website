@@ -1,4 +1,5 @@
 "use client";
+import { FirebaseGoogleSignInButton } from "@/components/GoogleSignInButton";
 import { useEffect, useState, type FormEvent } from "react";
 
 type Member = {
@@ -100,14 +101,18 @@ export default function FounderForm() {
   if (state === "failed")
     return <p role="alert">Membership is unavailable. Please reload later.</p>;
   if (state === "login")
-    return (
-      <a
-        className="mt-6 inline-block rounded-xl bg-amber-300 px-6 py-3 font-bold text-black"
-        href="/account?next=/founding-1000"
-      >
-        Sign in to join or view your pass
-      </a>
-    );
+    return <section className="mt-6 space-y-3">
+      <p>Use your verified Google account to join or retrieve your founding pass.</p>
+      <FirebaseGoogleSignInButton onError={display} onCredential={async credential=>{
+        change("loading");
+        try{
+          const result=await fetch("/api/auth/google",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential})});
+          if(!result.ok)throw Error();
+          window.location.reload();
+        }catch{display("Sign-in unavailable. Please retry later.");change("login")}
+      }}/>
+      <p role="alert">{notice}</p>
+    </section>;
   return (
     <form onSubmit={join} className="mt-5 grid gap-4">
       <label>
