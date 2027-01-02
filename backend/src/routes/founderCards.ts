@@ -11,12 +11,12 @@ const form=z.object({
   name:z.string().trim().min(2).max(95),
   phone:z.string().regex(/^(?:\+977)?9[6-9]\d{8}$/),
   number:z.string().regex(/^(?:0\d{3}|1000)$/).refine(n=>Number(n)>0),
-  action:z.enum(["issue","revoke"]),story:z.boolean(),approveFirst:z.literal(true).optional()
+  action:z.enum(["issue","revoke"]),story:z.boolean(),approvedSlot:z.string().regex(/^\d{4}$/).optional()
 }).strict();
 const eligible=` FROM founding_members f JOIN customers c ON c.id=f.customer_id
  WHERE f.campaign_key='FOUNDING_1000' AND c.status='ACTIVE'
  AND c.verification_status='VERIFIED'
- AND (f.founder_number=1 OR f.founder_number BETWEEN 75 AND 1000) AND f.founder_number NOT IN (555,777)
+ AND f.founder_number BETWEEN 1 AND 1000 AND f.founder_number NOT IN (555,777)
  AND NOT EXISTS (SELECT 1 FROM customer_memberships m WHERE m.customer_id=c.id
  AND m.tier_key='FOUNDING_1000' AND m.status<>'ACTIVE')`;
 const digest=(s:string)=>createHash("sha256").update(s).digest("hex");
@@ -52,8 +52,8 @@ export async function founderCards(app:FastifyInstance){
   const parsed=form.safeParse(req.body);
   if(!parsed.success || (parsed.data.action==="issue"&&!parsed.data.story))return reply.code(400).send({});
   const {phone,name,number,action}=parsed.data;
-  if(action==="issue" && number==="0001" && !parsed.data.approveFirst)
-    return reply.code(409).send({error:"Confirm the first card separately."});
+  if(action==="issue" && Number(number)<=74 && parsed.data.approvedSlot!==number)
+    return reply.code(409).send({error:"Confirm this reserved number separately."});
   const key=randomBytes(32).toString("base64url");
   const sql=action==="issue"?
    `INSERT INTO founder_story_keys(founder_id,customer_id,slot,issued_by,token_hash)
