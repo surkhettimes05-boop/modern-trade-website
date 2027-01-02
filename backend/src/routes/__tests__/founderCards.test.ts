@@ -13,6 +13,12 @@ describe("founder studio access boundaries", () => {
       expect(r.statusCode).toBe(401);
     }
   });
+  it("requires staff authentication for checks and assignments", async () => {
+    for(const action of ["check","assign"]){
+      const r=await server.inject({method:"POST",url:"/api/founder-cards/studio",payload:{action,number:"0001",approvedSlot:"0001",name:"Mira Demo",phone:"9800000001",story:false,ward:"5"}});
+      expect(r.statusCode).toBe(401);
+    }
+  });
   it("rejects ordinary phone numbers and private POS codes as story keys", async () => {
     for (const key of ["9800000001","PH1_"+"x".repeat(43)]) {
       const r = await server.inject({method:"POST",url:"/api/founder-cards/resolve",payload:{key}});

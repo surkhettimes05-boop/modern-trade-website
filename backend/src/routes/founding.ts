@@ -113,7 +113,19 @@ export async function foundingRoutes(fastify: FastifyInstance) {
           return reply.status(409).send({ error: "All Founding Customer spots are filled" });
         }
 
-        const founderNumber = allocated + 1;
+        // Manual founding approvals may be out of order. Keep their slots and premium holds out of public allocation.
+        const free = await client.query(
+          `SELECT slot FROM generate_series(75, LEAST($1::integer,1000)) AS slots(slot)
+            WHERE slot NOT IN (555,777)
+            AND NOT EXISTS (SELECT 1 FROM founding_members WHERE campaign_key=$2 AND founder_number=slot)
+            ORDER BY slot LIMIT 1`,
+          [capacity, CAMPAIGN_KEY],
+        );
+        if (!free.rowCount) {
+          await client.query("ROLLBACK");
+          return reply.status(409).send({ error: "No public founding numbers available" });
+        }
+        const founderNumber = Number(free.rows[0].slot);
         const created = await client.query(
           `INSERT INTO founding_members (
              campaign_key, customer_id, founder_number, display_name, ward, acquisition_source
@@ -133,7 +145,7 @@ export async function foundingRoutes(fastify: FastifyInstance) {
           `UPDATE founding_campaign_state
               SET allocated_count = $2, updated_at = NOW()
             WHERE campaign_key = $1`,
-          [CAMPAIGN_KEY, founderNumber],
+          [CAMPAIGN_KEY, allocated + 1],
         );
         await client.query("COMMIT");
         return reply.status(201).send({
