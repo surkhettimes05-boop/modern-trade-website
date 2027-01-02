@@ -1,5 +1,7 @@
 CREATE TABLE founder_story_keys (
-  founder_id uuid NOT NULL REFERENCES founding_members(id) ON DELETE CASCADE,
+  founder_id uuid NOT NULL,
+  customer_id uuid NOT NULL,
+  slot integer NOT NULL CHECK(slot BETWEEN 1 AND 1000),
   token_hash text PRIMARY KEY CHECK(token_hash ~ '^[0-9a-f]{64}$'),
   issued_by uuid NOT NULL,
   consent_recorded_at timestamptz NOT NULL DEFAULT now(),
