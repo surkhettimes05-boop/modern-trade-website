@@ -1,3 +1,4 @@
+import { founderCards } from "./routes/founderCards.js";
 import { rateLimitClientKey } from "./utils/proxyClientIdentity.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
@@ -215,6 +216,7 @@ export async function buildApp(
   await fastify.register(creatorPortalRoutes, { prefix: "/api/creator-portal" });
 
   if (process.env.ENABLE_ADMIN_API === "true") {
+    if (!workerRuntime) await fastify.register(founderCards, { prefix: "/api/founder-cards" });
     await fastify.register(operationsAuthRoutes, {
       prefix: "/api/operations-auth",
     });

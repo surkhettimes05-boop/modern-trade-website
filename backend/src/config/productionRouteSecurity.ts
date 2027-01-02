@@ -24,6 +24,8 @@ export const PRODUCTION_ROUTE_SECURITY: Readonly<Record<string, ProductionRouteB
   addressRoutes: "MIXED_EXPLICIT",
   customerSupportRoutes: "CUSTOMER_SESSION",
   loyaltyMvpRoutes: "MIXED_EXPLICIT",
+  // Public login and opaque Story lookup. Studio requires global admin MFA.
+  founderCards: "MIXED_EXPLICIT",
   membershipRoutes: "MIXED_EXPLICIT",
   customerMemberPricingRoutes: "CUSTOMER_SESSION",
   memberPricingServiceRoutes: "SERVICE_TO_SERVICE_AUTH",

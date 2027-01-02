@@ -25,6 +25,7 @@ describe("production route security inventory", () => {
   it("keeps privileged and protected plugin boundaries explicit", () => {
     expect(PRODUCTION_ROUTE_SECURITY.landingRoutes).toBe("PUBLIC_READ_ONLY");
     expect(PRODUCTION_ROUTE_SECURITY.protectedOperations).toBe("STAFF_SESSION");
+    expect(PRODUCTION_ROUTE_SECURITY.founderCards).toBe("MIXED_EXPLICIT");
     expect(PRODUCTION_ROUTE_SECURITY.membershipRoutes).toBe("MIXED_EXPLICIT");
     expect(PRODUCTION_ROUTE_SECURITY.privilegedAdministration).toBe(
       "PRIVILEGED_STAFF_MFA",
