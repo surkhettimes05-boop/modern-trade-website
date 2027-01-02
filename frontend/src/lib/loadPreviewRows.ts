@@ -24,11 +24,20 @@ export async function loadPreviewRows<T>(
       continue;
     }
     if ([502, 503, 504].includes(response.status)) {
-      await response.body?.cancel();
+      await response.body?.cancel().catch(() => {});
       continue;
     }
     if (!response.ok) throw new Error('Catalogue request failed: ' + response.status);
-    const rows: unknown = await response.json();
+    let rows: unknown;
+    try {
+      rows = await response.json();
+    } catch (error) {
+      if (signal.aborted) throw signal.reason;
+      // A disconnected stream may fail after HTTP headers have arrived.
+      if (error instanceof TypeError) continue;
+      throw error;
+    }
+    if (signal.aborted) throw signal.reason;
     if (!Array.isArray(rows)) throw new Error('Invalid catalogue data');
     return rows;
   }

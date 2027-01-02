@@ -329,6 +329,18 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
     }, 350);
     return () => window.clearTimeout(timer);
   }, [items, cartSync, customerId, selectedStore, cartRetryEpoch]);
+  // Retry failed preview reads on reconnect. Never replay checkout or cart writes.
+  useEffect(() => {
+    if (!browseOnly || webCheckoutEnabled || loading ||
+        (catalogAvailable && categoryStatus !== 'unavailable')) return;
+    const reconnect = () => {
+      if (!catalogAvailable) setLoading(true);
+      if (categoryStatus === 'unavailable') setCategoryStatus('loading');
+      setCatalogAttempt(n => n + 1);
+    };
+    window.addEventListener('online', reconnect, { once: true });
+    return () => window.removeEventListener('online', reconnect);
+  }, [browseOnly, webCheckoutEnabled, loading, catalogAvailable, categoryStatus]);
   useEffect(() => {
     if (initialProducts.length && initialCategories.length && initialStores.length && initialCampaigns.length) return;
     const controller = new AbortController();
@@ -355,7 +367,7 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
         setProducts(publishedProducts(rows));
         setCatalogAvailable(true);
       })
-      .catch(() => { if (!signal.aborted) setCatalogAvailable(initialProducts.length > 0); })
+      .catch(() => { if (!signal.aborted) setCatalogAvailable(previous => previous || initialProducts.length > 0); })
       .finally(() => { if (!signal.aborted) { setLoading(false); setWaking(false); } });
     void (preview && !initialCategories.length
       ? loadPreviewRows<Row>('/api/public/categories', signal, resilientFetch, () => {})
@@ -396,6 +408,12 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
       <div className="shell" role="status" style={{ paddingBlock: 12 }}>
         {loading ? 'The catalogue is taking longer to load. Retrying automatically…' :
           <button type="button" onClick={() => { setLoading(true); setCatalogAttempt(n => n + 1); }}>Retry loading products</button>}
+      </div>
+    )}
+    {browseOnly && !webCheckoutEnabled && catalogAvailable && !loading && categoryStatus === 'unavailable' && (
+      <div className="shell" role="status" style={{ paddingBlock: 12 }}>
+        Categories could not load.{' '}
+        <button type="button" onClick={() => { setCategoryStatus('loading'); setCatalogAttempt(n => n + 1); }}>Retry categories</button>
       </div>
     )}
     {children}<BasketShortcut /><CartDrawer /></Ctx.Provider>;

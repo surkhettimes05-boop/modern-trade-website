@@ -98,7 +98,7 @@ export function CatalogGrid({ initial }: { initial?: Product[] }) {
       </aside>
       <div className="catalog-results">
         <div className="catalog-toolbar">
-          <span><b>{shown.length}</b> products</span>
+          <span><b>{shown.length}</b> {shown.length === 1 ? 'product' : 'products'}</span>
           <label>
             Sort by
             <select value={sort} onChange={(event) => setSort(event.target.value)}>

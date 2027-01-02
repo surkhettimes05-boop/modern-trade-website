@@ -26,7 +26,19 @@ try {
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(loadPreviewRows('/products', controller.signal, async () => Response.json([]), () => {}), { name: 'AbortError' });
-  console.log('9 catalogue recovery checks passed');
+  let reads = 0;
+  const disrupted = new AbortController();
+  const recovered = await loadPreviewRows('/categories', disrupted.signal, async () => {
+    if (++reads === 1) return new Response(new ReadableStream({start(c){c.error(new TypeError('interrupted'));}}));
+    return Response.json([{name:'Pulses'}]);
+  }, () => {});
+  assert.deepEqual(recovered, [{name:'Pulses'}]);
+  assert.equal(reads, 2);
+  await assert.rejects(loadPreviewRows('/products', disrupted.signal, async () => {
+    disrupted.abort();
+    return Response.json([{name:'stale'}]);
+  }, () => {}), {name:'AbortError'});
+  console.log('11 catalogue recovery checks passed');
 } finally {
   globalThis.setTimeout = original;
 }
