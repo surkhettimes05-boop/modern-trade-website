@@ -24,6 +24,7 @@ switch (process.argv[2]) {
     if (/^[a-f0-9]{40}$/.test(env.WORKERS_CI_COMMIT_SHA || '')) {
       writeFileSync('public/pasalho-release.json', JSON.stringify({channel: 'prelaunch', revision: env.WORKERS_CI_COMMIT_SHA}) + '\n');
     }
+    run('node', ['scripts/test-verify-live.mjs']);
     run('node', ['--experimental-strip-types', 'scripts/test-catalogue-recovery.mjs']);
     run('npx', ['--no-install','playwright','test','storefront-discovery.spec.ts','--project=chromium-desktop','--grep','search respects|variant links|native names','--reporter=list']);
     run('npm', ['run','build']);
@@ -35,6 +36,9 @@ switch (process.argv[2]) {
     // The automatic OpenNext adapter uses the package name for its Worker self-binding.
     run('npm', ['pkg','set','name=' + worker]);
     run('npx', ['--yes','wrangler@4.177.0','deploy','--name',worker,'--var','API_URL:'+api,'--var','PASALHO_BROWSE_ONLY:true','--var','NEXT_PUBLIC_PRELAUNCH_LOCK:true','--var','NEXT_PUBLIC_SITE_URL:'+origin]);
+    // Wrangler has already published. A failed check flags the release for
+    // investigation without rolling back an unrelated later revision.
+    if (env.WORKERS_CI_COMMIT_SHA) run('node', ['scripts/verify-live.mjs', env.WORKERS_CI_COMMIT_SHA]);
     break;
   default: throw new Error('Expected build or deploy');
 }

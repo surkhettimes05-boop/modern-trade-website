@@ -407,7 +407,8 @@ export function CommerceProvider({ children, browseOnly = false, webCheckoutEnab
     {browseOnly && !webCheckoutEnabled && !catalogAvailable && (waking || !loading) && (
       <div className="shell" role="status" style={{ paddingBlock: 12 }}>
         {loading ? 'The catalogue is taking longer to load. Retrying automatically…' :
-          <button type="button" onClick={() => { setLoading(true); setCatalogAttempt(n => n + 1); }}>Retry loading products</button>}
+          <button type="button" onClick={() => { setLoading(true); setCatalogAttempt(n => n + 1); }}>Retry loading products</button>}{' '}
+        <Link href="/contact">Contact PASALHO about stock and prices</Link>
       </div>
     )}
     {browseOnly && !webCheckoutEnabled && catalogAvailable && !loading && categoryStatus === 'unavailable' && (
