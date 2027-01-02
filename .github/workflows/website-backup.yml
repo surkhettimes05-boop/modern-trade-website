@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   backup:
-    if: github.ref == 'refs/heads/main' && vars.WEBSITE_BACKUP_ENABLED == 'true'
+    if: github.event.repository.private == true && github.ref == 'refs/heads/main' && vars.WEBSITE_BACKUP_ENABLED == 'true'
     runs-on: ubuntu-24.04
     environment: website-backup
     timeout-minutes: 30
