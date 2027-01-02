@@ -1,0 +1,50 @@
+name: Encrypted website backup
+on:
+  schedule:
+    - cron: '15 20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: website-production-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && vars.WEBSITE_BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    environment: website-backup
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare clients
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age postgresql-client
+          aws --version
+      - name: Dump, encrypt and verify off-site copy
+        env:
+          PGHOST: ${{ secrets.BACKUP_PGHOST }}
+          PGDATABASE: ${{ secrets.BACKUP_PGDATABASE }}
+          PGUSER: ${{ secrets.BACKUP_PGUSER }}
+          PGPASSWORD: ${{ secrets.BACKUP_PGPASSWORD }}
+          PGPORT: ${{ vars.BACKUP_PGPORT || '5432' }}
+          PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+          AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          BACKUP_OUTPUT: ${{ runner.temp }}/sealed
+        run: bash backend/scripts/backup-website.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-website-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sealed/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: sealed-website-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verify/
+      - name: Verify downloaded ciphertext
+        working-directory: ${{ runner.temp }}/verify
+        run: sha256sum -c *.sha256
