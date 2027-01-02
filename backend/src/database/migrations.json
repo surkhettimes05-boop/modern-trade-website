@@ -226,5 +226,9 @@
   [
     "054_storefront_insights",
     "../database/054_storefront_insights.sql"
+  ],
+  [
+    "055_founder_story_keys",
+    "../database/055_founder_story_keys.sql"
   ]
 ]
